@@ -414,9 +414,3 @@ export function optionRemoved(slide: Slide, at: number): Partial<Slide> {
           : correct,
   };
 }
-export function publicLink(id: string) {
-  const url = new URL(location.href);
-  url.search = "";
-  url.hash = "deck/" + id;
-  return url.href;
-}

@@ -159,7 +159,7 @@ function Model({
             aria-label="Маркер графика"
             onChange={(ev) => select(Number(ev.target.value))}
           />
-          <output>
+          <output aria-live={running || evolving ? "off" : "polite"}>
             <span>{number(point[0])}</span> {e.xUnit} ·{" "}
             <span>{number(point[1])}</span> {e.yUnit}
           </output>
@@ -193,7 +193,9 @@ function Model({
             <label>
               <span>
                 {c.label}{" "}
-                <output>
+                <output
+                  aria-live={evolving && c.key === "time" ? "off" : "polite"}
+                >
                   {number(p[c.key])} {c.unit}
                 </output>
               </span>
@@ -204,6 +206,7 @@ function Model({
                 step={c.step}
                 value={p[c.key]}
                 aria-label={c.label}
+                aria-valuetext={number(p[c.key]) + (c.unit ? " " + c.unit : "")}
                 onChange={(ev) =>
                   set({
                     ...(change ? initial : p),

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { download } from "../storage";
+import { CopyLink, sharedLink } from "../CopyLink";
 import { uniqueId } from "../id";
 import {
   type Slide,
@@ -12,7 +13,6 @@ import {
   maxSlides,
   newDraft,
   problem,
-  publicLink,
   replaceExperiment,
 } from "./deck";
 import { slidesAPI } from "./storage";
@@ -72,7 +72,6 @@ export function Editor({ query = "" }: { query?: string }) {
   const [form, setForm] = useState("");
   const [pending, after] = useState<AfterLogin>("collection");
   const [note, tell] = useState("");
-  const [copied, mark] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -255,7 +254,6 @@ export function Editor({ query = "" }: { query?: string }) {
       return;
     }
     if (mode === "publish") {
-      mark(false);
       open("share");
     } else {
       close();
@@ -346,7 +344,7 @@ export function Editor({ query = "" }: { query?: string }) {
     );
   const problemText = d.issue || d.validation;
   const message = problemText || note;
-  const link = publicLink(draft.id);
+  const link = sharedLink("deck/" + draft.id);
   const status = saving
     ? "Сохранение…"
     : d.conflict
@@ -430,10 +428,7 @@ export function Editor({ query = "" }: { query?: string }) {
           <button
             className="studio-btn"
             disabled={blocked}
-            onClick={() => {
-              mark(false);
-              open("share");
-            }}
+            onClick={() => open("share")}
           >
             <Icon name="share" />
             Публикация
@@ -835,19 +830,11 @@ export function Editor({ query = "" }: { query?: string }) {
                   {link}
                 </a>
                 <div className="studio-doc-tools">
-                  <button
+                  <CopyLink
+                    address={link}
+                    label="Адрес презентации"
                     className="studio-btn"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(link);
-                        mark(true);
-                      } catch {
-                        tell("Скопируйте ссылку вручную.");
-                      }
-                    }}
-                  >
-                    {copied ? "Скопировано" : "Скопировать ссылку"}
-                  </button>
+                  />
                   <a className="studio-btn" href={"#manage?add=" + draft.id}>
                     Добавить в курс
                   </a>

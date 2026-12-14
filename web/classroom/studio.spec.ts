@@ -12,6 +12,53 @@ const btn = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true });
+
+async function checkSharing(page: Page, name: string, address: string) {
+  // Simulate an HTTP classroom LAN and a denied clipboard permission without
+  // touching the clipboard of the developer running the test.
+  await page.evaluate((missing) => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: missing
+        ? undefined
+        : {
+            async writeText() {
+              throw new DOMException("Clipboard disabled", "NotAllowedError");
+            },
+          },
+    });
+  }, name === "Адрес задания");
+  await btn(page, "Скопировать ссылку").click();
+  const manual = page.getByText("Скопируйте выделенную ссылку вручную.");
+  await expect(manual).toBeVisible();
+  const input = field(page, name);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(address);
+  expect(
+    await input.evaluate((node: HTMLInputElement) =>
+      node.value.slice(node.selectionStart!, node.selectionEnd!),
+    ),
+  ).toBe(address);
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(text: string) {
+          document.documentElement.dataset.lastCopied = text;
+        },
+      },
+    });
+  });
+  await btn(page, "Скопировать ссылку").click();
+  await expect(btn(page, "Ссылка скопирована")).toBeVisible();
+  await expect(manual).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-last-copied",
+    address,
+  );
+}
+
 async function login(page: Page) {
   await page.getByLabel("Ключ преподавателя").fill(credential);
   await btn(page, "Продолжить").click();
@@ -52,7 +99,7 @@ test("a decoded QR opens the current question, reload never projects the key, an
 }) => {
   const name = "QR " + randomUUID().slice(0, 8);
   await host.setViewportSize({ width: 1024, height: 600 });
-  await host.goto("./#author?template=practice/polarizers");
+  await host.goto("./?from=teacher#author?template=practice/polarizers");
   await field(host, "Название лекции").fill(name);
   await expect(
     host.getByRole("combobox", { name: "Разбор самопроверки" }),
@@ -71,6 +118,8 @@ test("a decoded QR opens the current question, reload never projects the key, an
   const link = host.locator('dialog a[href*="#deck/"]');
   await expect(link).toBeVisible();
   const url = (await link.getAttribute("href"))!;
+  expect(url.split("#")[0]).toBe(baseURL);
+  await checkSharing(host, "Адрес презентации", url);
   const id = url.split("#deck/")[1];
   await btn(host, "Закрыть").click();
   await expect(btn(host, "Показать QR")).toBeInViewport();
@@ -89,6 +138,7 @@ test("a decoded QR opens the current question, reload never projects the key, an
   ]);
   expect(fragment.get("room")).toBe(address.split("/").at(-2));
   expect(address).toBe(await host.getByLabel("Адрес задания").inputValue());
+  await checkSharing(host, "Адрес задания", address);
   const guest = await browser.newPage({
     viewport: { width: 360, height: 690 },
   });
@@ -268,16 +318,28 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
       await route.abort("failed");
     } else await route.continue();
   });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page
+    .locator(".course-builder")
+    .evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(field(page, "Название курса")).not.toBeInViewport();
   await btn(page, "Опубликовать").click();
   await expect(
     page.getByText("Курс опубликован", { exact: true }),
   ).toBeVisible();
   expect(receipts).toBe(1);
+  await expect(btn(page, "Обновить публикацию")).toBeDisabled();
+  await expect(btn(page, "Скопировать ссылку")).toBeInViewport();
+  await expect(
+    page.getByRole("link", { name: /Открыть курс · v1/ }),
+  ).toBeInViewport();
   const href = await page
     .getByRole("link", { name: /Открыть курс · v1/ })
     .getAttribute("href");
   expect(href).toMatch(/^#course\//);
   const url = new URL(href!, baseURL).href;
+  await checkSharing(page, "Адрес курса", url);
+  await page.setViewportSize({ width: 1280, height: 720 });
   const id = href!.slice("#course/".length);
   const student = await browser.newPage({
     viewport: { width: 375, height: 720 },
@@ -407,8 +469,13 @@ test("two teachers changing a program can keep both versions without overwriting
       page.getByText("Курс сохранён", { exact: true }),
     ).toBeVisible();
     await expect(btn(other, "Сохранить")).toBeInViewport();
+    await other
+      .locator(".course-builder")
+      .evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect(field(other, "Название курса")).not.toBeInViewport();
     await btn(other, "Сохранить").click();
     await expect(other.getByRole("alert")).toContainText("Курс уже изменился");
+    await expect(btn(other, "Сохранить копию")).toBeInViewport();
     await btn(other, "Сохранить копию").click();
     await expect(
       other.getByText("Курс сохранён", { exact: true }),

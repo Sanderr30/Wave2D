@@ -848,6 +848,15 @@
   max-width: 100%;
   height: auto;
 }
+.copy-link-field {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.copy-link-field small {
+  display: block;
+  margin-top: 8px;
+  color: #cec3f6;
+}
 .room-share-address {
   display: block;
   width: 100%;

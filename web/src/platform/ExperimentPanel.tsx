@@ -302,12 +302,17 @@ export function ExperimentPanel({
           <label className="parameter" key={c.key}>
             <span>
               {c.label}
-              <output>
+              <output
+                aria-live={evolving && c.key === "time" ? "off" : "polite"}
+              >
                 {number(parameters[c.key])} <small>{c.unit}</small>
               </output>
             </span>
             <input
               aria-label={c.label}
+              aria-valuetext={
+                number(parameters[c.key]) + (c.unit ? " " + c.unit : "")
+              }
               type="range"
               min={c.min}
               max={c.max}

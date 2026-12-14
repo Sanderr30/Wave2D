@@ -1,5 +1,6 @@
 import { matchTerms } from "../course";
-import { useEffect, useRef, useState } from "react";
+import { CopyLink, sharedLink } from "../CopyLink";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Access, Stamp } from "./Dialogs";
 import { Icon, Modal } from "./Visuals";
 import { validId, type Meta, type SaveMode } from "./deck";
@@ -301,6 +302,7 @@ function CourseBuilder({
   const [search, query] = useState("");
   const [kind, pick] = useState("");
   const lock = useRef(false);
+  const builder = useRef<HTMLDivElement>(null);
   const lookup = new Map(resources.map((r) => [itemKey(r), r]));
   const included = new Set(draft.items.map(itemKey));
   const match = matchTerms(search);
@@ -309,6 +311,11 @@ function CourseBuilder({
   );
   const publicUrl = "#course/" + draft.id;
   const missing = draft.items.some((it) => !lookup.get(itemKey(it))?.available);
+  // The publish and save buttons stay pinned while the library scrolls.
+  // Reveal the new public link or the recovery action, even on a phone.
+  useLayoutEffect(() => {
+    if (error || draft.published) builder.current?.scrollTo(0, 0);
+  }, [draft.published, error]);
   useEffect(() => {
     if (!dirty || !disk) return;
     function warn(e: BeforeUnloadEvent) {
@@ -476,7 +483,10 @@ function CourseBuilder({
               !draft.title.trim() ||
               !draft.items.length ||
               missing ||
-              conflict
+              conflict ||
+              (!dirty &&
+                draft.published === draft.revision &&
+                !!draft.published)
             }
             onClick={() => void push("publish")}
           >
@@ -508,7 +518,7 @@ function CourseBuilder({
           }}
         />
       )}
-      <div className="course-builder">
+      <div className="course-builder" ref={builder}>
         <input
           className="course-name"
           aria-label="Название курса"
@@ -546,6 +556,11 @@ function CourseBuilder({
             >
               Открыть курс · v{draft.published} ↗
             </a>
+            <CopyLink
+              address={sharedLink(publicUrl)}
+              label="Адрес курса"
+              className="studio-link"
+            />
             <button
               className="studio-link"
               onClick={() => void push("unpublish")}

@@ -22,20 +22,13 @@ import { WorkshopScene } from "./WorkshopScene";
 import { InlineMath, MarkdownWithMath } from "./MarkdownWithMath";
 import { MathBlock } from "./MathBlock";
 import { download } from "./storage";
+import { CopyLink, sharedLink } from "./CopyLink";
 
 const lectureRooms = new Map<number, string>();
 
-function inviteAddress(code: string, lecture: boolean) {
-  const url = new URL(location.href);
-  url.search = "";
-  url.hash = `classroom/${code}` + (lecture ? "/lecture" : "");
-  return url.href;
-}
-
 function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
-  const address = inviteAddress(code, lecture);
+  const address = sharedLink("classroom/" + code + (lecture ? "/lecture" : ""));
   const [qr, setQR] = useState("");
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     let live = true;
     void import("qrcode")
@@ -78,27 +71,12 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
         <a href={address} target="_blank" rel="noreferrer">
           Ссылка для участников
         </a>
-        <input
-          className="search-field room-share-address"
-          aria-label="Адрес задания"
-          readOnly
-          value={address}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <button
+        <CopyLink
+          address={address}
+          label="Адрес задания"
           className="button"
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(address);
-              setCopied(true);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
-          {copied ? "Ссылка скопирована" : "Скопировать ссылку"}
-        </button>
+          showAddress
+        />
       </div>
     </div>
   );
@@ -357,7 +335,9 @@ export function Classroom({
           {connectionError}
         </p>
       )}
-      {room.role === "teacher" && <Invitation code={code} lecture={lecture} />}
+      {room.role === "teacher" && (
+        <Invitation key={code} code={code} lecture={lecture} />
+      )}
       <Round
         key={room.round}
         lecture={lecture}
