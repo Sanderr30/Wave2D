@@ -3,6 +3,7 @@ import { download } from "../storage";
 import { uniqueId } from "../id";
 import {
   type Slide,
+  type DeckIssue,
   type Deck,
   type Draft,
   type SaveMode,
@@ -57,9 +58,7 @@ export function Editor({ query = "" }: { query?: string }) {
   const { deck } = draft;
   const slide = deck.slides[index];
   const [dialog, open] = useState<Dialog>(null);
-  const [resume, clearResume] = useState(() =>
-    query ? undefined : resumeProjection(),
-  );
+  const [resume, clearResume] = useState(() => resumeProjection(query));
   // Check only on reload. Starting a vote can save the same draft as a new revision.
   const [missingProjection] = useState(
     () =>
@@ -76,6 +75,7 @@ export function Editor({ query = "" }: { query?: string }) {
   const [copied, mark] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const drag = useRef(-1);
   const close = () => {
     d.cancelRead();
@@ -140,14 +140,40 @@ export function Editor({ query = "" }: { query?: string }) {
       group,
     );
   }
-  function focusBlock(id: string) {
+  function focusBlock(id: string, part?: DeckIssue["part"]) {
     requestAnimationFrame(() => {
-      const el = stage.current?.querySelector<HTMLElement>(
-        '[data-block="' + id + '"] textarea,[data-block="' + id + '"] input',
+      const block = stage.current?.querySelector<HTMLElement>(
+        '[data-block="' + id + '"]',
       );
-      el?.focus({ preventScroll: true });
-      el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const el =
+        id === "deck"
+          ? nameInput.current
+          : typeof part === "number"
+            ? block?.querySelectorAll<HTMLTextAreaElement>(
+                ".slide-choice textarea",
+              )[part]
+            : block?.querySelector<HTMLElement>(
+                part === "correct"
+                  ? 'input[type="radio"]'
+                  : part === "explanation"
+                    ? ".slide-feedback"
+                    : 'textarea,input,.slide-description[role="button"]',
+              );
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      // Rich text is a rendered preview until the author starts editing.
+      if (el.matches('.slide-description[role="button"]')) el.click();
     });
+  }
+  function validForShow() {
+    const issue = problem(deck);
+    if (!issue) return true;
+    if (issue.block !== "deck") d.select(issue.index);
+    d.warn(issue.message);
+    close();
+    focusBlock(issue.block, issue.part);
+    return false;
   }
   function addBlock(kind: "text" | "formula") {
     if (kind === "text" && (slide.noText || !slide.text)) {
@@ -193,17 +219,19 @@ export function Editor({ query = "" }: { query?: string }) {
       tell("");
     }
   }
-  const consumed = useRef(false);
   useEffect(() => {
-    if (consumed.current || !query) return;
-    consumed.current = true;
+    if (!query || saving || show || location.hash !== "#author?" + query)
+      return;
     const params = new URLSearchParams(query);
+    if (params.has("projector")) return;
+    // Consume this request once. Let the router see the clean hash so a
+    // second template link in the same editor works, even for the same deck.
+    location.replace("#author");
     const template = templates.find((t) => t.id === params.get("template"));
     if (template) load(newDraft(template.create()));
     else if (params.has("new")) open("new");
     else if (params.has("template")) tell("Шаблон не найден");
-    history.replaceState(history.state, "", "#author");
-  }, [query]);
+  }, [query, saving, show]);
   function exportDeck() {
     download(
       (deck.title || "Лекция").replace(/[\\/:*?"<>|]/g, "-") + ".json",
@@ -216,15 +244,7 @@ export function Editor({ query = "" }: { query?: string }) {
     open("login");
   }
   async function save(mode: SaveMode = "draft", credential = key) {
-    if (mode === "publish") {
-      const bad = problem(deck);
-      if (bad) {
-        d.select(bad.index);
-        d.warn(bad.message);
-        close();
-        return;
-      }
-    }
+    if (mode === "publish" && !validForShow()) return;
     if (!credential) {
       login(mode);
       return;
@@ -264,12 +284,7 @@ export function Editor({ query = "" }: { query?: string }) {
     return { ...result, storageKey: roomKey(version.id, version.revision) };
   };
   function preview(qr = false) {
-    const issue = problem(deck);
-    if (issue) {
-      d.select(issue.index);
-      d.warn(issue.message);
-      return;
-    }
+    if (!validForShow()) return;
     d.warn("");
     startPoll(qr);
     present(true);
@@ -329,7 +344,8 @@ export function Editor({ query = "" }: { query?: string }) {
         connect={!key ? d.login : undefined}
       />
     );
-  const message = d.issue || note;
+  const problemText = d.issue || d.validation;
+  const message = problemText || note;
   const link = publicLink(draft.id);
   const status = saving
     ? "Сохранение…"
@@ -383,6 +399,7 @@ export function Editor({ query = "" }: { query?: string }) {
           <span>Новая лекция</span>
         </button>
         <input
+          ref={nameInput}
           className="studio-name"
           maxLength={160}
           aria-label="Название лекции"
@@ -430,13 +447,12 @@ export function Editor({ query = "" }: { query?: string }) {
       {(message || d.storageError || d.conflict) && (
         <div
           className="studio-notice"
-          role={d.issue || d.storageError ? "alert" : "status"}
+          role={problemText || d.storageError ? "alert" : "status"}
         >
-          <span>
-            {d.storageError
-              ? "Черновик не записан на устройстве. Скачайте копию."
-              : message}
-          </span>
+          {d.storageError && (
+            <span>Черновик не записан на устройстве. Скачайте копию.</span>
+          )}
+          {(problemText || !d.storageError) && <span>{message}</span>}
           {d.conflict && (
             <>
               <button className="studio-btn" onClick={() => d.localCopy()}>
@@ -457,7 +473,7 @@ export function Editor({ query = "" }: { query?: string }) {
               Скачать копию
             </button>
           )}
-          {d.issue && !d.conflict && (
+          {problemText && !d.conflict && (
             <button
               className="studio-icon-btn"
               aria-label="Закрыть сообщение"

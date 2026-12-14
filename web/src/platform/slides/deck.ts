@@ -339,53 +339,67 @@ export function importDecks(text: string): Deck[] {
   }
   return [readDeck(raw.deck)];
 }
-export function problem(
-  deck: Deck,
-): { index: number; message: string } | undefined {
+export type DeckIssue = {
+  index: number;
+  message: string;
+  block: string;
+  part?: number | "correct" | "explanation";
+};
+export function problem(deck: Deck): DeckIssue | undefined {
   if (!deck.title.trim())
-    return { index: 0, message: "Введите название лекции." };
+    return { index: 0, block: "deck", message: "Введите название лекции." };
   for (const [index, s] of deck.slides.entries()) {
-    let message = "";
-    if (s.extras?.some((e) => !e.value.trim()))
-      return {
-        index,
-        message:
-          "Слайд " + (index + 1) + ". Заполните или удалите пустой блок.",
-      };
-    if (
-      !validInlineMath(s.title) ||
-      s.options?.some((o) => !validInlineMath(o)) ||
-      !validInlineMath(s.explanation ?? "") ||
-      !validMarkdownMath(s.text ?? "") ||
-      (s.formula && !validFormula(s.formula)) ||
-      s.extras?.some((e) =>
-        e.kind === "formula"
-          ? !validFormula(e.value)
-          : !validMarkdownMath(e.value),
+    const error = (
+      message: string,
+      block: string,
+      part?: DeckIssue["part"],
+    ): DeckIssue => ({
+      index,
+      message: "Слайд " + (index + 1) + ". " + message,
+      block,
+      part,
+    });
+    const math = "Проверьте формулу.";
+    if (!validInlineMath(s.title)) return error(math, "title");
+    if (!validMarkdownMath(s.text ?? "")) return error(math, "text");
+    if (s.formula && !validFormula(s.formula)) return error(math, "formula");
+    for (const entry of s.extras ?? []) {
+      const key = "extra-" + entry.id;
+      if (!entry.value.trim())
+        return error("Заполните или удалите пустой блок.", key);
+      if (
+        entry.kind === "formula"
+          ? !validFormula(entry.value)
+          : !validMarkdownMath(entry.value)
       )
-    )
-      return {
-        index,
-        message: "Слайд " + (index + 1) + ". Проверьте формулу.",
-      };
+        return error(math, key);
+    }
     if (s.kind === "question") {
-      const labels = s.options!.map((o) =>
-        o.trim().replace(/\s+/g, " ").toLowerCase(),
-      );
-      if (!s.title.trim()) message = "Введите вопрос.";
-      else if (labels.includes("")) message = "Заполните все варианты.";
-      else if (new Set(labels).size !== labels.length)
-        message = "Варианты ответа должны отличаться.";
-      else if (s.correct === undefined) message = "Отметьте верный ответ.";
+      if (!s.title.trim()) return error("Введите вопрос.", "title");
+      const labels = new Set<string>();
+      for (const [i, option] of s.options!.entries()) {
+        const label = option.trim().replace(/\s+/g, " ").toLowerCase();
+        if (!label) return error("Заполните все варианты.", "answers", i);
+        if (!validInlineMath(option)) return error(math, "answers", i);
+        if (labels.has(label))
+          return error("Варианты ответа должны отличаться.", "answers", i);
+        labels.add(label);
+      }
+      if (s.correct === undefined)
+        return error("Отметьте верный ответ.", "answers", "correct");
+      if (!validInlineMath(s.explanation ?? ""))
+        return error(math, "answers", "explanation");
     } else if (
       s.kind !== "experiment" &&
       !s.visual &&
       !s.extras?.length &&
       ![s.title, s.text, s.formula].some((t) => t?.trim())
-    )
-      message = "Заполните или удалите пустой слайд.";
-    if (message)
-      return { index, message: "Слайд " + (index + 1) + ". " + message };
+    ) {
+      return error(
+        "Заполните или удалите пустой слайд.",
+        s.noTitle ? "text" : "title",
+      );
+    }
   }
 }
 export function optionRemoved(slide: Slide, at: number): Partial<Slide> {

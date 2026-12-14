@@ -33,27 +33,46 @@ function savedRoom(d?: Source) {
   }
 }
 
-// The page history entry survives reload, even when the local draft no longer
-// exists. Project only the exact saved slide, never an editor with answers.
+// Firefox can discard history.state on reload. The fragment must identify
+// projector mode even if all browser storage is gone. Keep credentials, slide
+// content, answer keys and invitation tickets out of this URL.
 type Projection = Source & { slideId: string; room: string };
 function markProjection(value?: Projection) {
+  let hash = "#author";
+  if (value) {
+    const params = new URLSearchParams({
+      projector: value.id,
+      v: String(value.revision),
+      slide: value.slideId,
+    });
+    if (value.room) params.set("room", value.room);
+    hash += "?" + params;
+  }
+  if (location.hash === hash) return;
   try {
-    history.replaceState({ ...history.state, wave2dProjector: value }, "");
+    history.replaceState(null, "", hash);
   } catch {
-    /* Limited history access */
+    location.replace(hash);
   }
 }
-export function resumeProjection(): Projection | undefined {
-  const snapshot = history.state?.wave2dProjector;
+export function resumeProjection(query: string): Projection | undefined {
+  const params = new URLSearchParams(query);
+  if (!params.has("projector")) return;
+  const id = params.get("projector") ?? "";
+  const revision = Number(params.get("v"));
+  const slideId = params.get("slide") ?? "";
+  const room = params.get("room") ?? "";
   if (
-    snapshot &&
-    validId.test(snapshot.id) &&
-    validId.test(snapshot.slideId) &&
-    Number.isSafeInteger(snapshot.revision) &&
-    typeof snapshot.room === "string" &&
-    (!snapshot.room || /^[A-F0-9]{6}$/.test(snapshot.room))
+    validId.test(id) &&
+    validId.test(slideId) &&
+    params.has("v") &&
+    Number.isSafeInteger(revision) &&
+    revision >= 0 &&
+    (!room || /^[A-F0-9]{6}$/.test(room))
   )
-    return snapshot;
+    return { id, revision, slideId, room };
+  // This invalid marker can never match a real draft. Show the safe fallback.
+  return { id: "", revision: -1, slideId: "", room: "" };
 }
 
 export function ProjectionFallback({

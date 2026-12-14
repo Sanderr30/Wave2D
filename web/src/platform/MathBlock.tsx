@@ -34,10 +34,18 @@ export function MathBlock({ value }: { value: string }) {
         box.clientWidth -
         parseFloat(css.paddingLeft) -
         parseFloat(css.paddingRight);
-      if (width > 0 && math.offsetWidth > 0)
-        math.style.zoom = String(
-          Math.max(0.3, Math.min(1, (width - 2) / math.offsetWidth)),
-        );
+      if (width <= 0) return;
+      // Measuring at the previous zoom can oscillate as the renderer rounds
+      // individual glyph metrics. Start at the intrinsic size on every fit.
+      math.style.zoom = "1";
+      if (!math.offsetWidth) return;
+      let scale = Math.max(0.3, Math.min(1, (width - 2) / math.offsetWidth));
+      for (let pass = 0; pass < 4; pass++) {
+        math.style.zoom = String(scale);
+        const actual = math.offsetWidth * scale;
+        if (scale === 0.3 || actual <= width - 1) break;
+        scale = Math.max(0.3, (scale * (width - 3)) / actual);
+      }
     };
     fit();
     const observer = new ResizeObserver(fit);

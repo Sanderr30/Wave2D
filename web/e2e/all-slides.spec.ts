@@ -47,7 +47,7 @@ for (const width of [1366, 390, 320, 1920]) {
             await document.fonts.ready;
             const area = document.querySelector<HTMLElement>(".studio-stage")!;
             // The fit observer runs after layout. Wait for the loaded font and a
-            // stable sheet size instead of sampling one intermediate zoom level.
+            // stable sheet size instead of sampling one intermediate scale.
             let previous = "",
               stable = 0;
             for (let frame = 0; frame < 16 && stable < 3; frame++) {
@@ -55,7 +55,7 @@ for (const width of [1366, 390, 320, 1920]) {
               const sheet = area.querySelector<HTMLElement>(".display-sheet")!;
               const signature = [
                 sheet.offsetHeight,
-                sheet.style.zoom,
+                sheet.style.transform,
                 area.scrollHeight,
                 area.scrollWidth,
               ].join("/");
@@ -63,6 +63,14 @@ for (const width of [1366, 390, 320, 1920]) {
               previous = signature;
             }
             const issues: string[] = [];
+            const sheet = area.querySelector<HTMLElement>(".display-sheet")!;
+            const bounds = sheet.parentElement!.getBoundingClientRect();
+            const rendered = sheet.getBoundingClientRect();
+            if (
+              rendered.bottom > bounds.bottom + 2 ||
+              rendered.right > bounds.right + 2
+            )
+              issues.push("sheet clipped by viewport");
             for (const selector of [
               "html",
               ".studio-bar",

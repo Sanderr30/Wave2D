@@ -211,9 +211,13 @@
   min-height: 0;
   flex: 1;
 }
-.display-sheet {
+.display-bounds {
   flex: none;
   margin: auto;
+  overflow: clip;
+}
+.display-sheet {
+  transform-origin: top left;
 }
 .studio-mode .display-sheet .slide-paper {
   width: 100%;

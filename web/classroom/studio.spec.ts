@@ -80,6 +80,14 @@ test("a decoded QR opens the current question, reload never projects the key, an
   const address = await scan(host);
   expect(address).toMatch(/#classroom\/[0-9A-F]{6}\/lecture$/);
   expect(address.split("#")[0]).toBe(baseURL);
+  const fragment = new URLSearchParams(host.url().split("#author?")[1]);
+  expect([...fragment.keys()].sort()).toEqual([
+    "projector",
+    "room",
+    "slide",
+    "v",
+  ]);
+  expect(fragment.get("room")).toBe(address.split("/").at(-2));
   expect(address).toBe(await host.getByLabel("Адрес задания").inputValue());
   const guest = await browser.newPage({
     viewport: { width: 360, height: 690 },

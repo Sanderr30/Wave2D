@@ -142,6 +142,7 @@ test("question formulas render in preview, bad input blocks projection but persi
   await expect(page.getByRole("alert")).toContainText(
     "Слайд 1. Проверьте формулу",
   );
+  await expect(choice).toBeFocused();
   await page.reload();
   await expect(choice).toHaveValue(String.raw`$2\pi\sqrt{m/k$`);
   await choice.fill(String.raw`$2\pi\sqrt{m/k}$`);
@@ -312,15 +313,79 @@ test("refresh in teacher preview never shows the answer key, even if the device 
   await btn(page, "Показ").click();
   await btn(page, "Далее").click();
   await expect(picker(page)).toHaveValue("1");
+  // Simulate Firefox's new navigation on reload, without history state.
+  await expect(page).toHaveURL(/#author\?projector=/);
+  await page.evaluate(() => history.replaceState(null, ""));
   await page.reload();
   await expect(picker(page)).toHaveValue("1");
   await expect(page.locator(".editable,.answer-key")).toHaveCount(0);
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
   await page.reload();
   await expect(page.locator(".projection-fallback")).toBeVisible();
   await expect(page.locator(".editable,.answer-key")).toHaveCount(0);
   await btn(page, "В редактор").click();
+  await expect(page).toHaveURL(/#author$/);
   await expect(page.locator(".editable")).toBeVisible();
   await page.reload();
   await expect(page.locator(".editable")).toBeVisible();
+});
+
+test("QR validation opens the offending slide and focuses its Markdown or missing option on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 350, height: 690 });
+  await page.goto("/#author?new=1");
+  const modal = page.getByRole("dialog");
+  await modal.getByLabel("Название лекции").fill("Период малых колебаний");
+  await btn(page, "Создать").click();
+  const text = field(page, "Текст слайда");
+  const bad = String.raw`Период $T=\frac{2\pi}{\omega$`;
+  await text.fill(bad);
+  await btn(page, "Вопрос с QR").click();
+  await btn(page, "Показать QR").click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Слайд 1. Проверьте формулу",
+  );
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue(bad);
+  await text.fill(String.raw`Период $T=\frac{2\pi}{\omega}$`);
+  await page.getByRole("button", { name: /^Слайд 2\./ }).click();
+  await field(page, "Текст вопроса").fill(
+    "Что станет с периодом при увеличении частоты вдвое?",
+  );
+  await field(page, "Вариант 1").fill("Уменьшится вдвое");
+  await btn(page, "Публикация").click();
+  await btn(page, "Опубликовать").click();
+  await expect(modal).toHaveCount(0);
+  await expect(field(page, "Вариант 2")).toBeFocused();
+  await expect(field(page, "Вариант 2")).toBeInViewport();
+  await expect(page.getByRole("alert")).toContainText("Заполните все варианты");
+  await expect(btn(page, "Скачать копию")).toHaveCount(0);
+});
+
+test("opening successive template links keeps earlier edits and never clones on reload", async ({
+  page,
+}) => {
+  const name = field(page, "Название лекции");
+  await page.goto("/#author?template=lecture/2");
+  await expect(name).toHaveValue("Поток и циркуляция магнитного поля");
+  await name.fill("Мой конспект о потоке");
+  await page.goto("/#author?template=practice/polarizers");
+  await expect(name).toHaveValue("Третий поляризатор");
+  await name.fill("Черновик о свете");
+  await page.goto("/#author?template=practice/polarizers");
+  await expect(name).toHaveValue("Третий поляризатор");
+  await expect(page).toHaveURL(/#author$/);
+  await page.reload();
+  await btn(page, "Лекции").click();
+  const local = page
+    .locator(".studio-lists section")
+    .first()
+    .locator(".studio-item");
+  await expect(local).toHaveCount(3);
+  await local.filter({ hasText: "Мой конспект о потоке" }).click();
+  await expect(name).toHaveValue("Мой конспект о потоке");
 });

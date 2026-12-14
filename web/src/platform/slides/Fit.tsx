@@ -68,6 +68,7 @@ export function useFit(
   const narrow = size.available < 670;
   return {
     width: size.width,
+    height: size.height,
     fit,
     narrow,
     auto: narrow ? 1 : Math.max(Math.min(wide, 0.7), fit),
@@ -83,22 +84,29 @@ export function Screen({
 }) {
   const stage = useRef<HTMLDivElement>(null),
     sheet = useRef<HTMLDivElement>(null);
-  const { width, auto, fit, narrow } = useFit(stage, sheet);
+  const { width, height, auto, fit, narrow } = useFit(stage, sheet);
   const [showAll, change] = useState(false);
   const zoom = showAll ? fit : review ? Math.min(1, auto) : auto;
   return (
     <div className="screen-frame">
       <div ref={stage} className="studio-stage">
+        {/* Keep line breaks independent of fit, including with late Linux fonts.
+            Reserve the pixel footprint separately so tall slides stay scrollable. */}
         <div
-          ref={sheet}
-          className="display-sheet"
-          style={{
-            width,
-            zoom,
-            minHeight: !narrow && !review ? (width * 9) / 16 : undefined,
-          }}
+          className="display-bounds"
+          style={{ width: width * zoom, height: Math.ceil(height * zoom) }}
         >
-          {children}
+          <div
+            ref={sheet}
+            className="display-sheet"
+            style={{
+              width,
+              transform: "scale(" + zoom + ")",
+              minHeight: !narrow && !review ? (width * 9) / 16 : undefined,
+            }}
+          >
+            {children}
+          </div>
         </div>
       </div>
       {!review && (auto > fit + 0.01 || showAll) && (
