@@ -87,11 +87,58 @@ test("the complete physics library is editable and usable from a published JSON 
           model.title,
         );
         await expect(graph).toBeVisible();
-        await expect(btn(reader, "Пуск")).toBeInViewport();
+        await expect(
+          btn(reader, model.xLabel === "Время" ? "Пуск" : "Двигать маркер"),
+        ).toBeInViewport();
         await expect(reader.locator(".slide-knobs input")).toHaveCount(
           model.controls.length,
         );
         const first = model.controls[0];
+        const time = model.controls.find((c) => c.key === "time");
+        if (time) {
+          const slider = reader.getByRole("slider", { name: time.label });
+          const ticks = graph.locator('text[x="52"]');
+          const labels = await ticks.allTextContents();
+          expect(labels).toHaveLength(5);
+          const curve = graph.locator('path[fill="none"]');
+          const height = () =>
+            curve.evaluate((el) => (el as SVGPathElement).getBBox().height);
+          const startHeight = await height();
+          const marker = reader.getByRole("slider", { name: "Маркер графика" });
+          await expect(btn(reader, "Изменять время")).toBeInViewport();
+          await btn(reader, "Изменять время").click();
+          await expect(slider).not.toHaveValue(String(time.initial));
+          await btn(reader, "Остановить эволюцию").click();
+          await expect(marker).toHaveValue("0");
+          const paused = await slider.inputValue();
+          await btn(reader, "Двигать маркер").click();
+          await expect(marker).not.toHaveValue("0");
+          await btn(reader, "Остановить маркер").click();
+          await expect(slider).toHaveValue(paused);
+          if (model.id === "standing") {
+            // L = 2 m, v = 2 m/s, n = 1. At t = T/4 the string is flat.
+            await slider.fill("0.5");
+            await expect.poll(height).toBeLessThan(0.01);
+          } else if (model.id === "gaussian") {
+            // A free packet must not jump back to its starting width.
+            await slider.fill("4.9");
+            await btn(reader, "Изменять время").click();
+            await expect(slider).toHaveValue("5");
+            await expect(btn(reader, "Изменять время")).toBeVisible();
+            await expect.poll(height).toBeLessThan(startHeight / 3);
+          } else if (model.id === "coherent-oscillator") {
+            await slider.fill("0.999");
+            await btn(reader, "Изменять время").click();
+            await expect
+              .poll(async () => Number(await slider.inputValue()))
+              .toBeLessThan(0.5);
+            await btn(reader, "Остановить эволюцию").click();
+          }
+          await expect(ticks).toHaveText(labels);
+          await btn(reader, "Сбросить параметры").click();
+          await expect(slider).toHaveValue(String(time.initial));
+          await expect(marker).toHaveValue("0");
+        }
         if (first) {
           const slider = reader.locator(".slide-knobs input").first();
           await slider.fill(

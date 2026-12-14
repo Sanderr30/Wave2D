@@ -21,6 +21,7 @@ import {
   type Run,
 } from "./storage";
 import { MiniScene, number, Plot } from "./Plot";
+import { useExperimentTime, useGraphCursor } from "./experimentPlayback";
 export function ExperimentPanel({
   experiment: e,
   initial,
@@ -35,15 +36,15 @@ export function ExperimentPanel({
   const [parameters, setParameters] = useState<Parameters>(
     () => initial?.parameters ?? defaults(e),
   );
-  const [evolving, setEvolving] = useState(
-    () =>
-      presentation &&
-      e.controls.some((c) => c.key === "time") &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches,
+  const { evolving, setEvolving, toggleTime } = useExperimentTime(
+    e,
+    parameters,
+    setParameters,
+    presentation,
   );
-  const [cursor, setCursor] = useState(0),
-    [running, setRunning] = useState(false),
-    [message, setMessage] = useState(""),
+  const { cursor, setCursor, running, setRunning, toggleCursor } =
+    useGraphCursor();
+  const [message, setMessage] = useState(""),
     [runs, setRuns] = useState(loadRuns),
     [compare, setCompare] = useState(""),
     [table, setTable] = useState(false);
@@ -75,40 +76,6 @@ export function ExperimentPanel({
     setMessage("");
   }, [e, initial]);
   useEffect(() => {
-    if (!running) return;
-    let previous = performance.now(),
-      frame = 0;
-    const tick = (now: number) => {
-      const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000));
-      previous = now;
-      setCursor((v) => Math.min(1, v + dt / 10));
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [running]);
-  useEffect(() => {
-    if (cursor >= 1) setRunning(false);
-  }, [cursor]);
-  useEffect(() => {
-    if (!evolving) return;
-    const control = e.controls.find((c) => c.key === "time");
-    if (!control) return;
-    let raf = 0,
-      previous = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.max(0, Math.min(0.1, (now - previous) / 1000));
-      previous = now;
-      setParameters((p) => ({
-        ...p,
-        time: (p.time + (dt * control.max) / 8) % control.max,
-      }));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [e, evolving]);
-  useEffect(() => {
     if (!presentation) return;
     const key = (event: KeyboardEvent) => {
       if (
@@ -121,11 +88,8 @@ export function ExperimentPanel({
         return;
       if (event.code === "Space") {
         event.preventDefault();
-        if (e.controls.some((c) => c.key === "time")) setEvolving((v) => !v);
-        else {
-          if (cursor >= 1) setCursor(0);
-          setRunning((v) => !v);
-        }
+        if (e.controls.some((c) => c.key === "time")) toggleTime();
+        else toggleCursor();
       }
       if (event.code === "KeyR") {
         setParameters(defaults(e));
@@ -136,7 +100,15 @@ export function ExperimentPanel({
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [e, presentation, cursor]);
+  }, [
+    e,
+    presentation,
+    toggleCursor,
+    toggleTime,
+    setCursor,
+    setRunning,
+    setEvolving,
+  ]);
   const change = (key: string, value: number) => {
     setEvolving(false);
     setRunning(false);
@@ -243,18 +215,12 @@ export function ExperimentPanel({
           {e.controls.some((c) => c.key === "time") && (
             <button
               className="button primary plot-time"
-              onClick={() => setEvolving((v) => !v)}
+              onClick={() => toggleTime()}
             >
               {evolving ? "Остановить эволюцию" : "Изменять время"}
             </button>
           )}
-          <button
-            className="button plot-run"
-            onClick={() => {
-              if (cursor >= 1) setCursor(0);
-              setRunning((v) => !v);
-            }}
-          >
+          <button className="button plot-run" onClick={toggleCursor}>
             {running ? "Пауза" : "Пройти по графику"}
           </button>
           <button

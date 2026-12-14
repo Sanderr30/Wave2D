@@ -99,31 +99,40 @@ test("legacy scene links open the integrated lecture player", async ({
 test("potential editor keeps playback and simulation settings separate", async ({ page }) => {
   await page.goto("/#show/15/3");
   const scene = page.locator(".embedded-quantum");
-  const playback = scene.locator(".playback-controls");
   const settings = scene.locator(".simulation-controls");
   await expect(settings.getByRole("spinbutton", { name: "Конечное t" })).toBeVisible();
 
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    const [frame, play, options] = await Promise.all([
-      scene.boundingBox(),
-      playback.boundingBox(),
-      settings.boundingBox(),
-    ]);
-    expect(frame && play && options).toBeTruthy();
-    expect(
-      play!.x + play!.width <= options!.x ||
-      play!.y + play!.height <= options!.y,
-    ).toBe(true);
-    expect(options!.x + options!.width).toBeLessThanOrEqual(frame!.x + frame!.width);
-    expect(options!.y + options!.height).toBeLessThanOrEqual(frame!.y + frame!.height);
-    if (width === 320) {
-      const [plot, legend] = await Promise.all([
-        scene.locator(".stage").boundingBox(),
-        scene.locator(".potential-legend").boundingBox(),
-      ]);
-      expect(plot!.y + plot!.height).toBeLessThanOrEqual(legend!.y);
-    }
+    // Measure the whole layout in one frame. Separate browser calls could
+    // mix desktop and phone coordinates during the slide's fit transition.
+    await expect
+      .poll(() =>
+        scene.evaluate((el) => {
+          const bounds = (selector: string) =>
+            el.querySelector(selector)!.getBoundingClientRect();
+          const frame = el.getBoundingClientRect();
+          const play = bounds(".playback-controls");
+          const options = bounds(".simulation-controls");
+          return {
+            fitted: frame.width <= window.innerWidth,
+            separate: play.right <= options.left || play.bottom <= options.top,
+            contained: [play, options].every(
+              (r) =>
+                r.width > 0 &&
+                r.height > 0 &&
+                r.left >= frame.left &&
+                r.right <= frame.right &&
+                r.top >= frame.top &&
+                r.bottom <= frame.bottom,
+            ),
+            legend:
+              window.innerWidth > 320 ||
+              bounds(".stage").bottom <= bounds(".potential-legend").top,
+          };
+        }),
+      )
+      .toEqual({ fitted: true, separate: true, contained: true, legend: true });
   }
 });
 

@@ -30,6 +30,7 @@ export function AssistantPanel({
     [copyStatus, setCopyStatus] = useState("");
   const request = useRef(0),
     config = hostConfig(),
+    trigger = useRef<HTMLButtonElement>(null),
     dialog = useRef<HTMLDialogElement>(null),
     abort = useRef<AbortController | null>(null);
   const heading = useId();
@@ -87,6 +88,7 @@ export function AssistantPanel({
   return (
     <div className="context-assistant">
       <button
+        ref={trigger}
         type="button"
         className="button"
         aria-haspopup="dialog"
@@ -111,6 +113,7 @@ export function AssistantPanel({
           abort.current?.abort();
           setBusy(false);
           setOpen(false);
+          trigger.current?.focus({ preventScroll: true });
         }}
       >
         <header className="assistant-drawer-header">

@@ -66,6 +66,19 @@ export function BlockPlane({
       for (const b of resolved) {
         const el = placed.find((e) => e.dataset.block === b.id)!;
         el.style.setProperty("--shift", (b.y - layout![b.id].y) * scale + "px");
+        const tools = el.querySelector<HTMLElement>(":scope > .block-actions");
+        if (tools) {
+          // A narrow block near either edge must keep all actions on the sheet.
+          const right = (b.x + b.w) * scale;
+          el.style.setProperty(
+            "--tools-right",
+            Math.min(0, right - tools.offsetWidth - 1) + "px",
+          );
+          el.toggleAttribute(
+            "data-tools-below",
+            b.y * scale < tools.offsetHeight,
+          );
+        }
         bottom = Math.max(bottom, (b.y + b.height) * scale);
       }
       root.style.setProperty("--bottom", Math.ceil(bottom) + "px");
@@ -234,26 +247,24 @@ export function BlockPlane({
           >
             {node}
             {change && (
-              <>
-                <div
-                  className={"block-actions" + (b && b.y < 44 ? " inside" : "")}
-                  role="group"
-                  aria-label={"Действия · " + name}
-                >
-                  {handle(block)}
-                  {!block.required && (
-                    <button
-                      className="studio-icon-btn delete-block"
-                      title={"Удалить блок · " + name}
-                      aria-label={"Удалить блок · " + name}
-                      onClick={() => remove(id)}
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  )}
-                </div>
+              <div
+                className="block-actions"
+                role="group"
+                aria-label={"Действия · " + name}
+              >
+                {handle(block)}
                 {handle(block, true)}
-              </>
+                {!block.required && (
+                  <button
+                    className="studio-icon-btn delete-block"
+                    title={"Удалить блок · " + name}
+                    aria-label={"Удалить блок · " + name}
+                    onClick={() => remove(id)}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         );

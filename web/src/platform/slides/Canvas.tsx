@@ -3,7 +3,6 @@ import {
   useMemo,
   useRef,
   useLayoutEffect,
-  useEffect,
   type ReactNode,
 } from "react";
 import {
@@ -14,6 +13,7 @@ import {
   type Parameters,
 } from "../models";
 import { Plot, MiniScene, number } from "../Plot";
+import { useExperimentTime, useGraphCursor } from "../experimentPlayback";
 import { MathBlock } from "../MathBlock";
 import { InlineMath, MarkdownWithMath } from "../MarkdownWithMath";
 import { visuals } from "./templates";
@@ -81,43 +81,74 @@ function Write({
   );
 }
 
-function Model({ slide, change }: { slide: Slide; change?: Change }) {
+function Model({
+  slide,
+  change,
+  choose,
+}: {
+  slide: Slide;
+  change?: Change;
+  choose?: () => void;
+}) {
   const e = experimentById(slide.experiment!)!;
-  const [local, setLocal] = useState<Parameters>(
+  const initial = useMemo(
     () => slide.parameters ?? defaults(e),
+    [slide.parameters, e],
   );
-  const p = change ? (slide.parameters ?? local) : local;
+  const [local, setLocal] = useState(initial);
+  const { evolving, setEvolving, toggleTime } = useExperimentTime(
+    e,
+    local,
+    setLocal,
+  );
+  // Preview frames never enter the editor's undo stack or autosave queue.
+  const p = change && !evolving ? initial : local;
   const data = useMemo(() => sampleExperiment(e, p), [e, p]);
-  const [cursor, setCursor] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const { cursor, setCursor, running, setRunning, toggleCursor } =
+    useGraphCursor();
   const point = data[Math.round((data.length - 1) * cursor)];
-  useEffect(() => {
-    if (!playing) return;
-    let previous = performance.now(),
-      frame = 0;
-    const tick = (now: number) => {
-      const delta = Math.min(100, Math.max(0, now - previous));
-      previous = now;
-      setCursor((t) => (t + delta / 10000) % 1);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
   const set = (parameters: Parameters) => {
+    setRunning(false);
+    setEvolving(false);
     if (change) change({ parameters });
     else setLocal(parameters);
   };
   const select = (pos: number) => {
-    setPlaying(false);
+    setRunning(false);
     setCursor(pos);
   };
+  const timeAxis = e.xLabel === "Время";
+  const clockAction = change
+    ? evolving
+      ? "Завершить просмотр движения"
+      : "Проверить движение"
+    : evolving
+      ? "Остановить эволюцию"
+      : "Изменять время";
   return (
     <div className="slide-model">
       <div className="slide-plot">
+        {choose && (
+          <button className="studio-link change-model" onClick={choose}>
+            <Icon name="experiment" />
+            Сменить опыт
+          </button>
+        )}
         <div className="slide-scan">
-          <button className="studio-btn" onClick={() => setPlaying(!playing)}>
-            {playing ? "Пауза" : "Пуск"}
+          <button
+            className="studio-btn"
+            title={running ? "Остановить маркер" : "Пройти по графику"}
+            aria-label={
+              timeAxis
+                ? undefined
+                : running
+                  ? "Остановить маркер"
+                  : "Двигать маркер"
+            }
+            onClick={toggleCursor}
+          >
+            {!timeAxis && <Icon name={running ? "pause" : "start"} />}
+            {running ? "Пауза" : timeAxis ? "Пуск" : "Маркер"}
           </button>
           <input
             type="range"
@@ -129,7 +160,8 @@ function Model({ slide, change }: { slide: Slide; change?: Change }) {
             onChange={(ev) => select(Number(ev.target.value))}
           />
           <output>
-            {number(point[0])} {e.xUnit} · {number(point[1])} {e.yUnit}
+            <span>{number(point[0])}</span> {e.xUnit} ·{" "}
+            <span>{number(point[1])}</span> {e.yUnit}
           </output>
         </div>
         <MiniScene experiment={e} parameters={p} point={point} />
@@ -143,23 +175,44 @@ function Model({ slide, change }: { slide: Slide; change?: Change }) {
       </div>
       <div className="slide-knobs">
         {e.controls.map((c) => (
-          <label key={c.key}>
-            <span>
-              {c.label}{" "}
-              <output>
-                {number(p[c.key])} {c.unit}
-              </output>
-            </span>
-            <input
-              type="range"
-              min={c.min}
-              max={c.max}
-              step={c.step}
-              value={p[c.key]}
-              aria-label={c.label}
-              onChange={(ev) => set({ ...p, [c.key]: Number(ev.target.value) })}
-            />
-          </label>
+          <div
+            className={c.key === "time" ? "time-setting" : undefined}
+            key={c.key}
+          >
+            {c.key === "time" && (
+              <button
+                type="button"
+                className="studio-icon-btn"
+                aria-label={clockAction}
+                title={clockAction}
+                onClick={() => toggleTime(change ? initial : undefined)}
+              >
+                <Icon name={evolving ? (change ? "stop" : "pause") : "start"} />
+              </button>
+            )}
+            <label>
+              <span>
+                {c.label}{" "}
+                <output>
+                  {number(p[c.key])} {c.unit}
+                </output>
+              </span>
+              <input
+                type="range"
+                min={c.min}
+                max={c.max}
+                step={c.step}
+                value={p[c.key]}
+                aria-label={c.label}
+                onChange={(ev) =>
+                  set({
+                    ...(change ? initial : p),
+                    [c.key]: Number(ev.target.value),
+                  })
+                }
+              />
+            </label>
+          </div>
         ))}
         {readings(e, p).map(([label, v, u]) => (
           <div key={label} className="slide-reading">
@@ -172,7 +225,7 @@ function Model({ slide, change }: { slide: Slide; change?: Change }) {
         <button
           className="studio-link"
           onClick={() => {
-            set(change ? defaults(e) : (slide.parameters ?? defaults(e)));
+            set(change ? defaults(e) : initial);
             select(0);
           }}
         >
@@ -496,15 +549,12 @@ export function Canvas({
       id: "model",
       name: "Опыт",
       node: (
-        <>
-          {choose && (
-            <button className="studio-link change-model" onClick={choose}>
-              <Icon name="experiment" />
-              Сменить опыт
-            </button>
-          )}
-          <Model key={s.experiment} slide={s} change={change} />
-        </>
+        <Model
+          key={s.id + "/" + s.experiment}
+          slide={s}
+          change={change}
+          choose={choose}
+        />
       ),
     });
   s.extras?.forEach((item, i) => {

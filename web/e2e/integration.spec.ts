@@ -74,7 +74,9 @@ for (const mode of ["local", "remote", "unavailable"]) {
             (mode === "local" ? "" : "\nwindow.WAVE2D_CONFIG.progress = true;"),
         });
       } else {
-        await route.continue({ url });
+        // Model a reverse proxy. Rewriting the browser request URL makes
+        // WebKit resolve nested CSS and module imports from the server root.
+        await route.fulfill({ response: await route.fetch({ url }) });
       }
     });
     await page.goto("/wave2d/#lecture/5");

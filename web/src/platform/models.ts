@@ -87,11 +87,20 @@ export function oscillator(t: number, p: Parameters) {
   return springState(t, p).x;
 }
 
+function coherentCenter(p: Parameters) {
+  // The slider includes exact quarter periods. Avoid displaying cos(π/2)
+  // rounding error as a nonzero displacement in scientific notation.
+  return p.time === 0.25 || p.time === 0.75 || p.amplitude === 0
+    ? 0
+    : p.amplitude * Math.cos(2 * Math.PI * p.time);
+}
 export function coherentState(p: Parameters) {
-  const phase = 2 * Math.PI * p.time;
   return {
-    x: p.amplitude * Math.cos(phase),
-    momentum: -p.amplitude * p.omega * Math.sin(phase),
+    x: coherentCenter(p),
+    momentum:
+      p.time % 0.5 === 0 || p.amplitude === 0
+        ? 0
+        : -p.amplitude * p.omega * Math.sin(2 * Math.PI * p.time),
     sigma: 1 / Math.sqrt(2 * p.omega),
     energy: (p.omega + (p.amplitude * p.omega) ** 2) / 2,
   };
@@ -162,12 +171,7 @@ export const experiments: Experiment[] = [
       c("time", "Время t / T", "", 0, 1, 0.001, 0),
     ],
     domain: () => [-10, 10],
-    value: (x, p) =>
-      quantumDensity(
-        x - p.amplitude * Math.cos(2 * Math.PI * p.time),
-        0,
-        p.omega,
-      ),
+    value: (x, p) => quantumDensity(x - coherentCenter(p), 0, p.omega),
     presets: [
       { title: "Основное состояние", values: { amplitude: 0, time: 0 } },
       { title: "Правый поворот", values: { amplitude: 2, time: 0 } },

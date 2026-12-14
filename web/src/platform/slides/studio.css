@@ -632,8 +632,11 @@
   color: #c7c7da;
 }
 .studio-mode .change-model {
-  margin: 6px 0 0;
+  max-width: 100%;
   padding-left: 0;
+  padding-block: 4px;
+  min-height: 32px;
+  margin-bottom: 4px;
 }
 .slide-model {
   display: grid;
@@ -668,6 +671,7 @@
 }
 .slide-knobs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   background: #12141d;
   padding: 2cqw;
@@ -676,8 +680,31 @@
 }
 .slide-knobs label {
   display: grid;
+  min-width: 0;
   gap: 6px;
   font-size: clamp(14px, 1.6cqw, 22px);
+}
+.slide-knobs .time-setting {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+}
+.studio-mode .time-setting .studio-icon-btn {
+  background: #372f53;
+  color: #d3c8ff;
+  border-color: #514572;
+}
+.time-setting .studio-icon,
+.slide-scan .studio-icon {
+  fill: currentColor;
+}
+.studio-mode .slide-scan .studio-btn {
+  padding-inline: 8px;
+  gap: 4px;
+}
+.slide-scan output span {
+  white-space: nowrap;
 }
 .slide-knobs label span,
 .slide-reading {
@@ -696,6 +723,7 @@
 .slide-knobs input,
 .slide-scan input {
   width: 100%;
+  min-width: 0;
   accent-color: var(--accent);
   margin: 0;
 }
@@ -708,7 +736,7 @@
 }
 .slide-model .slide-scan {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) clamp(120px, 16cqw, 208px);
+  grid-template-columns: 94px minmax(0, 1fr) clamp(120px, 16cqw, 208px);
   gap: 10px;
   align-items: center;
   min-width: 0;
@@ -728,21 +756,12 @@
   .type-experiment .slide-content {
     padding: 2.5cqw 4cqw;
   }
-  .type-experiment.editable .slide-title {
-    width: calc(100% - 155px);
-  }
   .studio-mode .type-experiment .slide-title {
     font-size: clamp(23px, 3.55cqw, 56px);
   }
   .studio-mode .type-experiment .slide-description {
     margin-top: 0.6cqw;
     font-size: clamp(16px, 1.96cqw, 32px);
-  }
-  .studio-mode .change-model {
-    position: absolute;
-    top: 2.5cqw;
-    right: 4cqw;
-    margin: 0;
   }
   .slide-model {
     grid-template-columns: minmax(0, 1.65fr) minmax(210px, 1fr);
@@ -766,9 +785,6 @@
 @container (max-height:480px) and (min-width:630px) {
   .type-experiment .slide-content {
     padding-block: 12px;
-  }
-  .studio-mode .change-model {
-    top: 12px;
   }
   .slide-model .mini-scene {
     max-height: 8cqw;
@@ -1266,7 +1282,7 @@
     padding: 14px;
   }
   .slide-model .slide-scan {
-    grid-template-columns: 68px minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
     gap: 4px 12px;
   }
   .slide-scan output {

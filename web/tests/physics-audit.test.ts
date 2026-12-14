@@ -122,6 +122,8 @@ test("coherent packet conserves norm, variance and energy around its classical c
       for (const time of [0, 0.125, 0.25, 0.5, 0.75, 1]) {
         const p = { omega, amplitude, time };
         const s = coherentState(p);
+        if (!amplitude || time === 0.25 || time === 0.75) assert.equal(s.x, 0);
+        if (!amplitude || time % 0.5 === 0) assert.equal(s.momentum, 0);
         const points = sampleExperiment(e, p);
         const dx = points[1][0] - points[0][0];
         close(

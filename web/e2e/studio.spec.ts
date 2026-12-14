@@ -130,6 +130,53 @@ test("wheel pages at fit, ctrl-wheel zooms, enlarged sheets scroll and pan witho
   );
 });
 
+test("the model picker never covers the first parameter, even after narrowing a placed experiment", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1220, height: 726 });
+  await page.goto("/#author?template=lecture/15");
+  await page
+    .getByRole("button", { name: /^Слайд 19\. Гармонический осциллятор/ })
+    .click();
+  const model = page.locator(".slide-model");
+  const change = btn(page, "Сменить опыт");
+  const knobs = model.locator(".slide-knobs");
+  const check = async () => {
+    await expect(change).toBeVisible();
+    await expect
+      .poll(async () => {
+        const a = (await change.boundingBox())!;
+        const b = (await knobs.boundingBox())!;
+        return a.x + a.width <= b.x || a.y + a.height <= b.y;
+      })
+      .toBe(true);
+    await expect
+      .poll(() => model.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThan(3);
+  };
+  await check();
+  await btn(page, "Масштаб 100%").click();
+  await model.hover();
+  await drag(page, btn(page, "Изменить ширину · Опыт"), -480, 0);
+  await expect(btn(page, "Авторасстановка")).toBeVisible();
+  await check();
+  await expect
+    .poll(async () => {
+      const graph = (await model.locator(".slide-plot").boundingBox())!;
+      return (await knobs.boundingBox())!.y >= graph.y + graph.height - 1;
+    })
+    .toBe(true);
+  await page.reload();
+  await expect(btn(page, "Авторасстановка")).toBeVisible();
+  await check();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await check();
+  await change.click();
+  await expect(
+    page.getByRole("searchbox", { name: "Поиск опыта" }),
+  ).toBeFocused();
+});
+
 test("question formulas render in preview, bad input blocks projection but persists in the draft", async ({
   page,
 }) => {
@@ -362,6 +409,16 @@ test("QR validation opens the offending slide and focuses its Markdown or missin
   await field(page, "Текст вопроса").fill(
     "Что станет с периодом при увеличении частоты вдвое?",
   );
+  const question = field(page, "Текст вопроса");
+  await expect(question).toBeFocused();
+  for (const action of ["Переместить", "Изменить ширину"]) {
+    const handle = btn(page, action + " · Текст вопроса");
+    await expect(handle).toBeInViewport({ ratio: 0.95 });
+    const box = (await handle.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(
+      (await question.boundingBox())!.y,
+    );
+  }
   await field(page, "Вариант 1").fill("Уменьшится вдвое");
   await btn(page, "Публикация").click();
   await btn(page, "Опубликовать").click();

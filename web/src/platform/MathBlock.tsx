@@ -48,13 +48,22 @@ export function MathBlock({ value }: { value: string }) {
       }
     };
     fit();
-    const observer = new ResizeObserver(fit);
+    // Changing zoom can resize both observed boxes. Take the measurement
+    // outside the observer's delivery cycle, once per frame.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
     observer.observe(box);
     observer.observe(math);
     void document.fonts.ready.then(() => {
       if (math.isConnected) fit();
     });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [html]);
   return (
     <div

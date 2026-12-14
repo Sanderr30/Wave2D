@@ -5,10 +5,28 @@ import {
   type Parameters,
   type Point,
 } from "./models";
+const decimal = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 });
 export const number = (v: number) =>
   Math.abs(v) > 0 && Math.abs(v) < 0.001
     ? v.toExponential(2)
-    : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(v);
+    : decimal.format(v === 0 ? 0 : v);
+
+// Keep the same scale while a standing wave passes through equilibrium
+// or a free packet spreads. Include comparison data in the bounds below.
+function timeBounds(e: Experiment, p: Parameters): [number, number] {
+  switch (e.id) {
+    case "standing":
+    case "em-wave":
+    case "wave":
+      return [-p.amplitude, p.amplitude];
+    case "coherent-oscillator":
+      return [0, Math.sqrt(p.omega / Math.PI)];
+    case "gaussian":
+      return [0, 1 / (Math.sqrt(2 * Math.PI) * p.sigma)];
+    default:
+      return [0, 0];
+  }
+}
 export function Plot({
   data,
   comparison,
@@ -37,14 +55,15 @@ export function Plot({
   }, []);
   const width = small ? 360 : 700;
   const xTicks = small ? 3 : 5;
+  const [minYBound, maxYBound] = timeBounds(e, p);
   const { minX, maxX, low, high, x, y, curve, savedCurve } = useMemo(() => {
     const all = [...data, ...(comparison ?? [])],
       xs = all.map((p) => p[0]),
       ys = all.map((p) => p[1]);
     const minX = Math.min(...xs),
       maxX = Math.max(...xs),
-      bottom = Math.min(0, ...ys),
-      top = Math.max(0, ...ys),
+      bottom = Math.min(minYBound, ...ys),
+      top = Math.max(maxYBound, ...ys),
       // Sampling a symmetric wave can miss one peak by a fraction of a tick.
       symmetric = Math.abs(bottom + top) < (top - bottom) * 1e-4,
       low = symmetric ? -Math.max(-bottom, top) : bottom,
@@ -73,7 +92,7 @@ export function Plot({
       curve: path(data),
       savedCurve: comparison ? path(comparison) : "",
     };
-  }, [data, comparison, width]);
+  }, [data, comparison, width, minYBound, maxYBound]);
   const markers =
     e.id === "quantum-oscillator"
       ? [-1, 1].map((sign) => sign * Math.sqrt((2 * p.state + 1) / p.omega))

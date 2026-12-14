@@ -71,6 +71,13 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
     page.getByRole("slider", { name: "Маркер графика" }),
   ).not.toHaveValue("0");
   await btn(page, "Пауза").click();
+  const cursor = page.getByRole("slider", { name: "Маркер графика" });
+  await cursor.fill("0.999");
+  await btn(page, "Пуск").click();
+  await expect(cursor).toHaveValue("1");
+  await btn(page, "Пуск").click();
+  await expect(cursor).not.toHaveValue("1");
+  await btn(page, "Пауза").click();
   await create(page, "Сила и энергия");
   await field(page, "Текст слайда").fill("Нажмите **Далее**");
   await btn(page, "Слайд").click();
@@ -242,6 +249,49 @@ test("the model library keeps the user title and one set of initial parameters",
   await btn(page, "Отменить").click();
   await page.reload();
   await expect(mass).toHaveValue("4");
+});
+
+test("a coherent packet moves independently of the marker without overwriting the authored time", async ({
+  page,
+}) => {
+  await page.goto("/#author");
+  await btn(page, "Опыт").click();
+  await page
+    .locator(".model-card")
+    .filter({ hasText: "Гармонический осциллятор · волновой пакет" })
+    .click();
+  const time = page.getByRole("slider", { name: "Время t / T" });
+  const marker = page.getByRole("slider", { name: "Маркер графика" });
+  const center = page.locator(".plot-wrap [data-position]");
+  const reading = (name: string) =>
+    page.locator(".slide-reading").filter({ hasText: name }).locator("b");
+  await expect(reading("Импульс")).toHaveText("0");
+  await time.fill("0.25");
+  await expect(center).toHaveAttribute("data-position", "0");
+  await expect(reading("Центр")).toHaveText("0");
+  await expect(reading("Импульс")).toHaveText("-2");
+  await btn(page, "Проверить движение").click();
+  await expect(center).not.toHaveAttribute("data-position", "0");
+  await expect(marker).toHaveValue("0");
+  await expect(reading("Ширина")).toHaveText("0,707");
+  await expect(reading("Энергия")).toHaveText("2,5");
+  await btn(page, "Завершить просмотр движения").click();
+  await expect(time).toHaveValue("0.25");
+  await btn(page, "Показ").click();
+  await btn(page, "Изменять время").click();
+  await expect(time).not.toHaveValue("0.25");
+  await btn(page, "Остановить эволюцию").click();
+  await time.fill("0.5");
+  await expect(center).toHaveAttribute("data-position", "-2");
+  await expect(reading("Импульс")).toHaveText("0");
+  await btn(page, "Сбросить параметры").click();
+  await expect(time).toHaveValue("0.25");
+  await btn(page, "В редактор").click();
+  await btn(page, "Проверить движение").click();
+  await expect(time).not.toHaveValue("0.25");
+  await page.reload();
+  await expect(time).toHaveValue("0.25");
+  await expect(btn(page, "Проверить движение")).toBeVisible();
 });
 
 test("important editor controls and the canvas fit small projectors, laptops and phones", async ({
