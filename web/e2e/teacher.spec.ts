@@ -1,61 +1,429 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { example } from "../src/platform/teacherLessons";
+import { experiments } from "../src/platform/models";
 
-test("author exports two lessons, reopens them and a student solves the published assignment", async ({
+const btn = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const field = (page: Page, name: string) =>
+  page.getByLabel(name, { exact: true });
+const sample = JSON.stringify({
+  version: 1,
+  lessons: [
+    example,
+    {
+      id: "energy",
+      title: "Единицы энергии",
+      text: "",
+      experiment: "",
+      questions: [
+        {
+          prompt: "В чём измеряется энергия в СИ?",
+          options: ["Ватт", "Джоуль"],
+          correct: 1,
+          explanation: "Ватт измеряет мощность.",
+        },
+      ],
+    },
+  ],
+});
+async function create(page: Page, name: string) {
+  await btn(page, "Новая лекция").click();
+  const dialog = page.getByRole("dialog");
+  const title = dialog.getByLabel("Название лекции");
+  await expect(title).toBeFocused();
+  await title.fill(name);
+  await dialog.getByRole("button", { name: "Создать" }).click();
+  await expect(field(page, "Заголовок слайда")).toHaveValue(name);
+}
+async function backup(page: Page) {
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator(".export-slide").click(),
+  ]);
+  const body = await readFile(await file.path(), "utf8");
+  return { file, body };
+}
+
+test("edit visually, validate, present, reload and reopen a downloaded copy without a server", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Редактор лекций" }).click();
+  await expect(page).toHaveURL(/#author$/);
+  await btn(page, "Изменить текст").click();
+  await expect(field(page, "Текст слайда")).toBeFocused();
+  await field(page, "Текст слайда").fill("Сравните периоды");
+  await btn(page, "Слайд 2. Период колебаний").click();
+  await expect(page.locator(".slide-paper .katex")).toBeVisible();
+  const formula = field(page, "Формула");
+  await formula.click();
+  await formula.selectText();
+  await page.keyboard.press("Backspace");
+  await expect(formula).toBeFocused();
+  await page.keyboard.type("T=2");
+  await expect(formula).toHaveValue("T=2");
+  await btn(page, "Слайд 3. Масса и период").click();
+  await btn(page, "Пуск").click();
+  await expect(
+    page.getByRole("slider", { name: "Маркер графика" }),
+  ).not.toHaveValue("0");
+  await btn(page, "Пауза").click();
+  await create(page, "Сила и энергия");
+  await field(page, "Текст слайда").fill("Нажмите **Далее**");
+  await btn(page, "Слайд").click();
+  await expect(
+    page.getByRole("dialog").locator(".template-picker button"),
+  ).toHaveCount(4);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Текст и формула" })
+    .click();
+  await field(page, "Заголовок слайда").fill("Упругая сила");
+  await btn(page, "Формула").click();
+  await expect(field(page, "Формула")).toBeFocused();
+  await field(page, "Формула").fill(String.raw`F=\frac{k`);
+  await expect(field(page, "Формула")).toHaveAttribute("aria-invalid", "true");
+  await btn(page, "Показ").click();
+  await expect(page.getByRole("alert")).toContainText("Проверьте формулу");
+  await field(page, "Формула").fill("F_x=-kx");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".slide-paper .katex")).toBeVisible();
+  await btn(page, "Вопрос").click();
+  await btn(page, "Показ").click();
+  await expect(page.getByRole("alert")).toContainText("Введите вопрос");
+  await field(page, "Текст вопроса").fill("В чём измеряется энергия в СИ?");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await field(page, "Вариант 1").fill("Ватт");
+  await field(page, "Вариант 2").fill(" ватт ");
+  await btn(page, "Показ").click();
+  await expect(page.getByRole("alert")).toContainText("отличаться");
+  await field(page, "Вариант 2").fill("Джоуль");
+  await btn(page, "Показ").click();
+  await expect(page.getByRole("alert")).toContainText("Отметьте верный");
+  await field(page, "Верный ответ 2").check();
+  await btn(page, "Вариант").click();
+  await field(page, "Вариант 3").fill("Ньютон");
+  await field(page, "Разбор ответа").fill("Ватт измеряет мощность.");
+  await btn(page, "Показ").click();
+  await expect(page.locator(".answer-key")).toHaveCount(0);
+  await expect(page.getByText("Ватт измеряет мощность.")).toHaveCount(0);
+  await expect(btn(page, "Проверить ответ")).toBeDisabled();
+  await field(page, "Ватт").check();
+  await btn(page, "Проверить ответ").click();
+  await expect(page.locator(".slide-result")).toContainText(
+    "Неверно. Ватт измеряет мощность.",
+  );
+  await btn(page, "Ещё раз").click();
+  await field(page, "Джоуль").check();
+  await btn(page, "Проверить ответ").click();
+  await expect(page.locator(".slide-result")).toContainText("Верно.");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".slide-paper .katex")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(field(page, "Верный ответ 2")).toBeChecked();
+  const { file, body } = await backup(page);
+  expect(file.suggestedFilename()).toBe("Сила и энергия.json");
+  const data = JSON.parse(body);
+  expect(Object.keys(data).sort()).toEqual(["deck", "version"]);
+  expect(data.deck.slides.map((s: { kind: string }) => s.kind)).toEqual([
+    "cover",
+    "text",
+    "question",
+  ]);
+  await create(page, "Другая лекция");
+  await btn(page, "Лекции").click();
+  const picker = page.getByRole("dialog").locator('input[type="file"]');
+  await picker.setInputFiles({
+    name: "broken.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{"),
+  });
+  await expect(page.getByRole("alert")).toContainText("Не удалось прочитать");
+  await expect(page.locator(".studio-name")).toHaveValue("Другая лекция");
+  await picker.setInputFiles(await file.path());
+  await expect(field(page, "Название лекции")).toHaveValue("Сила и энергия");
+  await expect(page.locator(".slide-mini")).toHaveCount(3);
+  await btn(page, "Слайд 3. В чём измеряется энергия в СИ?").click();
+  await expect(field(page, "Верный ответ 2")).toBeChecked();
+  await expect(field(page, "Разбор ответа")).toHaveValue(
+    "Ватт измеряет мощность.",
+  );
+});
+
+test("reorder, duplicate, delete, undo, redo and detach a copied slide", async ({
   page,
 }) => {
   await page.goto("/#author");
-  await page.getByRole("button", { name: "Добавить пример" }).click();
-  await page.getByLabel("Адрес занятия").fill("spring");
-  await page.getByRole("button", { name: "Как видит студент" }).click();
-  await expect(
-    page.locator(".teacher-lesson .markdown-with-math .katex").first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: "Пружинный осциллятор" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "К редактированию" }).click();
-  await page.getByText("+ Новое занятие").click();
-  await page.getByLabel("Название занятия").fill("Единицы энергии");
-  await page.getByLabel("Адрес занятия").fill("energy");
-  await page.getByText("+ Добавить вопрос").click();
-  await page.getByLabel("Формулировка").fill("В чём измеряется энергия в СИ?");
-  await page.getByLabel("Вариант 1").fill("Ватт");
-  await page.getByLabel("Вариант 2").fill("Джоуль");
-  await page.getByLabel("Разбор ответа").fill("Ватт измеряет мощность.");
-  await page.getByText("Скачать сборник").click();
-  await expect(page.getByRole("alert")).toContainText("выберите верный");
-  await page.getByLabel("Верный ответ 2").check();
-  await page.getByText("Сохранить в этой вкладке").click();
-  await page.reload();
-  await page.getByText("Открыть черновик").click();
-  await expect(page.getByLabel("Адрес занятия")).toHaveValue("spring");
-  const download = page.waitForEvent("download");
-  await page.getByText("Скачать сборник").click();
-  const file = await download;
-  expect(file.suggestedFilename()).toBe("lessons.json");
-  const body = await readFile(await file.path(), "utf8");
-  await page.reload();
-  await page
-    .locator('.teacher-editor input[type="file"]')
-    .setInputFiles(await file.path());
-  await expect(page.getByText("2. Единицы энергии")).toBeVisible();
-  await page.goto("/#program");
-  await expect(page.getByText("Единицы энергии")).toHaveCount(0);
-  await page.route("**/teacher/lessons.json", (route) =>
-    route.fulfill({ contentType: "application/json", body }),
+  await btn(
+    page,
+    "Слайд 4. Как изменится период, если увеличить массу в четыре раза?",
+  ).click();
+  await btn(page, "Дублировать").click();
+  await field(page, "Текст вопроса").fill("Копия");
+  await field(page, "Вариант 1").fill("Ответ копии");
+  await btn(page, "Переместить выше").click();
+  await expect(btn(page, "Слайд 4. Копия")).toHaveAttribute(
+    "aria-current",
+    "true",
   );
+  await page
+    .locator(".slide-mini")
+    .nth(3)
+    .dragTo(page.locator(".slide-mini").first());
+  await expect(btn(page, "Слайд 1. Копия")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await btn(page, "Удалить слайд").click();
+  await btn(page, "Отмена").click();
+  await expect(field(page, "Текст вопроса")).toHaveValue("Копия");
+  await btn(page, "Удалить слайд").click();
+  await btn(page, "Удалить").click();
+  await expect(page.locator(".slide-mini")).toHaveCount(4);
+  await btn(page, "Отменить").click();
+  await expect(field(page, "Вариант 1")).toHaveValue("Ответ копии");
+  await btn(page, "Повторить").click();
+  await page.locator(".slide-mini").last().click();
+  await expect(field(page, "Вариант 1")).toHaveValue("Удвоится");
+  await btn(page, "Удалить вариант 1").click();
+  await expect(page.locator(".choice-mark :checked")).toHaveCount(0);
+  await btn(page, "Отменить").click();
+  await expect(field(page, "Верный ответ 1")).toBeChecked();
+});
+
+test("the model library keeps the user title and one set of initial parameters", async ({
+  page,
+}) => {
+  await page.goto("/#author");
+  await btn(page, "Опыт").click();
+  await expect(field(page, "Поиск опыта")).toBeFocused();
+  const cards = page.locator(".model-card");
+  await expect(cards).toHaveCount(experiments.length);
+  await field(page, "Поиск опыта").fill("нет такого опыта");
+  await expect(cards).toHaveCount(0);
+  await field(page, "Поиск опыта").fill("пружина");
+  await cards.filter({ hasText: "Гармонический осциллятор" }).first().click();
+  await field(page, "Заголовок слайда").fill("Пружина и период");
+  const mass = page.getByRole("slider", { name: "Масса", exact: true });
+  await mass.fill("4");
+  await expect(page.locator(".slide-knobs")).toContainText("6,283 с");
+  await btn(page, "Сменить опыт").click();
+  await field(page, "Поиск опыта").fill("пружина");
+  await cards.filter({ hasText: "Гармонический осциллятор" }).first().click();
+  await expect(mass).toHaveValue("4");
+  await expect(field(page, "Заголовок слайда")).toHaveValue("Пружина и период");
+  await btn(page, "Показ").click();
+  await mass.fill("1");
+  await expect(page.locator(".slide-knobs")).toContainText("3,142 с");
+  await btn(page, "Сбросить параметры").click();
+  await expect(mass).toHaveValue("4");
+  await mass.fill("2");
+  await btn(page, "В редактор").click();
+  await expect(mass).toHaveValue("4");
+  await btn(page, "Сменить опыт").click();
+  await cards
+    .filter({ hasText: /Квантовый гармонический осциллятор/ })
+    .first()
+    .click();
+  await expect(field(page, "Заголовок слайда")).toHaveValue("Пружина и период");
+  await btn(page, "Отменить").click();
   await page.reload();
+  await expect(mass).toHaveValue("4");
+});
+
+test("important editor controls and the canvas fit small projectors, laptops and phones", async ({
+  page,
+}) => {
+  await page.goto("/#author");
+  await btn(page, "Слайд 3. Масса и период").click();
+  for (const [width, height] of [
+    [1366, 768],
+    [1024, 640],
+    [900, 750],
+    [768, 1024],
+    [390, 844],
+    [375, 720],
+    [320, 568],
+  ]) {
+    await test.step(width + "×" + height, async () => {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator(".studio-stage")).toBeInViewport();
+      await expect
+        .poll(() =>
+          page.locator(".studio-stage").evaluate((el) => el.clientHeight),
+        )
+        .toBeGreaterThan(240);
+      for (const action of [
+        "Сохранить",
+        "Показ",
+        "Вопрос",
+        "Опыт",
+        "Слайд",
+        "Удалить слайд",
+        "Дублировать",
+      ]) {
+        await expect(btn(page, action)).toBeInViewport({ ratio: 0.9 });
+      }
+      if (width >= 1024) {
+        await expect(btn(page, "Пуск")).toBeInViewport({ ratio: 1 });
+        await expect(btn(page, "Сбросить параметры")).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      const overflow = await page.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll(
+            ".studio,.studio-bar,.studio-tools,.studio-stage,.studio-bottom,.slide-plot",
+          ),
+        ]
+          .filter((elem) => elem.scrollWidth > elem.clientWidth + 1)
+          .map((el) => el.className),
+      );
+      expect(overflow).toEqual([]);
+    });
+  }
+  await btn(page, "Вопрос").click();
+  await field(page, "Текст вопроса").fill("Экран телефона");
+  await field(page, "Вариант 1").fill("A");
+  await field(page, "Вариант 2").fill("Б");
+  await field(page, "Верный ответ 2").check();
+  await btn(page, "Показ").click();
+  await field(page, "Б").check();
+  await btn(page, "Проверить ответ").click();
+  await expect(page.locator(".slide-result")).toContainText("Верно.");
+});
+
+test("local writes from simultaneous tabs fork, without losing the first variant", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/#author");
+  await field(page, "Название лекции").fill("Общая");
+  const second = await context.newPage();
+  await second.goto("/#author");
+  await expect(field(second, "Название лекции")).toHaveValue("Общая");
+  await field(page, "Название лекции").fill("Первая вкладка");
+  await field(second, "Название лекции").fill("Вторая вкладка");
+  await page.reload();
+  await second.reload();
+  await expect(field(page, "Название лекции")).toHaveValue("Первая вкладка");
+  await expect(field(second, "Название лекции")).toHaveValue("Вторая вкладка");
+  await btn(page, "Лекции").click();
+  await expect(page.getByRole("dialog").locator(".studio-item")).toHaveCount(2);
+});
+
+test("a full local store visibly warns and offers an exact JSON fallback", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+      if (name.startsWith("wave2d.slides.v1."))
+        throw new DOMException("full", "QuotaExceededError");
+      original.call(this, name, value);
+    };
+  });
+  await page.goto("/#author");
+  await field(page, "Название лекции").fill("Не потерять");
+  await expect(page.getByRole("alert")).toContainText("не записан");
+  await expect(page.locator(".studio-state")).toHaveText("Не сохранено");
+  const file = page.waitForEvent("download");
+  await page
+    .getByRole("alert")
+    .getByRole("button", { name: "Скачать копию" })
+    .click();
+  const data = JSON.parse(await readFile(await (await file).path(), "utf8"));
+  expect(data.deck.title).toBe("Не потерять");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "К курсу" }).click();
+  await expect(page).toHaveURL(/#author$/);
+  await expect(field(page, "Название лекции")).toHaveValue("Не потерять");
+});
+
+test("a v1 session draft imports into separate slide decks, old published URLs still work", async ({
+  page,
+}) => {
+  await page.addInitScript(
+    (raw) => sessionStorage.setItem("wave2d.teacher.draft.v1", raw),
+    sample,
+  );
+  await page.route("**/teacher/lessons.json", (route) =>
+    route.fulfill({ contentType: "application/json", body: sample }),
+  );
+  await page.goto("/#author");
+  await btn(page, "Лекции").click();
+  await btn(page, "Импортировать старый черновик").click();
+  await expect(page.locator(".slide-mini")).toHaveCount(3);
+  await expect(
+    page.locator(".slide-paper .markdown-with-math .katex").first(),
+  ).toBeVisible();
+  await btn(page, "Лекции").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Единицы энергии/ })
+    .click();
+  await expect(field(page, "Верный ответ 2")).toBeChecked();
+  await page.goto("/#program");
   await page.getByRole("link", { name: /Единицы энергии/ }).click();
   await expect(page).toHaveURL(/#teacher\/energy$/);
   await page.getByLabel("Джоуль").check();
-  await page.getByRole("button", { name: "Проверить ответы" }).click();
+  await btn(page, "Проверить ответы").click();
   await expect(page.getByText("Верно 1 из 1")).toBeVisible();
   await expect(page.getByText("Ватт измеряет мощность.")).toBeVisible();
   await page.goto("/#practice");
   await expect(page.locator('a[href="#teacher/energy"]')).toBeVisible();
 });
 
+test("slow publications never move a course link after the student starts scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 650 });
+  for (const listing of ["practice", "program"]) {
+    let resume!: () => void;
+    const waiting = new Promise<void>((resolve) => (resume = resolve));
+    await page.route(
+      "**/api/slides/public",
+      async (route) => {
+        await waiting;
+        await route.fulfill({
+          json: [{ id: "old", title: "Семинар", count: 6, questions: 3 }],
+        });
+      },
+      { times: 1 },
+    );
+    const requested = page.waitForRequest("**/api/slides/public");
+    await page.goto("/#" + listing);
+    await requested;
+    await page.evaluate(() => document.fonts.ready);
+    const target = page
+      .locator(
+        listing === "practice"
+          ? 'a[href="#practice/selector"]'
+          : ".roadmap-lesson",
+      )
+      .first();
+    await target.scrollIntoViewIfNeeded();
+    const top = async () =>
+      target.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const before = await top();
+    resume();
+    await expect(btn(page, "От преподавателя")).toBeVisible();
+    expect(await top()).toBeCloseTo(before, 0);
+    await btn(page, "От преподавателя").click();
+    const card = page.getByRole("link", { name: /Семинар/ });
+    await expect(card).toBeInViewport();
+    await expect(card).toHaveAttribute(
+      "href",
+      listing === "practice" ? "#deck/old/questions" : "#deck/old",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+  }
+});
 test("bad teacher file leaves built-in lessons available", async ({ page }) => {
   await page.route("**/teacher/lessons.json", (route) =>
     route.fulfill({ body: "bad" }),

@@ -138,7 +138,7 @@ export function AssistantPanel({
             )}
             {!teacher && demo && (
               <p className="quiet-note">
-                Вопрос и снимок передаются модели через OpenRouter.
+                Вопрос и условия опыта получит настроенный сервис ИИ.
               </p>
             )}
             <form

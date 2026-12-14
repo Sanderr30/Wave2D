@@ -61,6 +61,7 @@ await writeFile(
   JSON.stringify(
     {
       version: 1,
+      experiments: experiments.map(({ id, controls }) => ({ id, controls })),
       workshops,
       quizzes: classroomQuizzes,
       practice: quizzes,

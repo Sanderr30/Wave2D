@@ -65,6 +65,7 @@ export function WorkshopScene({
   }, [id]);
   const share = async () => {
     const url = new URL(location.href);
+    url.search = "";
     url.hash = `sandbox/${id}?settings=${encodeURIComponent(JSON.stringify({ ...p, $source: source, $inserted: inserted }))}`;
     setLink(url.href);
     try {

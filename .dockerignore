@@ -16,3 +16,7 @@
 **/.pytest_cache
 bin/
 teacher/
+**/.wave2d-lectures
+**/*.key
+**/*.lectures.tar
+**/*.lectures.tar.tmp.*

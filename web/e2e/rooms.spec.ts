@@ -350,6 +350,21 @@ test("induction task samples a partially overlapping frame and shows the expecte
       .check();
     await student.page.getByRole("button", { name: "Отправить ответ" }).click();
     await expect(dialog.getByText("Участников: 1 · Ответов: 1")).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Закрыть голосование и показать ответ" })
+      .click();
+    await dialog.getByRole("button", { name: "Новая комната" }).click();
+    await dialog.getByRole("button", { name: "Запустить задание" }).click();
+    await expect(dialog.getByText("Участников: 0 · Ответов: 0")).toBeVisible();
+    await expect(
+      dialog.getByRole("link", { name: "Ссылка для участников" }),
+    ).not.toHaveAttribute("href", address);
+    await expect(student.page.locator(".room-heading")).toContainText("Разбор");
+    await expect(student.page.locator(".vote-count")).toHaveText([
+      "1",
+      "0",
+      "0",
+    ]);
   } finally {
     await student.context.close();
   }

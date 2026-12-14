@@ -9,5 +9,6 @@ if [ ! -x ./bin/wave2d ]; then
 fi
 
 export WAVE2D_WEB_DIR="$PWD/web/dist"
+export WAVE2D_SLIDES_DIR="${WAVE2D_SLIDES_DIR:-$PWD/.wave2d-lectures}"
 export PORT="${PORT:-18173}"
 exec ./bin/wave2d

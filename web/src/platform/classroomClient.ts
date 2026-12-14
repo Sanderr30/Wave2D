@@ -10,7 +10,18 @@ export type Room = {
   parameters: Record<string, number>;
   round: number;
   phase: "open" | "revealed";
-  question: { id: string; prompt: string; options: string[] };
+  question: {
+    id: string;
+    prompt: string;
+    options: string[];
+    text?: string;
+    formula?: string;
+  };
+  title?: string;
+  questions?: { id: string; prompt: string }[];
+  ticketRequired?: boolean;
+  tickets?: string[];
+  isCorrect?: boolean;
   participants: number;
   answered: number;
   expiresAt: number;
@@ -32,10 +43,20 @@ export async function roomRequest<T>(
     token,
     body,
     signal,
-  }: { token?: string; body?: unknown; signal?: AbortSignal } = {},
+    lecture,
+  }: {
+    token?: string;
+    body?: unknown;
+    signal?: AbortSignal;
+    lecture?: boolean;
+  } = {},
 ): Promise<T> {
+  // A slide poll lives with the same-origin lecture store. The optional
+  // separate classroom backend only knows about the built-in workshops.
   const base = new URL(
-    hostConfig().classroomApiBase ?? "./api/classroom",
+    lecture
+      ? "./api/classroom"
+      : (hostConfig().classroomApiBase ?? "./api/classroom"),
     location.href,
   );
   if (
@@ -52,8 +73,10 @@ export async function roomRequest<T>(
   if (signal?.aborted) cancel();
   signal?.addEventListener("abort", cancel, { once: true });
   try {
-    const res = await fetch(base.href.replace(/\/$/, "") + path, {
+    const url = base.href.replace(/\/$/, "") + path;
+    const options: RequestInit = {
       credentials: "omit",
+      redirect: "error",
       method: body === undefined ? "GET" : "POST",
       headers: {
         Accept: "application/json",
@@ -62,6 +85,19 @@ export async function roomRequest<T>(
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
+    };
+    const send = () => fetch(url, options);
+    // A ticket might already be consumed if the connection dropped after the
+    // server accepted the join. The same clientId reclaims that exact seat.
+    // Don't replay answers, teacher actions or any HTTP rejection.
+    const res = await send().catch(async (error: unknown) => {
+      if (!path.endsWith("/join") || !body || controller.signal.aborted)
+        throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 60 + Math.random() * 160),
+      );
+      if (controller.signal.aborted) throw error;
+      return send();
     });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data !== "object")
@@ -89,12 +125,15 @@ export function newerRoom(previous: Room | null, next: Room) {
     ? next
     : previous;
 }
-export function browserParticipantId() {
+export function browserParticipantId(lectureCode?: string) {
+  const name = lectureCode
+    ? "wave2d.classroom.lecture." + lectureCode
+    : "wave2d.classroom.client";
   try {
-    const value = localStorage.getItem("wave2d.classroom.client");
+    const value = localStorage.getItem(name);
     if (value) return value;
     const id = uniqueId();
-    localStorage.setItem("wave2d.classroom.client", id);
+    localStorage.setItem(name, id);
     return id;
   } catch {
     return uniqueId();
@@ -103,7 +142,8 @@ export function browserParticipantId() {
 const teacherTokens = new Map<string, string>();
 const participantTokens = new Map<string, string>();
 
-export function roomToken(code: string) {
+export function roomToken(code: string, lecture = false) {
+  if (lecture) code = "lecture." + code;
   try {
     const teacher =
       sessionStorage.getItem(`wave2d.room.teacher.${code}`) ??
@@ -121,7 +161,13 @@ export function roomToken(code: string) {
     return participantTokens.get(code);
   }
 }
-export function saveRoomToken(code: string, token: string, teacher = false) {
+export function saveRoomToken(
+  code: string,
+  token: string,
+  teacher = false,
+  lecture = false,
+) {
+  if (lecture) code = "lecture." + code;
   (teacher ? teacherTokens : participantTokens).set(code, token);
   try {
     (teacher ? sessionStorage : localStorage).setItem(

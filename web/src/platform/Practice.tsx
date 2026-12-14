@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { quizzes, quizById, gradeQuiz, type QuizSet } from "./quizData";
 import { generatePractice, useStudyAvailable } from "./study";
+import { CourseIndex } from "./slides/CourseIndex";
 
 function Attempt({ quiz, generated }: { quiz: QuizSet; generated: boolean }) {
   return (
@@ -195,8 +196,7 @@ export function Practice({ id }: { id?: string }) {
       </>
     );
   return (
-    <>
-      <p className="eyebrow">САМОПРОВЕРКА</p>
+    <CourseIndex practice>
       <h1>Что получилось в опыте?</h1>
       <p className="page-description">
         Короткие наборы вопросов по установкам. В каждом есть объяснение ответов
@@ -211,6 +211,6 @@ export function Practice({ id }: { id?: string }) {
           </a>
         ))}
       </div>
-    </>
+    </CourseIndex>
   );
 }

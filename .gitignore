@@ -7,3 +7,7 @@ web/*.tsbuildinfo
 .env.*
 /bin/wave2d
 /teacher/
+/.wave2d-lectures/
+*.key
+*.lectures.tar
+*.lectures.tar.tmp.*

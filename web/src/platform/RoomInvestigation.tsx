@@ -8,20 +8,27 @@ export function RoomInvestigation({
   task,
   workshop,
   parameters,
-  measurements,
+  recorded,
   onMeasure,
 }: {
   task: Investigation;
   workshop: Workshop;
   parameters: Record<string, number>;
-  measurements: [number | null, number | null];
-  onMeasure: (index: number, value: number) => void;
+  recorded: [boolean, boolean];
+  onMeasure: (index: number) => void;
 }) {
   const knob = workshop.controls.find((c) => c.key === task.knob)!;
   const [value, setValue] = useState(parameters[knob.key]);
   const p = { ...parameters, ...task.fixed, [knob.key]: value };
   const readings = workshopReading(workshop.id, p, task.time);
-  const [, reading, unit] = readings.find(([label]) => label === task.reading)!;
+  const recordedValue = (target: number, label: string) => {
+    const [, value, unit] = workshopReading(
+      workshop.id,
+      { ...p, [knob.key]: target },
+      task.time,
+    ).find(([name]) => name === label)!;
+    return `${format(value)} ${unit}`;
+  };
   const point = task.targets.findIndex(
     (target) => Math.abs(target - value) < 1e-8,
   );
@@ -39,8 +46,8 @@ export function RoomInvestigation({
         <strong>Снимите два показания</strong>
         <p>
           Установите по очереди {format(task.targets[0])} и{" "}
-          {format(task.targets[1])} {knob.unit}. Запишите показание в каждом
-          режиме.
+          {format(task.targets[1])}
+          {knob.unit && " " + knob.unit}. Запишите показание в каждом режиме.
         </p>
       </div>
       <PhysicsDrawing
@@ -92,7 +99,7 @@ export function RoomInvestigation({
       <button
         className="button"
         disabled={point < 0}
-        onClick={() => onMeasure(point, reading)}
+        onClick={() => onMeasure(point)}
       >
         Записать показание
       </button>
@@ -101,6 +108,9 @@ export function RoomInvestigation({
           <tr>
             <th scope="col">{knob.label}</th>
             <th scope="col">{task.reading}</th>
+            {task.id === "measure-contrast" && (
+              <th scope="col">Период полос</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -109,11 +119,12 @@ export function RoomInvestigation({
               <td>
                 {format(target)} {knob.unit}
               </td>
-              <td>
-                {measurements[i] == null
-                  ? "—"
-                  : `${format(measurements[i]!)} ${unit}`}
-              </td>
+              <td>{recorded[i] ? recordedValue(target, task.reading) : "—"}</td>
+              {task.id === "measure-contrast" && (
+                <td>
+                  {recorded[i] ? recordedValue(target, "Период полос") : "—"}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -13,13 +13,22 @@ services:
       context: .
       target: classroom
     environment:
-      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
-      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
+      WAVE2D_SLIDES_DIR: "/lectures"
+      WAVE2D_EDITOR_KEY: "${WAVE2D_EDITOR_KEY:-}"
+      WAVE2D_AI_PROVIDER: "${WAVE2D_AI_PROVIDER:-off}"
+      WAVE2D_AI_MODEL: "${WAVE2D_AI_MODEL:-}"
+      WAVE2D_AI_KEY: "${WAVE2D_AI_KEY:-}"
+      WAVE2D_AI_URL: "${WAVE2D_AI_URL:-}"
+      WAVE2D_AI_FORMAT: "${WAVE2D_AI_FORMAT:-json_schema}"
       CLASSROOM_ALLOWED_ORIGINS: "${CLASSROOM_ALLOWED_ORIGINS:-}"
       CLASSROOM_TRUSTED_PROXIES: "${CLASSROOM_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}"
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     read_only: true
+    volumes:
+      - lectures:/lectures
     mem_limit: 128m
     pids_limit: 64
+volumes:
+  lectures:

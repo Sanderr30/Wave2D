@@ -1,0 +1,333 @@
+import { useEffect, useRef, useState } from "react";
+import { uniqueId } from "../id";
+import {
+  newDraft,
+  asDraft,
+  exampleDeck,
+  problem,
+  type Draft,
+  type Deck,
+  type Version,
+  type SaveMode,
+  type Meta,
+} from "./deck";
+import {
+  rememberEditor,
+  editorKey,
+  latestDraft,
+  localList,
+  persist,
+  slidesAPI,
+  saveDeck,
+  SlideError,
+  acknowledged,
+  recover,
+  rememberSlide,
+  slidePosition,
+  holdUnsaved,
+} from "./storage";
+
+type Snapshot = { deck: Deck; index: number };
+type State = { draft: Draft; index: number };
+
+export function useDraft() {
+  const [state, setState] = useState<State>(() => {
+    const draft = latestDraft() ?? { ...newDraft(exampleDeck()), dirty: false };
+    return { draft, index: slidePosition(draft) };
+  });
+  const current = useRef(state);
+  const [key, setKey] = useState(editorKey);
+  const [issue, setIssue] = useState("");
+  const [validation, warn] = useState("");
+  const [storageError, setStorageError] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const lock = useRef(false);
+  const reads = useRef(0);
+  const cancelRead = () => {
+    reads.current++;
+  };
+  const history = useRef<{
+    past: Snapshot[];
+    future: Snapshot[];
+    last: string;
+    time: number;
+  }>({ past: [], future: [], last: "", time: 0 });
+  function apply(draft: Draft, index: number) {
+    try {
+      draft = persist(draft, current.current.draft);
+      setStorageError(false);
+      holdUnsaved(undefined);
+    } catch {
+      setStorageError(true);
+      holdUnsaved(draft);
+    }
+    const next = {
+      draft,
+      index: Math.max(0, Math.min(index, draft.deck.slides.length - 1)),
+    };
+    rememberSlide(draft, next.index);
+    current.current = next;
+    setState(next);
+  }
+  function select(index: number) {
+    const next = { ...current.current, index };
+    rememberSlide(next.draft, index);
+    current.current = next;
+    setState(next);
+    history.current.last = "";
+  }
+  function edit(deck: Deck, index: number) {
+    warn("");
+    if (!conflict && key) setIssue("");
+    apply(
+      {
+        ...current.current.draft,
+        deck,
+        dirty: true,
+        updated: Date.now(),
+        mutation: uniqueId(),
+      },
+      index,
+    );
+  }
+  function change(deck: Deck, index = current.current.index, group = "") {
+    const h = history.current,
+      before = current.current;
+    if (!group || h.last !== group || Date.now() - h.time > 900) {
+      h.past.push({ deck: before.draft.deck, index: before.index });
+      if (h.past.length > 80) h.past.shift();
+    }
+    h.future = [];
+    h.last = group;
+    h.time = Date.now();
+    edit(deck, index);
+  }
+  function undo(back = true) {
+    const h = history.current,
+      prev = current.current;
+    const snapshot = (back ? h.past : h.future).pop();
+    if (!snapshot) return;
+    (back ? h.future : h.past).push({
+      deck: prev.draft.deck,
+      index: prev.index,
+    });
+    h.last = "";
+    edit(snapshot.deck, snapshot.index);
+  }
+  function open(draft: Draft) {
+    if (lock.current) return false;
+    if (
+      storageError &&
+      current.current.draft.dirty &&
+      !confirm("Текущая лекция не сохранена. Открыть другую?")
+    )
+      return false;
+    cancelRead();
+    history.current = { past: [], future: [], last: "", time: 0 };
+    setConflict(false);
+    setIssue("");
+    warn("");
+    apply(draft, slidePosition(draft));
+    return true;
+  }
+  function login(value: string) {
+    rememberEditor(value);
+    setKey(value);
+    setIssue("");
+  }
+  function accept(sent: Draft, version: Version) {
+    const live = current.current;
+    apply(acknowledged(live.draft, sent, version), live.index);
+    return current.current.draft;
+  }
+  async function push(
+    mode: SaveMode = "draft",
+    credential = key,
+  ): Promise<Draft | undefined> {
+    if (lock.current || conflict || !credential) return;
+    let snapshot = current.current.draft;
+    if (
+      mode === "draft" &&
+      snapshot.revision &&
+      !snapshot.dirty &&
+      !snapshot.pending
+    ) {
+      setIssue("");
+      return snapshot;
+    }
+    if (mode === "publish") {
+      const bad = problem(snapshot.deck);
+      if (bad) {
+        select(bad.index);
+        warn(bad.message);
+        return;
+      }
+    }
+    lock.current = true;
+    setSaving(true);
+    setIssue("");
+    try {
+      if (snapshot.pending) {
+        const version = await recover(snapshot, credential);
+        if (version) {
+          const result = accept(snapshot, version);
+          if (
+            !result.dirty &&
+            (mode === "draft" || mode === snapshot.pending.mode)
+          )
+            return result;
+          // Keep the content captured by this button click, even if typing continued.
+          snapshot = acknowledged(snapshot, snapshot, version);
+        } else if (!snapshot.dirty && snapshot.revision && mode === "draft") {
+          const live = current.current;
+          apply({ ...live.draft, pending: undefined }, live.index);
+          setIssue(
+            "Изменение публикации не подтверждено. Проверьте раздел «Публикация».",
+          );
+          return;
+        }
+      }
+      const retry =
+        snapshot.pending?.mode === mode &&
+        snapshot.pending.localMutation === snapshot.mutation;
+      const mutation = retry
+        ? snapshot.pending!.mutation
+        : mode === "draft"
+          ? snapshot.mutation
+          : uniqueId();
+      const pending = { mutation, mode, localMutation: snapshot.mutation };
+      const live = current.current;
+      apply({ ...live.draft, pending }, live.index);
+      const request = {
+        ...snapshot,
+        localId: current.current.draft.localId,
+        pending,
+        mutation,
+      };
+      let version: Version;
+      try {
+        version = await saveDeck(request, credential, mode);
+      } catch (e) {
+        if (!(e instanceof SlideError) || e.status !== 0) throw e;
+        const receipt = await recover(request, credential);
+        if (!receipt) throw e;
+        version = receipt;
+      }
+      return accept(request, version);
+    } catch (e) {
+      if (e instanceof SlideError) {
+        if (e.status === 401) login("");
+        if (e.status === 409) setConflict(true);
+        if (e.status >= 400 && e.status < 500 && e.status !== 409) {
+          const live = current.current;
+          apply({ ...live.draft, pending: undefined }, live.index);
+        }
+      }
+      setIssue((e as Error).message);
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+  useEffect(() => {
+    if (
+      !key ||
+      (!state.draft.dirty && !state.draft.pending) ||
+      issue ||
+      saving ||
+      conflict
+    )
+      return;
+    const timer = setTimeout(() => void push(), 1800);
+    return () => clearTimeout(timer);
+  }, [state.draft, issue, key, saving, conflict]);
+  useEffect(() => {
+    const reconnect = () => {
+      const d = current.current.draft;
+      if (!conflict && key && (d.dirty || d.pending)) void push();
+    };
+    window.addEventListener("online", reconnect);
+    return () => window.removeEventListener("online", reconnect);
+  }, [key, conflict]);
+  const { draft, index } = state;
+  return {
+    draft,
+    index,
+    key,
+    login,
+    storageError,
+    conflict,
+    saving,
+    issue: issue || validation,
+    setIssue,
+    warn,
+    change,
+    select,
+    open,
+    push,
+    undo,
+    cancelRead,
+    canUndo: history.current.past.length > 0,
+    canRedo: history.current.future.length > 0,
+    localCopy: () =>
+      open(
+        newDraft({
+          ...draft.deck,
+          title: ((draft.deck.title || "Лекция") + " · копия").slice(0, 160),
+        }),
+      ),
+    async fetchVersion(
+      meta: Pick<Meta, "id" | "damaged" | "revision">,
+      rev?: number,
+    ) {
+      const read = ++reads.current;
+      const active = current.current.draft;
+      const stale = () =>
+        read !== reads.current ||
+        active.mutation !== current.current.draft.mutation;
+      if (meta.damaged) {
+        const saved = await slidesAPI<Version>(
+          "editor/" + meta.id + "/" + meta.revision,
+          key,
+        );
+        if (stale()) return false;
+        return open(
+          newDraft({
+            ...saved.deck,
+            title: (saved.deck.title + " · восстановлено").slice(0, 160),
+          }),
+        );
+      }
+      const version = await slidesAPI<Version>(
+        "editor/" + meta.id + (rev ? "/" + rev : ""),
+        key,
+      );
+      if (stale()) return false;
+      if (rev) {
+        if (meta.id !== current.current.draft.id || lock.current || conflict)
+          return false;
+        if (current.current.draft.dirty || current.current.draft.pending) {
+          const saved = await push();
+          if (!saved || saved.dirty || stale()) return false;
+        }
+        change(version.deck, 0);
+        setIssue("");
+        return true;
+      }
+      const copy = localList().drafts.find(
+        (d) =>
+          d.id === version.id &&
+          d.revision === version.revision &&
+          !d.dirty &&
+          !d.pending,
+      );
+      const next = asDraft(version);
+      return open(
+        copy
+          ? { ...next, localId: copy.localId, mutation: copy.mutation }
+          : next,
+      );
+    },
+  };
+}

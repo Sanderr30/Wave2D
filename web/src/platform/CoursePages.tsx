@@ -3,6 +3,7 @@ import { sourceFigures } from "./sourceRefinements";
 import { SourceFigure } from "./SourceFigure";
 import { course } from "./course";
 import { modules, syllabus, sourceHref } from "./syllabus";
+import { CourseIndex } from "./slides/CourseIndex";
 
 export function Home() {
   return (
@@ -64,8 +65,7 @@ export function Program({
 }) {
   const showAll = !modules[selectedModule - 1];
   return (
-    <>
-      <p className="eyebrow">ПРОГРАММА КУРСА</p>
+    <CourseIndex skip={!showAll}>
       <h1>{showAll ? "Атомная физика" : modules[selectedModule - 1].title}</h1>
       <p className="page-description">
         Порядок тем из лекций вашего курса. Откройте материал занятия или
@@ -136,7 +136,7 @@ export function Program({
         Отметки относятся к просмотру интерактивных тем и не являются оценкой
         знаний. Магнетизм и общие колебания доступны в дополнительных темах.
       </p>
-    </>
+    </CourseIndex>
   );
 }
 export function SourceLesson({ id }: { id: number }) {

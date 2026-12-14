@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM golang:1.25-alpine AS classroom-build
 WORKDIR /src
-COPY api/go.mod api/main.go api/server.go api/study.go ./
+COPY api/go.mod api/main.go api/server.go api/study.go api/provider.go api/slides.go api/slide_polls.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/classroom .
 
 FROM alpine:3.22 AS classroom
@@ -15,6 +15,7 @@ WORKDIR /app
 COPY --from=classroom-build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=classroom-build /out/classroom /usr/local/bin/classroom
 COPY --from=build /app/public/classroom-catalog.json ./web/public/classroom-catalog.json
+RUN mkdir /lectures && chown 65532:65532 /lectures && chmod 700 /lectures
 USER 65532:65532
 ENV HOST=0.0.0.0 PORT=4318
 EXPOSE 4318

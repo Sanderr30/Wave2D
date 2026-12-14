@@ -40,6 +40,9 @@ assert.ok(
 assert.equal((await check("teacher/lessons.json")).version, 1);
 assert.equal((await check("api/classroom/status")).available, true);
 assert.equal(typeof (await check("api/study/status")).available, "boolean");
+assert.equal((await check("api/slides/status")).enabled, true);
+assert.ok(Array.isArray(await check("api/slides/public")));
+await check("api/slides/editor", undefined, null, 401);
 const rooms = "api/classroom/rooms";
 const creation = {
   modelId: "polarizers",

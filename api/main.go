@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -15,6 +17,39 @@ func env(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// Never put the editor key or unpublished revisions under the static site.
+func checkPrivateStore(webDir, slideDir string) error {
+	if webDir == "" || slideDir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(slideDir, 0700); err != nil {
+		return err
+	}
+	resolve := func(path string) (string, error) {
+		absolute, err := filepath.Abs(path)
+		if err != nil {
+			return "", err
+		}
+		return filepath.EvalSymlinks(absolute)
+	}
+	web, err := resolve(webDir)
+	if err != nil {
+		return err
+	}
+	slides, err := resolve(slideDir)
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(web, slides)
+	if err != nil {
+		return err
+	}
+	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return errors.New("WAVE2D_SLIDES_DIR must be outside WAVE2D_WEB_DIR")
+	}
+	return nil
 }
 
 func main() {
@@ -40,6 +75,14 @@ func main() {
 		log.Fatal(err)
 	}
 	handler := newClassroom(data, cfg)
+	slideDir := os.Getenv("WAVE2D_SLIDES_DIR")
+	if err := checkPrivateStore(webDir, slideDir); err != nil {
+		log.Fatal(err)
+	}
+	slides, err := openSlides(slideDir, os.Getenv("WAVE2D_EDITOR_KEY"), data, handler)
+	if err != nil {
+		log.Fatal(err)
+	}
 	for id, model := range handler.models {
 		if len(model.questions) == 0 {
 			log.Fatalf("no questions for classroom model %q", id)
@@ -55,8 +98,15 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/api/classroom/", handler)
-	mux.Handle("/api/study/", newStudy(data, handler.peer,
-		os.Getenv("OPENROUTER_API_KEY"), os.Getenv("OPENROUTER_MODEL"), openRouterEndpoint))
+	mux.Handle("/api/slides/", slides)
+	provider, err := providerConfig(os.Getenv)
+	if err != nil {
+		// The lecture store and classroom must remain usable independently
+		// of the optional study provider. Validation messages omit values.
+		log.Printf("Study provider disabled: %v", err)
+		provider = aiProvider{}
+	}
+	mux.Handle("/api/study/", newStudy(data, handler.peer, provider))
 	if webDir != "" {
 		mux.Handle("/", http.FileServer(http.Dir(webDir)))
 	}

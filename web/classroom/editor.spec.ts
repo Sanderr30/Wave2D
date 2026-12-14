@@ -1,0 +1,530 @@
+import { test, expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { defaults, experiments } from "../src/platform/models";
+
+// Run only on a disposable, loopback-only deployment. The test key belongs to
+// its temporary lectures volume. Never record the login form or request headers.
+const key = process.env.WAVE2D_TEST_KEY || "";
+test.skip(!key, "Use a temporary Wave2D editor key for these tests.");
+test.use({ trace: "off", screenshot: "off", video: "off" });
+const btn = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const title = (page: Page) =>
+  page.getByLabel("Название лекции", { exact: true });
+const status = (page: Page) => page.locator(".studio-state");
+const unique = () => "Колебания " + randomUUID().slice(0, 8);
+
+async function login(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Вход для преподавателя" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Ключ преподавателя").fill(key);
+  await dialog.getByRole("button", { name: "Продолжить" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+async function create(page: Page, name: string) {
+  await page.goto("/#author");
+  await btn(page, "Новая лекция").click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Название лекции").fill(name);
+  await form.getByRole("button", { name: "Создать" }).click();
+  await expect(title(page)).toHaveValue(name);
+}
+async function saved(page: Page, name: string) {
+  await create(page, name);
+  await btn(page, "Сохранить").click();
+  await login(page);
+  await expect(status(page)).toHaveText("На сервере · v1");
+}
+async function readRemote(page: Page, name: string) {
+  await page.goto("/#author");
+  await btn(page, "Лекции").click();
+  await btn(page, "Войти с ключом").click();
+  await login(page);
+  const remote = page.locator(".studio-lists section").last();
+  await remote.locator(".studio-item").filter({ hasText: name }).click();
+  await expect(title(page)).toHaveValue(name);
+}
+test("the complete physics library is editable and usable from a published JSON deck", async ({
+  page: host,
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const name = unique();
+  const slides = experiments.map((e) => ({
+    id: e.id,
+    title: e.title,
+    kind: "experiment",
+    experiment: e.id,
+    parameters: defaults(e),
+  }));
+  await host.goto("/#author");
+  await btn(host, "Лекции").click();
+  await host.locator('.studio-dialog input[type="file"]').setInputFiles({
+    name: "experiments.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ version: 1, deck: { title: name, slides } }),
+    ),
+  });
+  await expect(host.locator(".slide-mini")).toHaveCount(23);
+  await btn(host, "Публикация").click();
+  await btn(host, "Опубликовать").click();
+  await login(host);
+  const link = host.getByRole("dialog").getByRole("link");
+  await expect(link).toBeVisible();
+  const reader = await browser.newPage({
+    viewport: { width: 1366, height: 768 },
+  });
+  const errors: string[] = [];
+  reader.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await reader.goto((await link.getAttribute("href"))!);
+    for (const [i, model] of experiments.entries()) {
+      await test.step(model.title, async () => {
+        const graph = reader.locator(".plot-wrap svg");
+        await expect(reader.getByRole("heading", { level: 1 })).toHaveText(
+          model.title,
+        );
+        await expect(graph).toBeVisible();
+        await expect(btn(reader, "Пуск")).toBeInViewport();
+        await expect(reader.locator(".slide-knobs input")).toHaveCount(
+          model.controls.length,
+        );
+        const first = model.controls[0];
+        if (first) {
+          const slider = reader.locator(".slide-knobs input").first();
+          await slider.fill(
+            String(first.initial === first.max ? first.min : first.max),
+          );
+          await expect(slider).not.toHaveValue(String(first.initial));
+        }
+        await reader
+          .getByRole("slider", { name: "Маркер графика" })
+          .fill("0.5");
+        expect(
+          await graph.evaluate((el) =>
+            /NaN|Infinity|undefined/.test(el.outerHTML),
+          ),
+        ).toBeFalsy();
+        await expect(reader.locator(".slide-model")).not.toContainText(
+          /NaN|Infinity|undefined/,
+        );
+        await btn(reader, "Сбросить параметры").click();
+        if (first)
+          await expect(
+            reader.locator(".slide-knobs input").first(),
+          ).toHaveValue(String(first.initial));
+        if (i < experiments.length - 1) await btn(reader, "Далее").click();
+      });
+    }
+    await expect(btn(reader, "Далее")).toBeDisabled();
+    expect(errors).toEqual([]);
+  } finally {
+    await reader.close();
+    await btn(host, "Снять с публикации").click();
+    await expect(status(host)).toHaveText("На сервере · v2");
+  }
+});
+test("a delayed write, a lost reply and offline edits all preserve the last keystroke", async ({
+  page,
+  context,
+}) => {
+  const name = unique();
+  await saved(page, name);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let arrived!: () => void;
+  const stored = new Promise<void>((resolve) => {
+    arrived = resolve;
+  });
+  await page.route(
+    "**/api/slides/editor/*",
+    async (route) => {
+      const response = await route.fetch();
+      arrived();
+      await held;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await title(page).fill(name + " A");
+  await btn(page, "Сохранить").click();
+  await stored;
+  await expect(status(page)).toContainText("Сохранение");
+  await title(page).fill(name + " Б");
+  release();
+  await expect(status(page)).toHaveText("На сервере · v3");
+  await expect(title(page)).toHaveValue(name + " Б");
+  await page.route(
+    "**/api/slides/editor/*",
+    async (route) => {
+      await route.fetch();
+      await route.abort("internetdisconnected");
+    },
+    { times: 1 },
+  );
+  await title(page).fill(name + " В");
+  await btn(page, "Сохранить").click();
+  await expect(status(page)).toHaveText("На сервере · v4");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await context.setOffline(true);
+  await title(page).fill(name + " Г");
+  await btn(page, "Сохранить").click();
+  await expect(page.getByRole("alert")).toContainText("Нет связи");
+  await title(page).fill(name + " Д");
+  await context.setOffline(false);
+  await expect(status(page)).toHaveText("На сервере · v5");
+  await page.reload();
+  await expect(title(page)).toHaveValue(name + " Д");
+  await btn(page, "Версии").click();
+  const versions = page.getByRole("dialog").locator(".studio-item");
+  await expect(versions).toHaveCount(5);
+  await expect(versions.nth(1)).toContainText(name + " В");
+  page.once("dialog", (dialog) => dialog.accept());
+  await versions.last().click();
+  await expect(title(page)).toHaveValue(name);
+  await expect(status(page)).toHaveText("На сервере · v6");
+  await btn(page, "Отменить").click();
+  await expect(title(page)).toHaveValue(name + " Д");
+  await expect(status(page)).toHaveText("На сервере · v7");
+});
+test("a reload before receipt reconciles the exact revision without creating another publication", async ({
+  page,
+}) => {
+  const name = unique();
+  await saved(page, name);
+  await title(page).fill(name + " 2");
+  let resolve!: () => void;
+  const wrote = new Promise<void>((done) => (resolve = done));
+  await page.route(
+    "**/api/slides/editor/*",
+    async (route) => {
+      await route.fetch();
+      resolve();
+      await route.abort("internetdisconnected");
+    },
+    { times: 1 },
+  );
+  await page.route(
+    "**/api/slides/editor/*/2",
+    (route) => route.abort("internetdisconnected"),
+    { times: 1 },
+  );
+  await btn(page, "Публикация").click();
+  await btn(page, "Опубликовать").click();
+  await wrote;
+  await expect(page.getByRole("alert")).toContainText("Нет связи");
+  await page.reload();
+  await expect(status(page)).toHaveText("На сервере · v2");
+  await btn(page, "Публикация").click();
+  await expect(page.getByText("Студентам доступна версия 2.")).toBeVisible();
+  const link = page.getByRole("dialog").getByRole("link");
+  await expect(link).toHaveAttribute("href", /#deck\/[a-z0-9-]+$/);
+  await btn(page, "Снять с публикации").click();
+  await expect(status(page)).toHaveText("На сервере · v3");
+});
+test("search, reopen and cancel a slow download without duplicating or replacing the current draft", async ({
+  page,
+}) => {
+  const name = unique();
+  await saved(page, name);
+  await btn(page, "Текст").click();
+  await page.getByLabel("Заголовок слайда").fill("Второй слайд");
+  await btn(page, "Сохранить").click();
+  await expect(status(page)).toHaveText("На сервере · v2");
+  const modal = page.getByRole("dialog");
+  const search = modal.getByRole("searchbox", { name: "Поиск лекций" });
+  const local = modal
+    .locator(".studio-lists section")
+    .first()
+    .locator(".studio-item");
+  const remote = modal
+    .locator(".studio-lists section")
+    .last()
+    .locator(".studio-item");
+  for (let i = 0; i < 2; i++) {
+    await btn(page, "Лекции").click();
+    await search.fill("нет такой лекции " + name);
+    await expect(modal.getByText("Ничего не найдено")).toHaveCount(2);
+    await search.fill(name.toUpperCase());
+    await expect(local).toHaveCount(1);
+    await expect(remote).toHaveCount(1);
+    await expect(btn(page, "Выйти с сервера")).toBeInViewport();
+    await remote.click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByLabel("Заголовок слайда")).toHaveValue(
+      "Второй слайд",
+    );
+  }
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    "**/api/slides/editor/*",
+    async (route) => {
+      const response = await route.fetch();
+      await hold;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  await btn(page, "Лекции").click();
+  await search.fill(name);
+  const read = page.waitForRequest("**/api/slides/editor/*");
+  await remote.click();
+  await read;
+  await btn(page, "Закрыть").click();
+  await title(page).fill(name + " Новый");
+  const finished = page.waitForResponse("**/api/slides/editor/*");
+  release();
+  await finished;
+  await expect(status(page)).toHaveText("На сервере · v3");
+  await page.reload();
+  await expect(title(page)).toHaveValue(name + " Новый");
+});
+test("restoring an old version first preserves unsynced text and blocks the restore on a failed save", async ({
+  page,
+}) => {
+  const name = unique();
+  await saved(page, name);
+  const changed = name + " Правки";
+  const fail = async () => {
+    await page.route("**/api/slides/editor/*", async (route) => {
+      if (route.request().method() === "PUT")
+        await route.abort("internetdisconnected");
+      else await route.continue();
+    });
+  };
+  await fail();
+  await title(page).fill(changed);
+  await btn(page, "Сохранить").click();
+  await expect(page.getByRole("alert")).toContainText("Нет связи");
+  const restore = async () => {
+    await btn(page, "Версии").click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("dialog").locator(".studio-item").last().click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await restore();
+  await expect(title(page)).toHaveValue(changed);
+  await expect(page.getByRole("alert")).toContainText("Нет связи");
+  await page.unroute("**/api/slides/editor/*");
+  await restore();
+  await expect(title(page)).toHaveValue(name);
+  await expect(status(page)).toHaveText("На сервере · v3");
+  await btn(page, "Версии").click();
+  const entries = page.getByRole("dialog").locator(".studio-item");
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(1)).toContainText(changed);
+});
+test("a second lecturer cannot overwrite another revision, both variants survive", async ({
+  page: first,
+  browser,
+  baseURL,
+}) => {
+  const name = unique();
+  await saved(first, name);
+  const second = await browser.newPage({ baseURL });
+  try {
+    await readRemote(second, name);
+    await title(first).fill(name + " Первая");
+    await btn(first, "Сохранить").click();
+    await expect(status(first)).toHaveText("На сервере · v2");
+    await title(second).fill(name + " Вторая");
+    await btn(second, "Сохранить").click();
+    await expect(status(second)).toContainText("Конфликт");
+    await expect(btn(second, "Публикация")).toBeDisabled();
+    await btn(second, "Сохранить копию").click();
+    await expect(status(second)).toHaveText("На сервере · v1");
+    await second.reload();
+    await expect(title(second)).toHaveValue(name + " Вторая · копия");
+    await btn(second, "Лекции").click();
+    const remote = second.locator(".studio-lists section").last();
+    await expect(
+      remote.locator(".studio-item").filter({ hasText: name }),
+    ).toHaveCount(2);
+    await remote
+      .locator(".studio-item")
+      .filter({ hasText: name + " Первая" })
+      .click();
+    await expect(title(second)).toHaveValue(name + " Первая");
+    await expect(status(second)).toHaveText("На сервере · v2");
+  } finally {
+    await second.close();
+  }
+});
+test("ticketed voting on an authored slide, reveal and separate public self-check", async ({
+  page: host,
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+  await host.setViewportSize({ width: 1024, height: 640 });
+  const name = unique();
+  await create(host, name);
+  await btn(host, "Вопрос").click();
+  await host
+    .getByLabel("Текст вопроса")
+    .fill("Во сколько раз возрастёт период?");
+  await host
+    .getByLabel("Текст слайда")
+    .fill(
+      "Увеличим массу в четыре раза при постоянной жёсткости и без трения.",
+    );
+  await btn(host, "Формула").click();
+  await host
+    .getByLabel("Формула", { exact: true })
+    .fill(String.raw`T=2\pi\sqrt{m/k}`);
+  await host.getByLabel("Вариант 1").fill("В четыре");
+  await host.getByLabel("Вариант 2").fill("В два");
+  await host.getByLabel("Верный ответ 2").check();
+  const feedback = "Период пропорционален корню из массы.";
+  await host.getByLabel("Разбор ответа").fill(feedback);
+  await btn(host, "Публикация").click();
+  await btn(host, "Опубликовать").click();
+  await login(host);
+  const link = host.getByRole("dialog").getByRole("link");
+  await expect(link).toBeVisible();
+  const url = (await link.getAttribute("href"))!;
+  const id = url.split("#deck/")[1];
+  expect(url).toBe(baseURL + "#deck/" + id);
+  const snapshot = await (await request.get("/api/slides/public/" + id)).json();
+  expect(snapshot.deck.slides[1]).not.toHaveProperty("correct");
+  expect(snapshot.deck.slides[1]).not.toHaveProperty("explanation");
+  expect(snapshot).not.toHaveProperty("mutation");
+  expect(snapshot).not.toHaveProperty("digest");
+  await btn(host, "Закрыть").click();
+  await btn(host, "Показ").click();
+  await expect(host.getByText(feedback)).toHaveCount(0);
+  await btn(host, "Голосование").click();
+  await host.getByLabel("По личным кодам").check();
+  await host.getByLabel("Сколько кодов выдать").fill("2");
+  await btn(host, "Открыть голосование").click();
+  const invitation = host.getByLabel("Адрес задания");
+  await expect(invitation).toBeVisible();
+  const room = await invitation.inputValue();
+  expect(room).toMatch(/#classroom\/[A-F0-9]{6}\/lecture$/);
+  const [download] = await Promise.all([
+    host.waitForEvent("download"),
+    btn(host, "Скачать личные коды").click(),
+  ]);
+  const codes = (await readFile(await download.path(), "utf8"))
+    .trim()
+    .split(/\r?\n/);
+  expect(codes.length).toBe(2);
+  expect(new Set(codes).size).toBe(2);
+  await expect(
+    btn(host, "Закрыть голосование и показать ответ"),
+  ).toBeInViewport();
+  const student = await browser.newPage({
+    viewport: { width: 320, height: 650 },
+  });
+  const peer = await browser.newPage({ viewport: { width: 390, height: 780 } });
+  const reader = await browser.newPage();
+  try {
+    await peer.route("**/wave2d-config.js", (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: 'window.WAVE2D_CONFIG={classroomApiBase:"./separate-workshop-backend"};',
+      }),
+    );
+    await reader.goto(baseURL + "#practice");
+    await expect(btn(reader, "От преподавателя")).toBeInViewport();
+    await btn(reader, "От преподавателя").click();
+    await expect(
+      reader.getByRole("heading", { name: "Задания преподавателя" }),
+    ).toBeInViewport();
+    await reader.getByRole("link", { name: new RegExp(name) }).click();
+    await expect(reader).toHaveURL(url + "/questions");
+    await expect(reader.getByRole("heading", { level: 1 })).toHaveText(
+      "Во сколько раз возрастёт период?",
+    );
+    await btn(reader, "К курсу").click();
+    await expect(reader).toHaveURL(/#practice$/);
+    await reader.goto(url);
+    await btn(reader, "Далее").click();
+    await reader.getByLabel("В два").check();
+    await btn(reader, "Проверить ответ").click();
+    await expect(reader.getByRole("alert")).toContainText("Идёт голосование");
+    await expect(reader.getByText(feedback)).toHaveCount(0);
+    for (const p of [student, peer]) {
+      await p.goto(room);
+      await expect(p.getByLabel("Личный код")).toBeVisible();
+      await expect(p.getByRole("radio")).toHaveCount(0);
+      await expect(p.locator(".room-prompt .katex")).toBeVisible();
+    }
+    let joins = 0;
+    await student.route("**/api/classroom/rooms/*/join", async (route) => {
+      joins++;
+      if (joins === 2) {
+        const accepted = await route.fetch();
+        expect(accepted.status()).toBe(201);
+        await route.abort("internetdisconnected");
+      } else await route.continue();
+    });
+    await student.getByLabel("Личный код").fill("0");
+    await btn(student, "Участвовать").click();
+    await expect(student.getByRole("alert")).toContainText("Код неверный");
+    expect(joins).toBe(1);
+    await student.getByLabel("Личный код").fill(codes[0].toLowerCase());
+    await btn(student, "Участвовать").click();
+    await expect(btn(student, "Отправить ответ")).toBeDisabled();
+    expect(joins).toBe(3);
+    await peer.getByLabel("Личный код").fill(codes[0]);
+    await btn(peer, "Участвовать").click();
+    await expect(peer.getByRole("alert")).toContainText("уже использован");
+    await peer.getByLabel("Личный код").fill(codes[1]);
+    await btn(peer, "Участвовать").click();
+    await student.getByLabel("В четыре").check();
+    await btn(student, "Отправить ответ").click();
+    await expect(student.getByText("Ответ принят.")).toBeInViewport();
+    await student.reload();
+    await expect(student.getByLabel("В четыре")).toBeChecked();
+    await student.getByLabel("В два").check();
+    await expect(student.getByText(/Изменение не отправлено/)).toBeInViewport();
+    await peer.getByLabel("В два").check();
+    await btn(peer, "Отправить ответ").click();
+    await expect(host.locator(".vote-count")).toHaveText(["1", "1"]);
+    await expect(student.locator(".vote-count")).toHaveCount(0);
+    await btn(host, "Закрыть").click();
+    await expect(btn(host, "Проверить ответ")).toHaveCount(0);
+    await host.reload();
+    await expect(host.getByLabel("Текст вопроса")).toHaveValue(
+      "Во сколько раз возрастёт период?",
+    );
+    await btn(host, "Показ").click();
+    await host.getByRole("button", { name: /^Комната / }).click();
+    await expect(host.locator(".vote-count")).toHaveText(["1", "1"]);
+    await btn(host, "Закрыть голосование и показать ответ").click();
+    await expect(
+      student.getByText(/Неверно. Ваш ответ: В четыре/),
+    ).toBeVisible();
+    await expect(peer.getByText(/Верно. Ваш ответ: В два/)).toBeVisible();
+    await expect(student.getByLabel("В четыре")).toBeChecked();
+    await expect(student.getByLabel("В два")).toBeDisabled();
+    await btn(reader, "Проверить ответ").click();
+    await expect(reader.locator(".slide-result")).toContainText(feedback);
+    await expect(reader.getByRole("alert")).toHaveCount(0);
+    await btn(reader, "Ещё раз").click();
+    await reader.getByLabel("В четыре").check();
+    await btn(reader, "Проверить ответ").click();
+    await expect(reader.locator(".slide-result")).toContainText("Неверно.");
+    await btn(host, "Повторить задание").click();
+    await expect(student.locator(".room-heading")).toContainText("Задание 2");
+    await expect(student.locator("input:checked")).toHaveCount(0);
+    await expect(host.getByText("Участников: 2 · Ответов: 0")).toBeVisible();
+    await btn(host, "Закрыть голосование и показать ответ").click();
+    await btn(host, "Закрыть").click();
+    await btn(host, "В редактор").click();
+    await btn(host, "Публикация").click();
+    await btn(host, "Снять с публикации").click();
+    await expect(status(host)).toHaveText("На сервере · v2");
+    await reader.reload();
+    await expect(reader.getByRole("status")).toContainText("не опубликована");
+  } finally {
+    await Promise.all([student.close(), peer.close(), reader.close()]);
+  }
+});

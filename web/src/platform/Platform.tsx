@@ -6,6 +6,8 @@ import { AssistantPanel, HostSessionContext } from "./AssistantPanel";
 import { referenceContext, topicContext } from "./assistantContext";
 import { Home, Program, SourceLesson, Credits } from "./CoursePages";
 import { TeacherMaterials } from "./TeacherMaterials";
+import { Editor } from "./slides/Editor";
+import { PublishedDeck } from "./slides/Show";
 import { Practice } from "./Practice";
 import {
   searchLectures,
@@ -48,6 +50,7 @@ import { setLanguage } from "../content/i18n";
 import "./platform.css";
 
 const glyphs: Record<string, string> = {
+  edit: "M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z",
   book: "M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4z M13 7a3 3 0 0 1 3-3h5v15h-5a4 4 0 0 0-3 2",
   lab: "M9 3h6 M10 3v7L4 20h16l-6-10V3 M7 15h10",
   search: "M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0",
@@ -75,7 +78,8 @@ export function Mark({ name = "book" }: { name?: string }) {
   );
 }
 const pageTitles = new Map([
-  ["author", "Конструктор занятий"],
+  ["author", "Редактор лекций"],
+  ["deck", "Лекция"],
   ["teacher", "Материалы преподавателя"],
   ["classroom", "Задание для аудитории"],
   ["program", "Программа курса"],
@@ -182,14 +186,18 @@ export function Platform({ hash }: { hash: string }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenu(false);
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if (
+        active !== "author" &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
         event.preventDefault();
         window.location.hash = "reference";
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [active]);
   const complete = (id: number) => {
     if (!progressReady) return;
     const next = completed.includes(id)
@@ -219,6 +227,20 @@ export function Platform({ hash }: { hash: string }) {
         : "Браузер запретил локальное хранение. Демо-вход действует до обновления страницы.",
     );
   };
+  if (active === "author" || active === "deck")
+    return (
+      <main className="platform studio-mode">
+        {active === "author" ? (
+          <Editor />
+        ) : (
+          <PublishedDeck
+            key={path}
+            id={parts[1] ?? ""}
+            practice={parts[2] === "questions"}
+          />
+        )}
+      </main>
+    );
   return (
     <div className={`platform ${active === "show" ? "projector-mode" : ""}`}>
       <a
@@ -263,6 +285,7 @@ export function Platform({ hash }: { hash: string }) {
             ["sandbox", "lab", "Песочницы"],
             ["lab", "lab", "Графики"],
             ["practice", "check", "Самопроверка"],
+            ["author", "edit", "Редактор лекций"],
             ["reference", "search", "ИИ-справочник"],
             ["saved", "save", "Сохранённое"],
           ].map(([href, icon, label]) => (
@@ -320,6 +343,9 @@ export function Platform({ hash }: { hash: string }) {
             <span>/</span>
             <strong>{title}</strong>
           </div>
+          <a href="#author" className="header-action editor-shortcut">
+            <Mark name="edit" /> Редактор
+          </a>
           <a
             className="header-action"
             aria-label="Показать лекцию"
@@ -331,19 +357,20 @@ export function Platform({ hash }: { hash: string }) {
         </header>
         <HostSessionContext.Provider value={session}>
           <main id="platform-main" tabIndex={-1} className="platform-main">
-            {active !== "show" && (
+            {!["show", "classroom", "author"].includes(active) && (
               <HostTools
                 lessonId={active === "lecture" ? Number(parts[1]) : undefined}
                 session={session}
                 onDemoToggle={demoEnabled ? toggleDemo : undefined}
               />
             )}
-            {hostStatus && active !== "show" && (
-              <p role="status" className="host-status">
-                {hostStatus} Результаты доступны на этом устройстве.
-              </p>
-            )}
-            {active === "teacher" || active === "author" ? (
+            {hostStatus &&
+              !["show", "classroom", "author"].includes(active) && (
+                <p role="status" className="host-status">
+                  {hostStatus} Результаты доступны на этом устройстве.
+                </p>
+              )}
+            {active === "teacher" ? (
               <TeacherMaterials key={path} page={active} id={parts[1]} />
             ) : active === "show" ? (
               <LectureShow
@@ -365,7 +392,11 @@ export function Platform({ hash }: { hash: string }) {
               <SourceLesson id={Number(parts[1])} />
             ) : active === "classroom" ? (
               parts[1] ? (
-                <Classroom key={parts[1]} code={parts[1]} />
+                <Classroom
+                  key={path}
+                  code={parts[1]}
+                  lecture={parts[2] === "lecture"}
+                />
               ) : (
                 <Presentations />
               )
@@ -423,7 +454,7 @@ export function Platform({ hash }: { hash: string }) {
         </HostSessionContext.Provider>
         <footer className="platform-footer">
           <span>Wave2D · Физика через эксперимент</span>
-          <a href="#author">Конструктор занятий</a>
+          <a href="#author">Для преподавателя</a>
           <a href="#credits">Источники и авторство</a>
         </footer>
       </div>

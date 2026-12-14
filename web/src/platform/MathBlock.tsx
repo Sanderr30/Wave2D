@@ -7,6 +7,7 @@ export const mathOptions = {
   trust: false,
   strict: "error",
   maxExpand: 1000,
+  maxSize: 20,
 } as const;
 
 /** Only KaTeX generates markup; external HTML is never accepted. */

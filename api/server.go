@@ -31,9 +31,15 @@ type question struct {
 	Options     []string `json:"options"`
 	Correct     int      `json:"-"`
 	Explanation string   `json:"-"`
+	Text        string   `json:"text,omitempty"`
+	Formula     string   `json:"formula,omitempty"`
 }
 
 type catalog struct {
+	Experiments []struct {
+		ID       string
+		Controls []control
+	}
 	Practice  []practiceSeed
 	Search    []lectureSearchEntry
 	Workshops []struct {
@@ -63,6 +69,7 @@ type room struct {
 	revealed                                bool
 	participants                            map[string]*int
 	joinKeys                                map[string]string
+	poll                                    *slidePoll
 }
 
 type creation struct {
@@ -111,7 +118,7 @@ func newClassroom(c catalog, cfg settings) *classroom {
 	for _, quiz := range c.Quizzes {
 		if m, ok := models[quiz.ID]; ok {
 			for _, q := range quiz.Questions {
-				m.questions[q.ID] = question{q.ID, q.Prompt, q.Options, q.Correct, q.Explanation}
+				m.questions[q.ID] = question{ID: q.ID, Prompt: q.Prompt, Options: q.Options, Correct: q.Correct, Explanation: q.Explanation}
 			}
 		}
 	}
@@ -134,6 +141,7 @@ type command struct {
 	Parameters map[string]json.RawMessage `json:"parameters"`
 	RequestID  *string                    `json:"requestId"`
 	ClientID   string                     `json:"clientId"`
+	Ticket     string                     `json:"ticket"`
 	Round      int                        `json:"round"`
 	Choice     *int                       `json:"choice"`
 	Action     string                     `json:"action"`
@@ -181,6 +189,9 @@ func (m model) parameters(input map[string]json.RawMessage) (map[string]float64,
 
 func (s *classroom) view(r *room, token string) map[string]any {
 	q := s.models[r.modelID].questions[r.questionID]
+	if r.poll != nil {
+		q = r.poll.questions[r.questionID]
+	}
 	role := "observer"
 	choice, joined := r.participants[token]
 	teacher := subtle.ConstantTimeCompare([]byte(token), []byte(r.teacherToken)) == 1
@@ -209,6 +220,17 @@ func (s *classroom) view(r *room, token string) map[string]any {
 	}
 	if joined {
 		out["ownChoice"] = choice
+		if r.revealed && choice != nil {
+			out["isCorrect"] = *choice == q.Correct
+		}
+	}
+	if r.poll != nil {
+		out["title"] = r.poll.title
+		out["ticketRequired"] = len(r.poll.codes) > 0
+		if teacher {
+			out["questions"] = r.poll.order
+			out["tickets"] = r.poll.codes
+		}
 	}
 	if teacher || r.revealed {
 		out["counts"] = counts
@@ -232,7 +254,7 @@ func (s *classroom) expire(now time.Time) {
 	}
 }
 
-func (s *classroom) create(in command, peer string, now time.Time) (any, error) {
+func (s *classroom) create(in command, peer string, now time.Time, poll *slidePoll) (any, error) {
 	cutoff := now.Add(-time.Minute)
 	for key, attempts := range s.creators {
 		if !attempts[len(attempts)-1].After(cutoff) {
@@ -248,6 +270,9 @@ func (s *classroom) create(in command, peer string, now time.Time) (any, error) 
 	}
 	s.creators[peer] = append(attempts, now)
 	m, ok := s.models[in.ModelID]
+	if poll != nil {
+		m, ok = model{questions: poll.questions}, true
+	}
 	if !ok {
 		return nil, apiError{400, "Неизвестная установка."}
 	}
@@ -266,7 +291,11 @@ func (s *classroom) create(in command, peer string, now time.Time) (any, error) 
 		if !clientKey.MatchString(*in.RequestID) {
 			return nil, apiError{400, "Некорректный идентификатор запроса."}
 		}
-		fingerprint, err := json.Marshal([]any{in.ModelID, in.QuestionID, params})
+		fields := []any{in.ModelID, in.QuestionID, params}
+		if poll != nil {
+			fields = append(fields, poll.id, poll.revision, len(poll.codes))
+		}
+		fingerprint, err := json.Marshal(fields)
 		if err != nil {
 			return nil, err
 		}
@@ -286,6 +315,7 @@ func (s *classroom) create(in command, peer string, now time.Time) (any, error) 
 		code = strings.ToUpper(randomHex(3))
 	}
 	r := &room{
+		poll: poll,
 		code: code, teacherToken: randomHex(32), modelID: in.ModelID, questionID: in.QuestionID,
 		parameters: params, expires: now.Add(s.ttl), round: 1,
 		participants: make(map[string]*int), joinKeys: make(map[string]string),
@@ -299,6 +329,9 @@ func (s *classroom) create(in command, peer string, now time.Time) (any, error) 
 
 func (s *classroom) update(r *room, action, token string, in command) (any, error) {
 	m := s.models[r.modelID]
+	if r.poll != nil {
+		m = model{questions: r.poll.questions}
+	}
 	switch action {
 	case "join":
 		if !clientKey.MatchString(in.ClientID) {
@@ -308,6 +341,13 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 		if p == "" {
 			if len(r.participants) >= s.maxMembers {
 				return nil, apiError{429, "В комнате достигнут предел участников."}
+			}
+			if r.poll != nil && len(r.poll.codes) > 0 {
+				ticket := strings.ToUpper(strings.TrimSpace(in.Ticket))
+				if !r.poll.unused[ticket] {
+					return nil, apiError{403, "Код неверный или уже использован."}
+				}
+				delete(r.poll.unused, ticket)
 			}
 			p = randomHex(32)
 			r.joinKeys[in.ClientID], r.participants[p] = p, nil
@@ -324,6 +364,9 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 		if in.Choice == nil || *in.Choice < 0 || *in.Choice >= len(m.questions[r.questionID].Options) {
 			return nil, apiError{400, "Выберите один из ответов."}
 		}
+		if previous := r.participants[token]; previous != nil && *previous == *in.Choice {
+			return s.view(r, token), nil
+		}
 		r.participants[token] = in.Choice
 	case "action":
 		if subtle.ConstantTimeCompare([]byte(token), []byte(r.teacherToken)) != 1 {
@@ -334,8 +377,14 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 		}
 		switch in.Action {
 		case "reveal":
+			if r.revealed {
+				return s.view(r, token), nil
+			}
 			r.revealed = true
 		case "next":
+			if r.poll != nil && !r.revealed {
+				return nil, apiError{409, "Сначала закройте голосование."}
+			}
 			if _, ok := m.questions[in.QuestionID]; !ok {
 				return nil, apiError{400, "Вопрос не относится к этой установке."}
 			}
@@ -434,7 +483,10 @@ func readCommand(w http.ResponseWriter, r *http.Request) (command, error) {
 	if err != nil {
 		return in, apiError{400, "Не удалось прочитать запрос."}
 	}
-	if trimmed := strings.TrimSpace(string(body)); !strings.HasPrefix(trimmed, "{") || json.Unmarshal(body, &in) != nil {
+	trimmed := strings.TrimSpace(string(body))
+	decoder := json.NewDecoder(strings.NewReader(trimmed))
+	decoder.DisallowUnknownFields()
+	if !strings.HasPrefix(trimmed, "{") || decoder.Decode(&in) != nil || decoder.Decode(new(any)) != io.EOF {
 		return in, apiError{400, "Некорректный объект JSON."}
 	}
 	return in, nil
@@ -502,7 +554,7 @@ func (s *classroom) handle(w http.ResponseWriter, r *http.Request) (int, any, er
 	now := s.now()
 	s.expire(now)
 	if isCreate {
-		result, err := s.create(in, s.peer(r), now)
+		result, err := s.create(in, s.peer(r), now, nil)
 		return 201, result, err
 	}
 	room := s.rooms[match[1]]

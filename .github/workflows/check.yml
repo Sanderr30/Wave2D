@@ -38,10 +38,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: npm --prefix web run test:e2e
+      - run: mkdir -p bin && go -C api build -o ../bin/wave2d . && node integration/provider-check.mjs
       - run: git diff --exit-code -- web/public
   deployment:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,6 +57,19 @@ jobs:
       - run: docker compose -f compose.yaml -f compose.site.yaml -f compose.lessons.yaml config -q
       - run: docker compose up -d --wait --wait-timeout 120 --build
       - run: node integration/smoke.mjs
+      - run: node integration/classroom-check.mjs
+      - run: npm --prefix web ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: web
+      - name: Run students and lecturers on the disposable deployment
+        run: |
+          key="$(docker compose exec -T classroom cat /lectures/editor.key)"
+          test -n "$key"
+          echo "::add-mask::$key"
+          WAVE2D_TEST_KEY="$key" node integration/classroom-check.mjs
+          docker compose restart classroom
+          docker compose up -d --wait --no-build --wait-timeout 60 classroom
+          WAVE2D_TEST_KEY="$key" npm --prefix web run test:classroom -- --browser=${{ matrix.browser }}
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()

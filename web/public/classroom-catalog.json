@@ -1,5 +1,707 @@
 {
   "version": 1,
+  "experiments": [
+    {
+      "id": "quantum-oscillator",
+      "controls": [
+        {
+          "key": "state",
+          "label": "Номер состояния n",
+          "unit": "",
+          "min": 0,
+          "max": 8,
+          "step": 1,
+          "initial": 0
+        },
+        {
+          "key": "omega",
+          "label": "Угловая частота ω",
+          "unit": "усл. ед.⁻¹",
+          "min": 0.5,
+          "max": 3,
+          "step": 0.1,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "coherent-oscillator",
+      "controls": [
+        {
+          "key": "amplitude",
+          "label": "Начальное смещение A",
+          "unit": "усл. ед.",
+          "min": 0,
+          "max": 4,
+          "step": 0.1,
+          "initial": 2
+        },
+        {
+          "key": "omega",
+          "label": "Угловая частота ω",
+          "unit": "усл. ед.⁻¹",
+          "min": 0.5,
+          "max": 3,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "time",
+          "label": "Время t / T",
+          "unit": "",
+          "min": 0,
+          "max": 1,
+          "step": 0.001,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "em-wave",
+      "controls": [
+        {
+          "key": "amplitude",
+          "label": "Амплитуда E₀",
+          "unit": "В/м",
+          "min": 1,
+          "max": 30,
+          "step": 1,
+          "initial": 10
+        },
+        {
+          "key": "frequency",
+          "label": "Частота",
+          "unit": "МГц",
+          "min": 50,
+          "max": 500,
+          "step": 10,
+          "initial": 100
+        },
+        {
+          "key": "time",
+          "label": "Момент времени",
+          "unit": "нс",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "standing",
+      "controls": [
+        {
+          "key": "length",
+          "label": "Длина струны",
+          "unit": "м",
+          "min": 1,
+          "max": 5,
+          "step": 0.1,
+          "initial": 2
+        },
+        {
+          "key": "mode",
+          "label": "Номер моды",
+          "unit": "",
+          "min": 1,
+          "max": 6,
+          "step": 1,
+          "initial": 1
+        },
+        {
+          "key": "speed",
+          "label": "Скорость волны",
+          "unit": "м/с",
+          "min": 1,
+          "max": 5,
+          "step": 0.1,
+          "initial": 2
+        },
+        {
+          "key": "amplitude",
+          "label": "Амплитуда",
+          "unit": "м",
+          "min": 0.01,
+          "max": 0.1,
+          "step": 0.01,
+          "initial": 0.05
+        },
+        {
+          "key": "time",
+          "label": "Момент времени",
+          "unit": "с",
+          "min": 0,
+          "max": 5,
+          "step": 0.01,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "rlc",
+      "controls": [
+        {
+          "key": "inductance",
+          "label": "Индуктивность",
+          "unit": "мГн",
+          "min": 10,
+          "max": 100,
+          "step": 5,
+          "initial": 50
+        },
+        {
+          "key": "capacitance",
+          "label": "Ёмкость",
+          "unit": "мкФ",
+          "min": 10,
+          "max": 100,
+          "step": 5,
+          "initial": 20
+        },
+        {
+          "key": "resistance",
+          "label": "Сопротивление",
+          "unit": "Ом",
+          "min": 0,
+          "max": 200,
+          "step": 5,
+          "initial": 10
+        },
+        {
+          "key": "voltage",
+          "label": "Начальное напряжение",
+          "unit": "В",
+          "min": 1,
+          "max": 12,
+          "step": 1,
+          "initial": 5
+        }
+      ]
+    },
+    {
+      "id": "solenoid",
+      "controls": [
+        {
+          "key": "current",
+          "label": "Ток",
+          "unit": "А",
+          "min": 0.1,
+          "max": 5,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "turns",
+          "label": "Число витков",
+          "unit": "",
+          "min": 50,
+          "max": 500,
+          "step": 10,
+          "initial": 200
+        },
+        {
+          "key": "length",
+          "label": "Длина катушки",
+          "unit": "см",
+          "min": 5,
+          "max": 50,
+          "step": 1,
+          "initial": 30
+        },
+        {
+          "key": "radius",
+          "label": "Радиус",
+          "unit": "см",
+          "min": 1,
+          "max": 8,
+          "step": 0.5,
+          "initial": 2
+        }
+      ]
+    },
+    {
+      "id": "malus",
+      "controls": [
+        {
+          "key": "degree",
+          "label": "Доля линейной поляризации",
+          "unit": "",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "oscillator",
+      "controls": [
+        {
+          "key": "mass",
+          "label": "Масса",
+          "unit": "кг",
+          "min": 0.2,
+          "max": 5,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "stiffness",
+          "label": "Жёсткость",
+          "unit": "Н/м",
+          "min": 1,
+          "max": 20,
+          "step": 0.5,
+          "initial": 4
+        },
+        {
+          "key": "amplitude",
+          "label": "Начальное смещение",
+          "unit": "м",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "damping",
+          "label": "Затухание β",
+          "unit": "с⁻¹",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "resonance",
+      "controls": [
+        {
+          "key": "mass",
+          "label": "Масса",
+          "unit": "кг",
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "stiffness",
+          "label": "Жёсткость",
+          "unit": "Н/м",
+          "min": 1,
+          "max": 16,
+          "step": 0.5,
+          "initial": 4
+        },
+        {
+          "key": "damping",
+          "label": "Затухание β",
+          "unit": "с⁻¹",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.05,
+          "initial": 0.2
+        },
+        {
+          "key": "force",
+          "label": "Амплитуда силы",
+          "unit": "Н",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "wave",
+      "controls": [
+        {
+          "key": "amplitude",
+          "label": "Амплитуда",
+          "unit": "м",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "frequency",
+          "label": "Частота",
+          "unit": "Гц",
+          "min": 0.2,
+          "max": 3,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "speed",
+          "label": "Скорость",
+          "unit": "м/с",
+          "min": 1,
+          "max": 6,
+          "step": 0.1,
+          "initial": 3
+        },
+        {
+          "key": "time",
+          "label": "Момент времени",
+          "unit": "с",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "interference",
+      "controls": [
+        {
+          "key": "wavelength",
+          "label": "Длина волны",
+          "unit": "нм",
+          "min": 380,
+          "max": 750,
+          "step": 5,
+          "initial": 550
+        },
+        {
+          "key": "separation",
+          "label": "Расстояние между щелями",
+          "unit": "мм",
+          "min": 0.05,
+          "max": 0.8,
+          "step": 0.01,
+          "initial": 0.2
+        },
+        {
+          "key": "distance",
+          "label": "Расстояние до экрана",
+          "unit": "м",
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1,
+          "initial": 2
+        },
+        {
+          "key": "phase",
+          "label": "Разность фаз",
+          "unit": "°",
+          "min": 0,
+          "max": 360,
+          "step": 5,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "diffraction",
+      "controls": [
+        {
+          "key": "wavelength",
+          "label": "Длина волны",
+          "unit": "нм",
+          "min": 380,
+          "max": 750,
+          "step": 5,
+          "initial": 550
+        },
+        {
+          "key": "width",
+          "label": "Ширина щели",
+          "unit": "мкм",
+          "min": 2,
+          "max": 20,
+          "step": 1,
+          "initial": 8
+        },
+        {
+          "key": "spacing",
+          "label": "Период решётки",
+          "unit": "мкм",
+          "min": 20,
+          "max": 60,
+          "step": 1,
+          "initial": 25
+        },
+        {
+          "key": "slits",
+          "label": "Число щелей",
+          "unit": "",
+          "min": 1,
+          "max": 12,
+          "step": 1,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "film",
+      "controls": [
+        {
+          "key": "index",
+          "label": "Показатель преломления",
+          "unit": "",
+          "min": 1.1,
+          "max": 2,
+          "step": 0.05,
+          "initial": 1.5
+        },
+        {
+          "key": "wavelength",
+          "label": "Длина волны",
+          "unit": "нм",
+          "min": 380,
+          "max": 750,
+          "step": 5,
+          "initial": 550
+        }
+      ]
+    },
+    {
+      "id": "rings",
+      "controls": [
+        {
+          "key": "radius",
+          "label": "Радиус кривизны линзы",
+          "unit": "м",
+          "min": 0.3,
+          "max": 3,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "wavelength",
+          "label": "Длина волны",
+          "unit": "нм",
+          "min": 380,
+          "max": 750,
+          "step": 5,
+          "initial": 550
+        }
+      ]
+    },
+    {
+      "id": "magnetic",
+      "controls": [
+        {
+          "key": "current",
+          "label": "Сила тока",
+          "unit": "А",
+          "min": 0.5,
+          "max": 20,
+          "step": 0.5,
+          "initial": 5
+        }
+      ]
+    },
+    {
+      "id": "flux",
+      "controls": [
+        {
+          "key": "field",
+          "label": "Индукция",
+          "unit": "Тл",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 0.5
+        },
+        {
+          "key": "area",
+          "label": "Площадь",
+          "unit": "см²",
+          "min": 10,
+          "max": 500,
+          "step": 10,
+          "initial": 100
+        }
+      ]
+    },
+    {
+      "id": "ampere",
+      "controls": [
+        {
+          "key": "field",
+          "label": "Индукция",
+          "unit": "Тл",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 0.5
+        },
+        {
+          "key": "current",
+          "label": "Сила тока",
+          "unit": "А",
+          "min": 1,
+          "max": 20,
+          "step": 1,
+          "initial": 5
+        },
+        {
+          "key": "length",
+          "label": "Длина участка",
+          "unit": "м",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 0.4
+        }
+      ]
+    },
+    {
+      "id": "induction",
+      "controls": [
+        {
+          "key": "field",
+          "label": "Амплитуда индукции",
+          "unit": "Тл",
+          "min": 0.1,
+          "max": 1,
+          "step": 0.1,
+          "initial": 0.5
+        },
+        {
+          "key": "area",
+          "label": "Площадь витка",
+          "unit": "см²",
+          "min": 10,
+          "max": 200,
+          "step": 10,
+          "initial": 100
+        },
+        {
+          "key": "turns",
+          "label": "Число витков",
+          "unit": "",
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "initial": 30
+        },
+        {
+          "key": "frequency",
+          "label": "Частота",
+          "unit": "Гц",
+          "min": 0.1,
+          "max": 2,
+          "step": 0.1,
+          "initial": 0.5
+        }
+      ]
+    },
+    {
+      "id": "magnetization",
+      "controls": [
+        {
+          "key": "susceptibility",
+          "label": "Восприимчивость χ",
+          "unit": "",
+          "min": -0.02,
+          "max": 0.02,
+          "step": 0.001,
+          "initial": 0.01
+        }
+      ]
+    },
+    {
+      "id": "box",
+      "controls": [
+        {
+          "key": "width",
+          "label": "Ширина ямы",
+          "unit": "нм",
+          "min": 0.3,
+          "max": 3,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "state",
+          "label": "Квантовое число n",
+          "unit": "",
+          "min": 1,
+          "max": 8,
+          "step": 1,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "tunnel",
+      "controls": [
+        {
+          "key": "height",
+          "label": "Высота барьера",
+          "unit": "усл. ед.",
+          "min": 0.5,
+          "max": 8,
+          "step": 0.1,
+          "initial": 3
+        },
+        {
+          "key": "width",
+          "label": "Ширина барьера",
+          "unit": "усл. ед.",
+          "min": 0.1,
+          "max": 3,
+          "step": 0.1,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "spectrum",
+      "controls": [
+        {
+          "key": "charge",
+          "label": "Зарядовое число Z",
+          "unit": "",
+          "min": 1,
+          "max": 4,
+          "step": 1,
+          "initial": 1
+        }
+      ]
+    },
+    {
+      "id": "gaussian",
+      "controls": [
+        {
+          "key": "sigma",
+          "label": "Начальная ширина σ₀",
+          "unit": "",
+          "min": 0.3,
+          "max": 2,
+          "step": 0.1,
+          "initial": 0.8
+        },
+        {
+          "key": "momentum",
+          "label": "Средний импульс k₀",
+          "unit": "",
+          "min": -2,
+          "max": 2,
+          "step": 0.1,
+          "initial": 1
+        },
+        {
+          "key": "time",
+          "label": "Момент времени",
+          "unit": "",
+          "min": 0,
+          "max": 5,
+          "step": 0.1,
+          "initial": 0
+        }
+      ]
+    }
+  ],
   "workshops": [
     {
       "id": "induction",
@@ -204,7 +906,7 @@
       "title": "Два состояния в одной яме",
       "category": "Квантовая физика",
       "lesson": 14,
-      "description": "Смешайте n = 1 и n = 2. Меняйте относительную фазу и наблюдайте движение плотности вероятности.",
+      "description": "Составьте суперпозицию состояний n = 1 и n = 2. Меняйте относительную фазу и наблюдайте, как меняется плотность вероятности.",
       "formula": "\\psi=a\\phi_1e^{-iE_1t/\\hbar}+be^{i\\delta}\\phi_2e^{-iE_2t/\\hbar}",
       "limits": "Бесконечная одномерная яма 0 < x < 1, ℏ = m = 1. a = √(1−p), b = √p. Высота — плотность вероятности; график не является траекторией частицы.",
       "question": "В чистом состоянии n = 1 плотность вероятности меняется со временем?",
@@ -659,7 +1361,7 @@
           },
           "time": 0,
           "reading": "Среднее положение",
-          "prompt": "Для равной смеси состояний сравните среднее положение при начальной фазе 0° и 180°. Куда смещается центр плотности?",
+          "prompt": "В суперпозиции состояний n = 1 и n = 2 с равными весами измените относительную фазу с 0° на 180°. Куда смещается среднее положение при t = 0?",
           "options": [
             "От левой половины к правой",
             "От правой половины к левой",

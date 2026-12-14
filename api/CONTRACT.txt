@@ -1,25 +1,55 @@
 CLASSROOM API v1 — /api/classroom
 
-Anonymous classroom polls, not an exam or identity system. Rooms live in memory for 2 hours and disappear when the service restarts. Limit: 50 rooms, 250 participants per room. No database. The instructor deploys this service behind the course site. The public catalog contains practice answers; this is not a hidden exam bank.
+Classroom polls support discussion during lectures. There is no exam or identity service. Rooms live in memory for 2 hours and disappear when the service restarts. Limit: 50 rooms, 250 participants per room. No database. The instructor deploys this service behind the course site. The public catalog contains practice answers; this is not a hidden exam bank.
 
 GET /status -> 200 {version:1, available:true}
 POST /rooms {modelId, parameters, questionId, requestId?} -> 201 {code, teacherToken, room}
-POST /rooms/:code/join {clientId} -> 201 {participantToken, room}
+POST /rooms/:code/join {clientId,ticket?} -> 201 {participantToken, room}
 GET /rooms/:code -> 200 public room; optional Bearer teacher/participant token adds permitted fields
 POST /rooms/:code/answer {round, choice} with participant Bearer token -> 200 room
 POST /rooms/:code/action {round, action:"reveal"|"next", questionId?, parameters?} with teacher Bearer token -> 200 room
 
-Room: {version:1,sequence,code,modelId,parameters,round,phase:"open"|"revealed",question:{id,prompt,options},participants,answered,expiresAt}. Teacher sees counts immediately; participants see counts, correct choice and explanation only after reveal. A participant gets ownChoice. No individual participant identifiers or teacher token appear in room views.
+Room: {version:1,sequence,code,modelId,parameters,round,phase:"open"|"revealed",question:{id,prompt,options},participants,answered,expiresAt}. Teacher sees counts immediately; participants see counts, correct choice and explanation only after reveal. A participant gets ownChoice and, after reveal, isCorrect if an answer was received. No individual participant identifiers or teacher token appear in room views.
 
 requestId and clientId: unguessable client-generated UUIDs, accepted characters letters/digits/hyphen, length 20–80. Retry the same creation with the same requestId and payload to retrieve the same room/token; changed payload with the same key -> 409. Rejoining with the same clientId restores the same participant token and answer. Creation keys expire with the room. The UI generates a new creation key when its conditions change. Creation is limited to 10 attempts per IP/minute, including retries and invalid attempts.
 
 sequence increases on mutation. Clients ignore older sequence snapshots within the same room, preventing delayed polls from rolling back state. A new round increments round and clears all answers, preserving participants. An old-round answer or command returns 409 and does not modify the current round. Repeated answers replace the same participant's answer, never increase participant count. Reveal is idempotent. Closed voting returns 409. Invalid role tokens on writes return 403; an unauthenticated read is a public observer view.
 
-Unknown/expired rooms -> 404. Invalid model/question/choice/parameter/JSON -> 400. Parameters are numeric, finite, within the catalog's min/max and discrete step; absent keys take catalog defaults. Capacity/rate limits -> 429. Body above 16 KiB -> 413. Wrong Content-Type -> 415. POST requests require application/json. Requests with Origin must match the public host or an exact origin in CLASSROOM_ALLOWED_ORIGINS (comma-separated). Allowed explicit origins receive CORS headers on reads, writes and errors. OPTIONS preflight accepts GET/POST and Accept, Content-Type, Authorization. No credentials or wildcard origins. The browser can set WAVE2D_CONFIG.classroomApiBase to the full API prefix. Responses are no-store. Random access tokens never appear in share links. Nginx preserves the public Host header and sets X-Real-IP. Go uses X-Real-IP only when the direct peer matches CLASSROOM_TRUSTED_PROXIES. Use HTTPS for cross-origin APIs called from an HTTPS frontend.
+Unexpected JSON fields on writes are rejected. Unknown/expired rooms -> 404. Invalid model/question/choice/parameter/JSON -> 400. Parameters are numeric, finite, within the catalog's min/max and discrete step; absent keys take catalog defaults. Capacity/rate limits -> 429. Body above 16 KiB -> 413. Wrong Content-Type -> 415. POST requests require application/json. Requests with Origin must match the public host or an exact origin in CLASSROOM_ALLOWED_ORIGINS (comma-separated). Allowed explicit origins receive CORS headers on reads, writes and errors. OPTIONS preflight accepts GET/POST and Accept, Content-Type, Authorization. No credentials or wildcard origins. The browser can set WAVE2D_CONFIG.classroomApiBase to the full API prefix. Responses are no-store. Random access tokens never appear in share links. Nginx preserves the public Host header and sets X-Real-IP. Go uses X-Real-IP only when the direct peer matches CLASSROOM_TRUSTED_PROXIES. Use HTTPS for cross-origin APIs called from an HTTPS frontend.
 
-Teacher tokens are stored in sessionStorage; participant tokens and a random browser identity are held in localStorage for refresh/reconnect. Multiple student tabs share one participant identity. Another browser can join again; this is not protection against deliberate repeat voting. When storage is blocked, the open component retains credentials in memory, but reload may lose them. The UI uses 2.5 s polling with one request at a time, an 8 s timeout and immediate refresh on return to the tab. It retains the last view during disconnect. Public links include only the room code.
+Teacher tokens are stored in sessionStorage; participant tokens and a random browser identity are held in localStorage for refresh/reconnect. Multiple student tabs share one participant identity. An open room allows a new browser to join separately. A ticketed lecture room requires an unused code for each new browser identity. When storage is blocked, the open component retains credentials in memory, but reload may lose them. The UI uses 2.5 s polling with one request at a time, an 8 s timeout and immediate refresh on return to the tab. It retains the last view during disconnect. Public links include only the room code.
 
 The experiment's parameters and question are shared, not an animation clock or live quantum wavefunction. Animations run independently. Numerical questions carry their own explicit conditions, which may differ from demonstration parameters. New parameter values apply only with a new round. The room does not save historical answers, issue grades, authenticate a lecturer through an institution, or synchronize with an external LMS.
 
 Local regression: cd api && go test -race ./...
 The HTTP suite covers retry-safe creation/join, vote replacement, role separation, reveal/new-round races, 60 simultaneous browser identities, invalid input, expiration/caps, cross-origin writes, content type and payload limits. This does not establish performance for a real class of 250 phones or a distributed multi-server deployment.
+
+SLIDES API v1 — /api/slides
+
+This API uses the same public origin as the course. GET /status returns {enabled:boolean}. WAVE2D_SLIDES_DIR enables storage. Only one Go process may write to that directory. Use a private persistent directory outside the web root. The editor uses a bearer credential from WAVE2D_EDITOR_KEY or the generated private file editor.key. All lecturers with that credential can access every lecture in this installation. The public UI and server calls never require an institutional login.
+
+EDITOR (Authorization: Bearer <editor key>)
+GET /editor -> metadata[] ordered by last save, newest first
+GET /editor/:id -> latest private version
+GET /editor/:id/history -> metadata[] newest first
+GET /editor/:id/:revision -> specific private version
+PUT /editor/:id {base,mutation,mode,deck} -> saved version
+POST /editor/:id/rooms {revision,slideId,requestId,tickets} -> 200 {code,teacherToken,room}
+
+Metadata: {id,title,updated,revision,published,count,questions,damaged?}. updated is Unix time in milliseconds. Version includes metadata and {deck,mutation,digest}. A damaged latest file fails closed. Private index entries for such a lecture report damaged=true and point to the last readable version or revision=0 if none. The editor recovers into a new lecture, preserving damaged files for administration.
+
+Saving requires the latest base revision or 0 for a new id. The mutation is a unique client-generated UUID. An identical retry of the latest operation has no side effect. A stale base or changed retry returns 409. Every accepted change increments revision, including publish and unpublish. Draft saves leave published unchanged. Publishing sets published to the new revision. Unpublishing sets it to 0. Only published versions are available to students. Revisions are written as private JSON via temporary file, fsync and rename. Retention covers the last 30 revisions plus the active publication.
+
+Deck: {title,slides:[{id,kind,title,text?,formula?,experiment?,parameters?,options?,correct?,explanation?}]}. Unique ids within a deck use lower-case ASCII letters, digits and internal hyphens, 1–64 characters. Use cover, text, experiment or question for kind. There are 1–60 slides. Questions have 2–6 options and a single zero-based correct index. Incomplete drafts are accepted. Publication and opening a room require complete questions and distinct answer options. Experiment ids and initial values are checked against the built catalog. Send the entire parameters object or omit it to use model defaults. Use application/json with a maximum request body of 512 KiB. Downloaded author files use {version:1,deck} with no credentials, room state or server identity.
+
+PUBLIC
+GET /public -> metadata[] of published lectures
+GET /public/:id -> published version without mutation, digest, correct or explanation
+POST /public/:id/check {revision,slideId,choice} -> {isCorrect,explanation}
+
+Checks use the published answer key. A stale revision or an open classroom vote on that question returns 409. Public self-check allows retries and never records grades. A participant could have practiced a published question beforehand. Keep unseen questions private until the discussion.
+
+LECTURE ROOMS
+Create through the editor with the latest saved revision, an existing question slideId and a fresh requestId. The room holds an immutable snapshot. The teacher gets questions[] with {id,prompt} and tickets[]. No question keys are shared before reveal. tickets=0 selects an open room. A value from 1 to 250 generates that many single-use seat codes. The first successful join binds the seat to the browser clientId. The same browser may retry or resume. Invalid or already consumed codes return 403 for a new participant. A ticket is transferable before use and does not establish identity.
+
+The common /api/classroom/rooms/:code endpoints serve lecture rooms too. modelId is lecture. The question can include text and formula. The teacher must reveal before switching to a new question. Use the same origin as the lecture store for all actions. The invitation fragment is #classroom/<code>/lecture. A custom classroomApiBase only routes the built-in workshops. Rooms remain ephemeral. Self-check and the instructor's private slide files are independent of room tokens.

@@ -55,7 +55,7 @@ func TestStudyUsesCourseBankAndChecksModelOutput(t *testing.T) {
 				})
 			}))
 			defer upstream.Close()
-			s := newStudy(catalog{Practice: []practiceSeed{{ID: "polarizers", Title: "Закон Малюса"}}}, func(*http.Request) string { return "tester" }, "example-key", "test/model", upstream.URL)
+			s := newStudy(catalog{Practice: []practiceSeed{{ID: "polarizers", Title: "Закон Малюса"}}}, func(*http.Request) string { return "tester" }, aiProvider{name: "openrouter", key: "example-key", model: "test/model", endpoint: upstream.URL, format: "json_schema"})
 			if w := studyRequest(s, "quiz", `{"topic":"polarizers"}`); w.Code != test.status {
 				t.Fatalf("status = %d, body = %s", w.Code, w.Body.String())
 			}
@@ -64,7 +64,7 @@ func TestStudyUsesCourseBankAndChecksModelOutput(t *testing.T) {
 }
 
 func TestStudyFallbackAndOrigin(t *testing.T) {
-	s := newStudy(catalog{}, nil, "", "", "")
+	s := newStudy(catalog{}, nil, aiProvider{})
 	r := httptest.NewRequest(http.MethodGet, "/api/study/status", nil)
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
@@ -77,7 +77,7 @@ func TestStudyFallbackAndOrigin(t *testing.T) {
 	if w := studyRequest(s, "search", `{"query":"Квантовый барьер"}`); w.Code != 503 {
 		t.Errorf("disabled lecture search returned %d", w.Code)
 	}
-	s = newStudy(catalog{}, nil, "key", "test/model", "")
+	s = newStudy(catalog{}, nil, aiProvider{name: "openrouter", key: "key", model: "test/model", endpoint: "https://example.test", format: "json_schema"})
 	if w := studyRequest(s, "search", `{"query":"Квантовый барьер"}`); w.Code != 503 {
 		t.Errorf("search without a lecture index returned %d", w.Code)
 	}
@@ -105,7 +105,7 @@ func TestStudyAskUsesSnapshot(t *testing.T) {
 		})
 	}))
 	defer upstream.Close()
-	s := newStudy(catalog{}, func(*http.Request) string { return "tester" }, "key", "test/model", upstream.URL)
+	s := newStudy(catalog{}, func(*http.Request) string { return "tester" }, aiProvider{name: "openrouter", key: "key", model: "test/model", endpoint: upstream.URL, format: "json_schema"})
 	w := studyRequest(s, "ask", `{"question":"Почему минимум?","context":{"kind":"graph"}}`)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Разбор графика") {
 		t.Errorf("unexpected answer: %d %s", w.Code, w.Body.String())
@@ -134,7 +134,7 @@ func TestLectureSearchReturnsRankedCourseEntries(t *testing.T) {
 		{Title: "Потенциальная яма и барьер", Text: "Квантовое туннелирование", Href: "#materials/8"},
 		{Title: "Прохождение через конечный барьер", Text: "Прохождение волнового пакета", Href: "#lecture/15?section=7"},
 	}}
-	s := newStudy(data, func(*http.Request) string { return "tester" }, "key", "test/model", upstream.URL)
+	s := newStudy(data, func(*http.Request) string { return "tester" }, aiProvider{name: "openrouter", key: "key", model: "test/model", endpoint: upstream.URL, format: "json_schema"})
 	w := studyRequest(s, "search", `{"query":"Где частица проходит сквозь преграду?"}`)
 	var result struct{ Results []lectureSearchEntry }
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result.Results) != 2 {
@@ -146,7 +146,7 @@ func TestLectureSearchReturnsRankedCourseEntries(t *testing.T) {
 }
 
 func TestStudyPeerLimit(t *testing.T) {
-	s := newStudy(catalog{}, nil, "", "", "")
+	s := newStudy(catalog{}, nil, aiProvider{})
 	now := time.Now()
 	for i := 0; i < 6; i++ {
 		if !s.admit("alice", now) {

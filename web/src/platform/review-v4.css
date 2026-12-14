@@ -855,7 +855,28 @@
   grid-column: 1 / -1;
   font-size: clamp(18px, 2.4vw, 25px);
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+.room-join {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  grid-column: 1 / -1;
+}
+.room-join label { display: grid; gap: 6px; min-width: 0; }
+.room-join input { max-width: 100%; }
+.room-actions { margin: 12px 0; }
+.room-layout.room-question-only { grid-template-columns: minmax(0, 1fr); }
+.room-heading, .room-vote .quiz-choice, .room-vote, .room-measurements {
+  overflow-wrap: anywhere;
+}
+.room-simulation .room-measurements th { min-width: 0; }
+.room-vote [role="status"] { margin-top: 8px; scroll-margin-block: 16px; }
+.room-vote .quiz-explanation { scroll-margin-block: 16px; }
+.room-vote .quiz-choice:has(input:checked) { border-color: var(--accent); }
+.room-vote .quiz-choice:not(:has(input)) { cursor: auto; }
 .room-vote,
 .room-simulation {
   min-width: 0;

@@ -43,8 +43,12 @@ export function Plot({
       ys = all.map((p) => p[1]);
     const minX = Math.min(...xs),
       maxX = Math.max(...xs),
-      low = Math.min(0, ...ys),
-      high = Math.max(0, ...ys),
+      bottom = Math.min(0, ...ys),
+      top = Math.max(0, ...ys),
+      // Sampling a symmetric wave can miss one peak by a fraction of a tick.
+      symmetric = Math.abs(bottom + top) < (top - bottom) * 1e-4,
+      low = symmetric ? -Math.max(-bottom, top) : bottom,
+      high = symmetric ? -low : top,
       span = high - low || 1;
     const minY = low - span * 0.07,
       maxY = high + span * 0.12;
@@ -109,7 +113,7 @@ export function Plot({
         }
         style={onSelect ? { cursor: "crosshair" } : undefined}
         role="img"
-        aria-label={`${e.title}. ${e.yLabel} в зависимости от ${e.xLabel.toLowerCase()}.`}
+        aria-label={`${e.title}. По горизонтали — ${e.xLabel.toLowerCase()}. По вертикали — ${e.yLabel.toLowerCase()}.`}
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
