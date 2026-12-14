@@ -903,7 +903,7 @@ function Reference() {
       : searchCourse(query).map(({ lesson, section, index }) => ({
           href: `#lecture/${lesson.id}?section=${index}`,
           title: section.title,
-          label: `${lesson.group} · Тема ${lesson.id}`,
+          label: `${lesson.group} · ${lesson.id}. ${lesson.title}`,
           text: section.text,
           formula: section.formula,
           experiment: lesson.experiment,

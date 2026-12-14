@@ -39,6 +39,8 @@
 .slide-control .slide-picker {
   min-width: 0;
   width: min(36vw, 450px);
+  /* WebKit can include the full option label in the footer scroll width. */
+  overflow: hidden;
   font-size: 14px;
   text-overflow: ellipsis;
 }

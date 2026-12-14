@@ -268,6 +268,9 @@ test("tablet menu, keyword-only search and going back leave no stale AI results"
   await search.fill("шредингер уравнение");
   const result = page.locator(".reference-list article h2 a").first();
   await expect(result).toBeVisible();
+  await expect(
+    page.locator(".reference-list article .topic-label").first(),
+  ).toContainText("14. Уравнение Шрёдингера");
   await expect(btn(page, "Найти по смыслу")).toHaveCount(0);
   await expect(btn(page, "Обсудить с ИИ")).toHaveCount(0);
   await search.press("Enter");
