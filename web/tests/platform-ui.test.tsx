@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import React, { act } from "react";
 const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/" });
+const frames = new Map<number, FrameRequestCallback>();
+let nextFrame = 0;
 Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
@@ -11,8 +13,11 @@ Object.assign(globalThis, {
   Node: dom.window.Node,
   HTMLInputElement: dom.window.HTMLInputElement,
   IS_REACT_ACT_ENVIRONMENT: true,
-  requestAnimationFrame: () => 1,
-  cancelAnimationFrame: () => {},
+  requestAnimationFrame: (callback: FrameRequestCallback) => {
+    frames.set(++nextFrame, callback);
+    return nextFrame;
+  },
+  cancelAnimationFrame: (id: number) => frames.delete(id),
 });
 const { createRoot } = await import("react-dom/client");
 const { ExperimentPanel } = await import("../src/platform/ExperimentPanel.tsx");
@@ -103,7 +108,7 @@ test("physical time evolution and graph scanning have independent pause controls
   assert.ok(button("Пройти по графику"));
 });
 
-test("import freezes the wave at the saved time even if evolution was running", async () => {
+test("import freezes both clocks even if a frame fires before React commits the file", async () => {
   const { makeRun } = await import("../src/platform/storage");
   const { defaults } = await import("../src/platform/models");
   const e = experimentById("wave")!;
@@ -116,11 +121,25 @@ test("import freezes the wave at the saved time even if evolution was running", 
     root.render(<ExperimentPanel key="import-wave" experiment={e} />),
   );
   await click(button("Изменять время"));
+  await click(button("Пройти по графику"));
+  assert.equal(frames.size, 2);
   const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
   Object.defineProperty(input, "files", { value: [file] });
-  await act(async () =>
-    input.dispatchEvent(new dom.window.Event("change", { bubbles: true })),
-  );
+  await act(async () => {
+    input.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    // Let file.text() resolve, then simulate a slow frame before effects run.
+    await Promise.resolve();
+    const now = performance.now() + 50;
+    for (const [id, callback] of [...frames]) {
+      if (frames.delete(id)) callback(now);
+    }
+  });
+  const slider = (label: string) =>
+    host.querySelector<HTMLInputElement>('input[aria-label="' + label + '"]')!;
+  assert.equal(slider("Момент времени").value, "0.4");
+  assert.equal(slider("Положение маркера").value, "0");
+  assert.equal(frames.size, 0);
   assert.ok(button("Изменять время"));
+  assert.ok(button("Пройти по графику"));
   assert.match(host.textContent!, /Параметры восстановлены/);
 });

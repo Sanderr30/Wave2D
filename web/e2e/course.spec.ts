@@ -144,6 +144,8 @@ test("importing a running wave freezes the animation at the saved moment", async
   await expect(
     page.getByRole("button", { name: "Остановить эволюцию" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Пройти по графику" }).click();
+  await expect(page.getByRole("button", { name: "Пауза" })).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
     name: "wave.json",
     mimeType: "application/json",
@@ -157,9 +159,13 @@ test("importing a running wave freezes the animation at the saved moment", async
     ),
   });
   await expect(page.getByText("Параметры восстановлены.")).toBeVisible();
-  await expect(
-    page.getByRole("slider", { name: "Момент времени" }),
-  ).toHaveValue("0.4");
+  const time = page.getByRole("slider", { name: "Момент времени" });
+  const cursor = page.getByRole("slider", { name: "Положение маркера" });
+  await expect(time).toHaveValue("0.4");
+  // Browsers round the range value to its step, even for an incorrect frame.
+  await expect(time).toHaveAttribute("value", "0.4");
+  await expect(cursor).toHaveAttribute("value", "0");
+  await expect(page.getByRole("button", { name: "Пройти по графику" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Изменять время" }),
   ).toBeVisible();

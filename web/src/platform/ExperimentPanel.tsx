@@ -138,9 +138,9 @@ export function ExperimentPanel({
         throw new Error(
           "Это другая модель. Импортируйте файл через раздел «Сохранённое».",
         );
-      setParameters(run.parameters);
       setEvolving(false);
       setRunning(false);
+      setParameters(run.parameters);
       setCursor(0);
       setMessage("Параметры восстановлены.");
     } catch (err) {

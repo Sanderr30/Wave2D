@@ -1,39 +1,63 @@
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
 } from "react";
 import type { Experiment, Parameters } from "./models";
 
-function animate(advance: (elapsedMs: number) => void) {
-  let previous = performance.now();
-  const tick = (now: number) => {
-    advance(Math.min(100, Math.max(0, now - previous)));
-    previous = now;
-    frame = requestAnimationFrame(tick);
-  };
-  let frame = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(frame);
+function usePlayback(
+  advance: (elapsedMs: number) => void,
+  finished: boolean,
+  initial: boolean | (() => boolean) = false,
+) {
+  const [running, setActive] = useState(initial);
+  const frame = useRef<number | null>(null);
+  const cancel = useCallback(() => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+  }, []);
+  const setRunning = useCallback(
+    (play: boolean) => {
+      // An async import can resolve just before the next animation frame.
+      // Cancel it now, before React commits the restored parameters.
+      if (!play) cancel();
+      setActive(play);
+    },
+    [cancel],
+  );
+
+  useLayoutEffect(() => {
+    if (!running) return;
+    if (finished) {
+      setActive(false);
+      return;
+    }
+    let previous = performance.now();
+    const tick = (now: number) => {
+      if (frame.current === null) return;
+      frame.current = requestAnimationFrame(tick);
+      advance(Math.min(100, Math.max(0, now - previous)));
+      previous = now;
+    };
+    frame.current = requestAnimationFrame(tick);
+    return cancel;
+  }, [advance, cancel, finished, running]);
+  return [running, setRunning] as const;
 }
 
 export function useGraphCursor() {
   const [cursor, setCursor] = useState(0);
-  const [running, setRunning] = useState(false);
-  const finished = cursor >= 1;
+  const advance = useCallback((ms: number) => {
+    setCursor((v) => Math.min(1, v + ms / 10000));
+  }, []);
+  const [running, setRunning] = usePlayback(advance, cursor >= 1);
   const toggleCursor = useCallback(() => {
     setCursor((v) => (v >= 1 ? 0 : v));
-    setRunning((v) => !v);
-  }, []);
-  useEffect(() => {
-    if (!running) return;
-    if (finished) {
-      setRunning(false);
-      return;
-    }
-    return animate((ms) => setCursor((v) => Math.min(1, v + ms / 10000)));
-  }, [running, finished]);
+    setRunning(!running);
+  }, [running, setRunning]);
   return { cursor, setCursor, running, setRunning, toggleCursor };
 }
 
@@ -45,7 +69,25 @@ export function useExperimentTime(
   autoplay = false,
 ) {
   const time = experiment.controls.find((c) => c.key === "time");
-  const [evolving, setEvolving] = useState(
+  const advance = useCallback(
+    (delta: number) => {
+      if (!time) return;
+      // Only the coherent packet slider spans exactly one period. The other
+      // windows can end out of phase or show a free packet spreading.
+      const periodic = experiment.id === "coherent-oscillator";
+      const span = time.max - time.min;
+      setParameters((p) => {
+        const next = p.time + (delta * span) / 8000;
+        const value =
+          periodic && next >= time.max ? next - span : Math.min(time.max, next);
+        return { ...p, time: value };
+      });
+    },
+    [experiment.id, setParameters, time],
+  );
+  const [evolving, setEvolving] = usePlayback(
+    advance,
+    !time || parameters.time >= time.max,
     () =>
       autoplay &&
       !!time &&
@@ -61,28 +103,7 @@ export function useExperimentTime(
         });
       setEvolving(!evolving);
     },
-    [evolving, setParameters, time],
+    [evolving, setEvolving, setParameters, time],
   );
-
-  const finished = time && parameters.time >= time.max;
-  useEffect(() => {
-    if (!time || !evolving) return;
-    if (finished) {
-      setEvolving(false);
-      return;
-    }
-    // Only the coherent packet slider spans exactly one period. The other
-    // windows can end out of phase or show a free packet spreading.
-    const periodic = experiment.id === "coherent-oscillator";
-    const span = time.max - time.min;
-    return animate((delta) => {
-      setParameters((p) => {
-        const next = p.time + (delta * span) / 8000;
-        const value =
-          periodic && next >= time.max ? next - span : Math.min(time.max, next);
-        return { ...p, time: value };
-      });
-    });
-  }, [evolving, experiment.id, finished, setParameters, time]);
   return { evolving, setEvolving, toggleTime };
 }
