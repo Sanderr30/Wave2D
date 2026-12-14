@@ -16,6 +16,9 @@ import {
 } from "./deck";
 import { slidesAPI } from "./storage";
 import { useDraft } from "./useDraft";
+import { templates } from "./templates";
+import { Workspace } from "./Workspace";
+import { SlideMenu } from "./SlideMenu";
 import { Canvas } from "./Canvas";
 import {
   Access,
@@ -25,9 +28,16 @@ import {
   Library,
   Templates,
 } from "./Dialogs";
-import { Show, roomKey, type LaunchPoll } from "./Show";
+import {
+  Show,
+  ProjectionFallback,
+  roomKey,
+  resumeProjection,
+  type LaunchPoll,
+} from "./Show";
 import { Icon, Thumb, Modal, templateName } from "./Visuals";
 import "./studio.css";
+import "./workspace.css";
 
 type Dialog =
   | "gallery"
@@ -41,13 +51,25 @@ type Dialog =
   | "remove"
   | null;
 type AfterLogin = SaveMode | "collection" | "history";
-export function Editor() {
+export function Editor({ query = "" }: { query?: string }) {
   const d = useDraft();
   const { draft, index, key, saving } = d;
   const { deck } = draft;
   const slide = deck.slides[index];
   const [dialog, open] = useState<Dialog>(null);
-  const [show, present] = useState(false);
+  const [resume, clearResume] = useState(() =>
+    query ? undefined : resumeProjection(),
+  );
+  // Check only on reload. Starting a vote can save the same draft as a new revision.
+  const [missingProjection] = useState(
+    () =>
+      !!resume &&
+      (draft.id !== resume.id ||
+        draft.revision !== resume.revision ||
+        !deck.slides.some((s) => s.id === resume.slideId)),
+  );
+  const [show, present] = useState(!!resume);
+  const [initialPoll, startPoll] = useState(!!resume?.room);
   const [form, setForm] = useState("");
   const [pending, after] = useState<AfterLogin>("collection");
   const [note, tell] = useState("");
@@ -71,18 +93,31 @@ export function Editor() {
     tell("");
   }, [draft.mutation]);
   useEffect(() => {
-    strip.current
-      ?.querySelector('[aria-current="true"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    if (stage.current) stage.current.scrollTop = 0;
-  }, [slide.id, show]);
+    const rail = strip.current;
+    if (!rail) return;
+    const reveal = () =>
+      rail
+        .querySelector('[aria-current="true"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [slide.id, index, show]);
   function changeSlide(patch: Partial<Slide>) {
     const field = Object.keys(patch)[0];
     const option = patch.options?.findIndex(
       (label, i) => label !== slide.options?.[i],
     );
-    const group =
-      patch.options?.length !== slide.options?.length && patch.options
+    const changedExtra =
+      field === "extras" && patch.extras?.length === slide.extras?.length
+        ? patch.extras?.find(
+            (entry, i) => entry.value !== slide.extras?.[i].value,
+          )
+        : undefined;
+    const group = changedExtra
+      ? slide.id + "extra-" + changedExtra.id
+      : patch.options?.length !== slide.options?.length && patch.options
         ? ""
         : [
               "text",
@@ -104,6 +139,35 @@ export function Editor() {
       index,
       group,
     );
+  }
+  function focusBlock(id: string) {
+    requestAnimationFrame(() => {
+      const el = stage.current?.querySelector<HTMLElement>(
+        '[data-block="' + id + '"] textarea,[data-block="' + id + '"] input',
+      );
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  }
+  function addBlock(kind: "text" | "formula") {
+    if (kind === "text" && (slide.noText || !slide.text)) {
+      changeSlide({ text: "", noText: undefined });
+      focusBlock("text");
+      return;
+    }
+    if (kind === "formula" && !slide.formula) {
+      setForm(slide.id);
+      focusBlock("formula");
+      return;
+    }
+    const extras = slide.extras ?? [];
+    if (extras.length >= 10) {
+      tell("На слайде уже десять дополнительных блоков.");
+      return;
+    }
+    const id = uniqueId();
+    changeSlide({ extras: [...extras, { id, kind, value: "" }] });
+    focusBlock("extra-" + id);
   }
   function insert(s: Slide) {
     if (full) return;
@@ -129,6 +193,17 @@ export function Editor() {
       tell("");
     }
   }
+  const consumed = useRef(false);
+  useEffect(() => {
+    if (consumed.current || !query) return;
+    consumed.current = true;
+    const params = new URLSearchParams(query);
+    const template = templates.find((t) => t.id === params.get("template"));
+    if (template) load(newDraft(template.create()));
+    else if (params.has("new")) open("new");
+    else if (params.has("template")) tell("Шаблон не найден");
+    history.replaceState(history.state, "", "#author");
+  }, [query]);
   function exportDeck() {
     download(
       (deck.title || "Лекция").replace(/[\\/:*?"<>|]/g, "-") + ".json",
@@ -188,7 +263,7 @@ export function Editor() {
     );
     return { ...result, storageKey: roomKey(version.id, version.revision) };
   };
-  function preview() {
+  function preview(qr = false) {
     const issue = problem(deck);
     if (issue) {
       d.select(issue.index);
@@ -196,6 +271,7 @@ export function Editor() {
       return;
     }
     d.warn("");
+    startPoll(qr);
     present(true);
   }
   useEffect(() => {
@@ -229,13 +305,26 @@ export function Editor() {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   });
+  function exitProjection() {
+    clearResume(undefined);
+    present(false);
+  }
+  const returning = resume
+    ? deck.slides.findIndex((s) => s.id === resume.slideId)
+    : index;
+  if (resume && missingProjection) {
+    return <ProjectionFallback code={resume.room} close={exitProjection} />;
+  }
   if (show)
     return (
       <Show
         deck={deck}
-        initial={index}
+        initial={returning}
+        resumedRoom={resume?.room}
+        initialPoll={initialPoll}
+        onPosition={d.select}
         source={draft}
-        close={() => present(false)}
+        close={exitProjection}
         launch={launch}
         connect={!key ? d.login : undefined}
       />
@@ -332,7 +421,7 @@ export function Editor() {
             <Icon name="share" />
             Публикация
           </button>
-          <button className="studio-btn primary" onClick={preview}>
+          <button className="studio-btn primary" onClick={() => preview()}>
             <Icon name="play" />
             Показ
           </button>
@@ -394,35 +483,114 @@ export function Editor() {
           </button>
           <div className="slide-strip" ref={strip}>
             {deck.slides.map((entry, i) => (
-              <button
-                key={entry.id}
-                className="slide-mini"
-                aria-current={index === i ? "true" : undefined}
-                aria-label={
-                  "Слайд " +
-                  (i + 1) +
-                  ". " +
-                  (entry.title || templateName[entry.kind])
-                }
-                onClick={() => d.select(i)}
-                draggable
-                onDragStart={(e) => {
-                  drag.current = i;
-                  e.dataTransfer.setData("text/plain", entry.id);
-                }}
-                onDragEnd={() => {
-                  drag.current = -1;
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  move(drag.current, i);
-                  drag.current = -1;
-                }}
-              >
-                <span>{i + 1}</span>
-                <Thumb slide={entry} />
-              </button>
+              <div key={entry.id} className="slide-row">
+                <button
+                  className="slide-mini"
+                  aria-current={index === i ? "true" : undefined}
+                  aria-label={
+                    "Слайд " +
+                    (i + 1) +
+                    ". " +
+                    (entry.title || templateName[entry.kind])
+                  }
+                  onClick={() => d.select(i)}
+                  draggable
+                  onDragStart={(e) => {
+                    drag.current = i;
+                    e.dataTransfer.setData("text/plain", entry.id);
+                  }}
+                  onDragEnd={() => {
+                    drag.current = -1;
+                  }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    move(drag.current, i);
+                    drag.current = -1;
+                  }}
+                >
+                  <span>{i + 1}</span>
+                  <Thumb slide={entry} />
+                </button>
+                <SlideMenu
+                  index={i}
+                  active={i === index}
+                  select={() => d.select(i)}
+                >
+                  <button
+                    className="studio-btn"
+                    disabled={full}
+                    onClick={() => open("templates")}
+                  >
+                    <Icon name="plus" />
+                    Вставить слайд
+                  </button>
+                  <button
+                    className="studio-btn"
+                    disabled={full}
+                    onClick={() => insert({ ...entry, id: uniqueId() })}
+                  >
+                    <Icon name="copy" />
+                    Дублировать
+                  </button>
+                  <button
+                    className="studio-btn"
+                    disabled={!i}
+                    onClick={() => move(i, i - 1)}
+                  >
+                    <Icon name="up" />
+                    Переместить выше
+                  </button>
+                  <button
+                    className="studio-btn"
+                    disabled={i === last}
+                    onClick={() => move(i, i + 1)}
+                  >
+                    <Icon name="down" />
+                    Переместить ниже
+                  </button>
+                  {entry.noTitle && (
+                    <button
+                      className="studio-btn"
+                      onClick={() => {
+                        changeSlide({ noTitle: undefined });
+                        focusBlock("title");
+                      }}
+                    >
+                      <Icon name="text" />
+                      Вернуть заголовок
+                    </button>
+                  )}
+                  {entry.kind === "cover" && (
+                    <button
+                      className="studio-btn"
+                      onClick={() => changeSlide({ noArt: !slide.noArt })}
+                    >
+                      <Icon name="cover" />
+                      {entry.noArt ? "Вернуть волны" : "Убрать волны"}
+                    </button>
+                  )}
+                  {entry.kind === "text" && !entry.visual && entry.text && (
+                    <button
+                      className="studio-btn"
+                      onClick={() => changeSlide({ reveal: !entry.reveal })}
+                    >
+                      <Icon name="play" />
+                      {entry.reveal
+                        ? "Основной текст сразу"
+                        : "Основной текст по щелчку"}
+                    </button>
+                  )}
+                  <button
+                    className="studio-btn danger"
+                    disabled={!last}
+                    onClick={() => open("remove")}
+                  >
+                    <Icon name="trash" />
+                    Удалить слайд
+                  </button>
+                </SlideMenu>
+              </div>
             ))}
           </div>
         </aside>
@@ -431,25 +599,16 @@ export function Editor() {
             <div className="studio-insert">
               <button
                 className="studio-btn"
-                disabled={full}
-                onClick={() => add("text")}
+                onClick={() => addBlock("text")}
+                title="Добавить текст на слайд"
               >
                 <Icon name="text" />
                 Текст
               </button>
               <button
                 className="studio-btn"
-                aria-pressed={!!slide.formula || form === slide.id}
-                onClick={() => {
-                  setForm(slide.id);
-                  requestAnimationFrame(() => {
-                    const el = stage.current?.querySelector<HTMLInputElement>(
-                      ".equation-input input",
-                    );
-                    el?.focus();
-                    el?.scrollIntoView({ block: "nearest" });
-                  });
-                }}
+                onClick={() => addBlock("formula")}
+                title="Добавить формулу на слайд"
               >
                 <Icon name="formula" />
                 Формула
@@ -467,8 +626,8 @@ export function Editor() {
                 disabled={full}
                 onClick={() => add("question")}
               >
-                <Icon name="question" />
-                Вопрос
+                <Icon name="qr" />
+                Вопрос с QR
               </button>
             </div>
             <div className="studio-tool-group">
@@ -493,6 +652,7 @@ export function Editor() {
               <button
                 className="studio-btn"
                 title="История версий"
+                aria-label="Версии"
                 disabled={!draft.revision || blocked}
                 onClick={() => (key ? open("history") : login("history"))}
               >
@@ -501,61 +661,55 @@ export function Editor() {
               </button>
             </div>
           </div>
-          <div className="studio-stage" ref={stage}>
+          {slide.kind === "question" && (
+            <div className="question-actions">
+              <label>
+                <span>Самопроверка</span>
+                <select
+                  aria-label="Разбор самопроверки"
+                  value={deck.feedback ?? "each"}
+                  onChange={(e) =>
+                    d.change(
+                      {
+                        ...deck,
+                        feedback: e.target.value === "end" ? "end" : "each",
+                      },
+                      index,
+                    )
+                  }
+                >
+                  <option value="each">Разбор сразу</option>
+                  <option value="end">Разбор в конце</option>
+                </select>
+              </label>
+              <button
+                className="studio-btn primary"
+                disabled={blocked}
+                onClick={() => preview(true)}
+              >
+                <Icon name="qr" />
+                Показать QR
+              </button>
+            </div>
+          )}
+          <Workspace
+            stage={stage}
+            slideId={slide.id}
+            index={index}
+            total={deck.slides.length}
+            select={d.select}
+            free={!!slide.layout}
+            reset={() => changeSlide({ layout: undefined })}
+          >
             <Canvas
               key={slide.id}
               slide={slide}
               change={changeSlide}
               choose={() => open("replace")}
               showFormula={form === slide.id}
+              hideFormula={() => setForm("")}
             />
-          </div>
-          <div className="studio-bottom">
-            <span>
-              {index + 1} / {deck.slides.length}
-            </span>
-            <div className="studio-tool-group">
-              <button
-                className="studio-icon-btn"
-                title="Выше"
-                aria-label="Переместить выше"
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
-              >
-                <Icon name="up" />
-              </button>
-              <button
-                className="studio-icon-btn"
-                title="Ниже"
-                aria-label="Переместить ниже"
-                disabled={index === last}
-                onClick={() => move(index, index + 1)}
-              >
-                <Icon name="down" />
-              </button>
-              <button
-                className="studio-btn"
-                disabled={full}
-                onClick={() => insert({ ...slide, id: uniqueId() })}
-              >
-                <Icon name="copy" />
-                Дублировать
-              </button>
-              <button
-                className="studio-icon-btn"
-                title="Удалить слайд"
-                aria-label="Удалить слайд"
-                disabled={!last}
-                onClick={() => open("remove")}
-              >
-                <Icon name="trash" />
-              </button>
-            </div>
-            <button className="studio-link export-slide" onClick={exportDeck}>
-              <Icon name="download" />
-              Скачать копию
-            </button>
-          </div>
+          </Workspace>
         </div>
       </div>
       {dialog === "templates" && <Templates close={close} select={add} />}
@@ -635,6 +789,8 @@ export function Editor() {
         <History
           close={close}
           id={draft.id}
+          initial={index}
+          copy={(deck) => load(newDraft(deck))}
           credential={key}
           restore={async (n) => {
             if (
@@ -676,6 +832,9 @@ export function Editor() {
                   >
                     {copied ? "Скопировано" : "Скопировать ссылку"}
                   </button>
+                  <a className="studio-btn" href={"#manage?add=" + draft.id}>
+                    Добавить в курс
+                  </a>
                   <button
                     className="studio-link"
                     disabled={blocked}
@@ -687,7 +846,7 @@ export function Editor() {
               </>
             ) : (
               <p>
-                Лекция появится в программе курса. Вопросы станут доступны для
+                Презентация появится в библиотеке. Вопросы будут доступны для
                 самопроверки.
               </p>
             )}

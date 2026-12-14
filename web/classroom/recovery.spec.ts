@@ -8,7 +8,7 @@ test("one class survives reload, a lost response, two tabs, unsent edits and a r
   browser,
   baseURL,
 }) => {
-  await teacher.goto("/?from=projector#lecture/14");
+  await teacher.goto("./?from=projector#lecture/14");
   await button(teacher, "Задание для аудитории").click();
   await button(teacher, "Запустить задание").click();
   const link = teacher.getByRole("link", { name: "Ссылка для участников" });

@@ -27,9 +27,8 @@ test("home and main navigation no longer have a standalone room section", async 
     page.getByRole("heading", { name: "Интерактивная физика" }),
   ).toBeVisible();
   await expect(page.locator('a[href="#classroom"]')).toHaveCount(0);
-  await expect(page.locator(".course-home-tools").getByRole("link", {
-    name: /ИИ-справочник/,
-  })).toHaveAttribute("href", "#reference");
+  await expect(page.getByRole("button",{name:/Найти в курсе/})).toHaveCount(1);
+  await expect(page.locator("nav a[href='#reference']")).toHaveCount(0);
   await page
     .getByRole("link", { name: "Программа курса", exact: true })
     .click();
@@ -43,7 +42,9 @@ test("self-check grades a complete attempt and resets both explanations and choi
   const submit = page.getByRole("button", { name: "Проверить ответы" });
   await expect(submit).toBeDisabled();
   await page.locator('input[name="predict"][value="0"]').check();
+  await page.getByRole("button",{name:"Далее"}).click();
   await page.locator('input[name="first"][value="0"]').check();
+  await page.getByRole("button",{name:"Далее"}).click();
   await page.locator('input[name="aligned"][value="2"]').check();
   await submit.click();
   await expect(page.getByText("Верно 2 из 3")).toBeVisible();

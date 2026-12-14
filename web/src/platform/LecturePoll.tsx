@@ -44,18 +44,20 @@ export function LecturePoll({ id }: { id: number }) {
 export function PresentationLaunch({
   id,
   step = 0,
+  library=false,
 }: {
   id: number;
   step?: number;
+  library?:boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [withRoom, setWithRoom] = useState(false);
-  const target = `#show/${id}/${step}`;
+  const target = "#show/"+id+"/"+step+(library?"?library=1":"");
   if (!hasLecturePoll(id))
     return (
       <a className="button" href={target}>
-        Показать по шагам
+        {library?"Показать":"Показать по шагам"}
       </a>
     );
   return (
@@ -68,7 +70,7 @@ export function PresentationLaunch({
           dialog.current?.showModal();
         }}
       >
-        Показать по шагам
+        {library?"Показать":"Показать по шагам"}
       </button>
       <dialog
         className="lecture-poll-dialog presentation-launch-dialog"
@@ -80,7 +82,7 @@ export function PresentationLaunch({
           onSubmit={(event) => {
             event.preventDefault();
             dialog.current?.close();
-            location.hash = withRoom ? `${target}?poll=1` : target;
+            location.hash = withRoom ? target+(library?"&":"?")+"poll=1" : target;
           }}
         >
           <h2 id={heading}>Режим показа</h2>

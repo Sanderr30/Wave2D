@@ -14,6 +14,7 @@ export type Room = {
     id: string;
     prompt: string;
     options: string[];
+    extras?: import("./slides/deck").Extra[];
     text?: string;
     formula?: string;
   };

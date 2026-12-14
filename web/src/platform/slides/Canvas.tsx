@@ -15,7 +15,10 @@ import {
 } from "../models";
 import { Plot, MiniScene, number } from "../Plot";
 import { MathBlock } from "../MathBlock";
-import { MarkdownWithMath } from "../MarkdownWithMath";
+import { InlineMath, MarkdownWithMath } from "../MarkdownWithMath";
+import { visuals } from "./templates";
+import { StepVisual } from "./StepVisual";
+import { BlockPlane, type ContentBlock } from "./BlockPlane";
 import { CoverArt, Icon } from "./Visuals";
 import { optionRemoved, validFormula, type Slide } from "./deck";
 
@@ -27,7 +30,7 @@ function Write({
   limit,
   style = "",
   placeholder = label,
-  focus = false,
+  caret,
 }: {
   value: string;
   label: string;
@@ -35,9 +38,15 @@ function Write({
   limit: number;
   style?: string;
   placeholder?: string;
-  focus?: boolean;
+  caret?: number;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (caret === undefined) return;
+    const field = ref.current!;
+    field.focus({ preventScroll: true });
+    field.setSelectionRange(caret, caret);
+  }, [caret]);
   useLayoutEffect(() => {
     const el = ref.current!;
     const update = () => {
@@ -45,8 +54,18 @@ function Write({
       el.style.height = el.scrollHeight + 2 + "px";
     };
     update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    let width = el.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth !== width) {
+        width = el.offsetWidth;
+        update();
+      }
+    });
+    observer.observe(el);
+    void document.fonts.ready.then(() => {
+      if (el.isConnected) update();
+    });
+    return () => observer.disconnect();
   }, [value]);
   return (
     <textarea
@@ -55,7 +74,6 @@ function Write({
       rows={1}
       aria-label={label}
       placeholder={placeholder}
-      autoFocus={focus}
       value={value}
       maxLength={limit}
       onChange={(e) => change(e.target.value)}
@@ -245,136 +263,316 @@ function QuestionEditor({
   );
 }
 
+function sourceOffset(text: string, x: number, y: number, parent: Element) {
+  const point = document.caretPositionFromPoint?.(x, y);
+  const range = !point && document.caretRangeFromPoint?.(x, y);
+  const node = point?.offsetNode || (range && range.startContainer);
+  if (
+    !node ||
+    !parent.contains(node) ||
+    node.nodeType !== Node.TEXT_NODE ||
+    !node.textContent
+  )
+    return text.length;
+  const match = text.indexOf(node.textContent);
+  const offset = point?.offset ?? (range ? range.startOffset : 0);
+  return match < 0 ? text.length : match + offset;
+}
+
+function TextBlock({
+  value,
+  label,
+  change,
+  placeholder,
+  limit = 8000,
+}: {
+  value: string;
+  label: string;
+  change?: (value: string) => void;
+  placeholder?: string;
+  limit?: number;
+}) {
+  const [edit, setEdit] = useState(false);
+  const [caret, setCaret] = useState<number>();
+  const rich = /[$\\*_`~\[\]<>]|^ {0,3}(?:[#>+-]|\d+\. )/m.test(value);
+  if (change && (!rich || edit))
+    return (
+      <div
+        onFocus={() => setEdit(true)}
+        onBlur={() => {
+          setEdit(false);
+          setCaret(undefined);
+        }}
+      >
+        <Write
+          value={value}
+          label={label}
+          caret={caret}
+          style="slide-description"
+          change={change}
+          placeholder={placeholder}
+          limit={limit}
+        />
+      </div>
+    );
+  return (
+    <div
+      className="slide-description"
+      {...(change
+        ? {
+            role: "button",
+            tabIndex: 0,
+            "aria-label":
+              label === "Текст слайда"
+                ? "Изменить текст"
+                : "Изменить " + label.toLowerCase(),
+            onClick: (e) => {
+              e.preventDefault();
+              setCaret(
+                sourceOffset(value, e.clientX, e.clientY, e.currentTarget),
+              );
+              setEdit(true);
+            },
+            onKeyDown: (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setCaret(value.length);
+                setEdit(true);
+              }
+            },
+          }
+        : {})}
+    >
+      <MarkdownWithMath text={value} />
+    </div>
+  );
+}
+
+function Equation({
+  value,
+  change,
+  label,
+}: {
+  value: string;
+  change?: (v: string) => void;
+  label: string;
+}) {
+  const invalid = useMemo(() => !validFormula(value), [value]);
+  return (
+    <div className="equation-area">
+      {value && !invalid && <MathBlock value={value} />}
+      {invalid && (
+        <p className="slide-error" role="status">
+          Проверьте формулу LaTeX
+        </p>
+      )}
+      {change && (
+        <div className="equation-input">
+          <Icon name="formula" />
+          <input
+            aria-label={label}
+            aria-invalid={invalid}
+            placeholder="LaTeX"
+            maxLength={1000}
+            value={value}
+            onChange={(ev) => change(ev.target.value)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Canvas({
   slide: s,
   change,
   children,
   choose,
   showFormula = false,
+  hideFormula,
 }: {
   slide: Slide;
   change?: Change;
   children?: ReactNode;
   choose?: () => void;
   showFormula?: boolean;
+  hideFormula?: () => void;
 }) {
-  const [editText, setEditText] = useState(false);
-  const [editFormula, setEditFormula] = useState(false);
-  const invalid = useMemo(
-    () => !!s.formula && !validFormula(s.formula),
-    [s.formula],
-  );
+  const [answer, setAnswer] = useState(false);
   const title = s.kind === "question" ? "Текст вопроса" : "Заголовок слайда";
+  const blocks: ContentBlock[] = [];
+  if (!s.noTitle && (s.title || change)) {
+    blocks.push({
+      id: "title",
+      name: title,
+      required: s.kind === "question",
+      node: change ? (
+        <Write
+          label={title}
+          style="slide-title"
+          value={s.title}
+          change={(title) => change({ title })}
+          limit={s.kind === "question" ? 1000 : 300}
+        />
+      ) : (
+        <h1 className="slide-title">
+          <InlineMath text={s.title} />
+        </h1>
+      ),
+    });
+  }
+  if (
+    !s.noText &&
+    (s.text ||
+      (change &&
+        (!s.visual ||
+          visuals.get(s.visual)?.step.kind === "text" ||
+          s.text === "")))
+  ) {
+    const text = (
+      <TextBlock
+        label="Текст слайда"
+        value={s.text ?? ""}
+        change={change ? (text) => change({ text }) : undefined}
+        placeholder={
+          s.kind === "cover"
+            ? "Подзаголовок"
+            : s.kind === "question"
+              ? "Условие задачи"
+              : s.kind === "experiment"
+                ? "Условие опыта"
+                : "Текст слайда"
+        }
+      />
+    );
+    blocks.push({
+      id: "text",
+      name: "Текст слайда",
+      node: s.reveal ? (
+        <div className="step-reading">
+          {change ? (
+            <button
+              className="studio-link"
+              onClick={() => change({ reveal: undefined })}
+            >
+              Показывать сразу
+            </button>
+          ) : (
+            <button
+              className="studio-btn primary"
+              onClick={() => setAnswer(!answer)}
+            >
+              {answer ? "Скрыть ответ" : "Показать ответ"}
+            </button>
+          )}
+          {(change || answer) && text}
+        </div>
+      ) : (
+        text
+      ),
+    });
+  }
+  if (s.formula || (change && (showFormula || s.formula === ""))) {
+    blocks.push({
+      id: "formula",
+      name: "Формула",
+      node: (
+        <Equation
+          label="Формула"
+          value={s.formula || ""}
+          change={change ? (formula) => change({ formula }) : undefined}
+        />
+      ),
+    });
+  }
+  if (s.visual)
+    blocks.push({
+      id: "visual",
+      name: "Иллюстрация",
+      node: <StepVisual visual={s.visual} />,
+    });
+  if (s.kind === "experiment")
+    blocks.push({
+      id: "model",
+      name: "Опыт",
+      node: (
+        <>
+          {choose && (
+            <button className="studio-link change-model" onClick={choose}>
+              <Icon name="experiment" />
+              Сменить опыт
+            </button>
+          )}
+          <Model key={s.experiment} slide={s} change={change} />
+        </>
+      ),
+    });
+  s.extras?.forEach((item, i) => {
+    const update = change
+      ? (value: string) =>
+          change({
+            extras: s.extras!.map((e) =>
+              e.id === item.id ? { ...e, value } : e,
+            ),
+          })
+      : undefined;
+    const name =
+      (item.kind === "formula" ? "Формула" : "Текст") + " · блок " + (i + 1);
+    blocks.push({
+      id: "extra-" + item.id,
+      name,
+      node:
+        item.kind === "formula" ? (
+          <Equation label={name} value={item.value} change={update} />
+        ) : (
+          <TextBlock
+            label={name}
+            limit={2000}
+            placeholder="Текст"
+            value={item.value}
+            change={update}
+          />
+        ),
+    });
+  });
+  if (s.kind === "question") {
+    blocks.push({
+      id: "answers",
+      name: "Варианты ответа",
+      node: change ? (
+        <QuestionEditor slide={s} change={change} />
+      ) : (
+        (children ?? (
+          <div className="slide-choices">
+            {s.options!.map((option, i) => (
+              <div className="slide-choice" key={i}>
+                <InlineMath text={option} />
+              </div>
+            ))}
+          </div>
+        ))
+      ),
+    });
+  }
+  const figure = s.visual && visuals.get(s.visual)?.step.kind === "text";
   return (
     <section
       className={
-        "slide-paper type-" + s.kind + (change ? " editable" : " presenting")
+        "slide-paper type-" +
+        s.kind +
+        (change ? " editable" : " presenting") +
+        (s.layout ? " free-slide" : "")
       }
       aria-label="Слайд"
     >
-      {s.kind === "cover" && <CoverArt />}
-      <div className="slide-content">
-        {change ? (
-          <Write
-            label={title}
-            style="slide-title"
-            value={s.title}
-            change={(title) => change({ title })}
-            limit={s.kind === "question" ? 1000 : 300}
-          />
-        ) : (
-          s.title && <h1 className="slide-title">{s.title}</h1>
-        )}
-        {change && (!s.text || editText) ? (
-          <div
-            onFocus={() => setEditText(true)}
-            onBlur={() => setEditText(false)}
-          >
-            <Write
-              value={s.text ?? ""}
-              label="Текст слайда"
-              focus={editText}
-              style="slide-description"
-              change={(text) => change({ text })}
-              placeholder={
-                s.kind === "cover"
-                  ? "Подзаголовок"
-                  : s.kind === "question"
-                    ? "Условие задачи"
-                    : s.kind === "experiment"
-                      ? "Условие опыта"
-                      : "Текст слайда"
-              }
-              limit={8000}
-            />
-          </div>
-        ) : (
-          s.text && (
-            <div
-              className="slide-description"
-              {...(change
-                ? {
-                    role: "button",
-                    tabIndex: 0,
-                    "aria-label": "Изменить текст",
-                    onClick: (e) => {
-                      e.preventDefault();
-                      setEditText(true);
-                    },
-                    onKeyDown: (e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setEditText(true);
-                      }
-                    },
-                  }
-                : {})}
-            >
-              <MarkdownWithMath text={s.text} />
-            </div>
-          )
-        )}
-        {(s.formula || showFormula || editFormula) && (
-          <div className="equation-area">
-            {s.formula && !invalid && <MathBlock value={s.formula} />}
-            {invalid && (
-              <p className="slide-error" role="status">
-                Проверьте формулу LaTeX
-              </p>
-            )}
-            {change && (
-              <div className="equation-input">
-                <Icon name="formula" />
-                <input
-                  aria-label="Формула"
-                  aria-invalid={invalid}
-                  placeholder="LaTeX"
-                  maxLength={1000}
-                  value={s.formula || ""}
-                  onFocus={() => setEditFormula(true)}
-                  onBlur={() => setEditFormula(false)}
-                  onChange={(ev) => change({ formula: ev.target.value })}
-                />
-              </div>
-            )}
-          </div>
-        )}
-        {s.kind === "experiment" && (
-          <>
-            {choose && (
-              <button className="studio-link change-model" onClick={choose}>
-                <Icon name="experiment" />
-                Сменить опыт
-              </button>
-            )}
-            <Model key={s.experiment} slide={s} change={change} />
-          </>
-        )}
-        {s.kind === "question" && change && (
-          <QuestionEditor slide={s} change={change} />
-        )}
-        {children}
-      </div>
+      {s.kind === "cover" && !s.noArt && <CoverArt />}
+      <BlockPlane
+        slide={s}
+        blocks={blocks}
+        change={change}
+        hideFormula={hideFormula}
+        figure={!!figure}
+      />
     </section>
   );
 }

@@ -19,7 +19,7 @@ import {
 } from "./classroomClient";
 import { uniqueId } from "./id";
 import { WorkshopScene } from "./WorkshopScene";
-import { MarkdownWithMath } from "./MarkdownWithMath";
+import { InlineMath, MarkdownWithMath } from "./MarkdownWithMath";
 import { MathBlock } from "./MathBlock";
 import { download } from "./storage";
 
@@ -238,7 +238,7 @@ export function Classroom({
   code: string;
   lecture?: boolean;
   onReset?: () => void;
-  onQuestion?: (id: string) => void;
+  onQuestion?: (id: string, open: boolean) => void;
 }) {
   const code = rawCode.toUpperCase();
   const [room, setRoom] = useState<Room | null>(null);
@@ -251,8 +251,9 @@ export function Classroom({
   const lastRound = useRef<number | undefined>(undefined);
   const accept = (next: Room) => setRoom((old) => newerRoom(old, next));
   useEffect(() => {
-    if (room?.role === "teacher") onQuestion?.(room.question.id);
-  }, [room?.role, room?.question.id]);
+    if (room?.role === "teacher")
+      onQuestion?.(room.question.id, room.phase === "open");
+  }, [room?.role, room?.question.id, room?.phase]);
 
   useEffect(() => {
     if (!room?.round) return;
@@ -573,9 +574,18 @@ function Round({
         </form>
       )}
       <div className="room-prompt">
-        <p>{room.question.prompt}</p>
+        <p>
+          <InlineMath text={room.question.prompt} />
+        </p>
         {room.question.text && <MarkdownWithMath text={room.question.text} />}
         {room.question.formula && <MathBlock value={room.question.formula} />}
+        {room.question.extras?.map((e) =>
+          e.kind === "formula" ? (
+            <MathBlock key={e.id} value={e.value} />
+          ) : (
+            <MarkdownWithMath key={e.id} text={e.value} />
+          ),
+        )}
       </div>
       {task && workshop ? (
         <RoomInvestigation
@@ -640,7 +650,9 @@ function Round({
                   }}
                 />
               )}
-              <span>{option}</span>
+              <span>
+                <InlineMath text={option} />
+              </span>
               {room.counts && (
                 <strong className="vote-count">{room.counts[i]}</strong>
               )}
@@ -660,11 +672,15 @@ function Round({
               </button>
               {confirmed !== null && (
                 <p ref={receipt} role="status">
-                  {editing
-                    ? "Изменение не отправлено. Учтён ответ «" +
-                      room.question.options[confirmed] +
-                      "»."
-                    : "Ответ принят."}
+                  {editing ? (
+                    <>
+                      Изменение не отправлено. Учтён ответ «
+                      <InlineMath text={room.question.options[confirmed]} />
+                      ».
+                    </>
+                  ) : (
+                    "Ответ принят."
+                  )}
                 </p>
               )}
             </>
@@ -672,18 +688,24 @@ function Round({
           {room.phase === "revealed" && (
             <div ref={result} className="quiz-explanation">
               <strong>
-                Верный ответ: {room.question.options[room.correct!]}
+                Верный ответ:{" "}
+                <InlineMath text={room.question.options[room.correct!]} />
               </strong>
               {participant && (
                 <p>
-                  {confirmed === null
-                    ? "Вы не отправили ответ."
-                    : (room.isCorrect ? "Верно. " : "Неверно. ") +
-                      "Ваш ответ: " +
-                      room.question.options[confirmed]}
+                  {confirmed === null ? (
+                    "Вы не отправили ответ."
+                  ) : (
+                    <>
+                      {room.isCorrect ? "Верно. " : "Неверно. "}Ваш ответ:{" "}
+                      <InlineMath text={room.question.options[confirmed]} />
+                    </>
+                  )}
                 </p>
               )}
-              <p>{room.explanation}</p>
+              <p>
+                <InlineMath text={room.explanation} />
+              </p>
             </div>
           )}
           {teacher && room.phase === "revealed" && (

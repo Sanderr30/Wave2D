@@ -623,13 +623,20 @@ export const controlExamples: Record<number, string> = {
   16: "Для n = 2 допустимы l = 0 и l = 1. Число пространственных орбиталей равно 1 + 3 = 4; с учётом спина оболочка вмещает восемь электронов.",
 };
 export const groups = [...new Set(course.map((l) => l.group))];
-export function searchCourse(query: string) {
+export function matchTerms(query:string){
   const words = query
     .toLocaleLowerCase("ru")
     .replace(/ё/g, "е")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
+  return (source:string)=>{
+    const text=source.toLocaleLowerCase("ru").replace(/ё/g,"е");
+    return words.every(w=>text.includes(w));
+  };
+}
+export function searchCourse(query: string) {
+  const match=matchTerms(query);
   return course
     .flatMap((lesson) =>
       lesson.sections.map((section, index) => ({ lesson, section, index })),
@@ -643,9 +650,7 @@ export function searchCourse(query: string) {
         section.formula,
         ...(section.terms ?? []),
       ]
-        .join(" ")
-        .toLocaleLowerCase("ru")
-        .replace(/ё/g, "е");
-      return words.every((w) => text.includes(w));
+        .join(" ");
+      return match(text);
     });
 }

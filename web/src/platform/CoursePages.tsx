@@ -5,57 +5,6 @@ import { course } from "./course";
 import { modules, syllabus, sourceHref } from "./syllabus";
 import { CourseIndex } from "./slides/CourseIndex";
 
-export function Home() {
-  return (
-    <>
-      <header className="course-home-header">
-        <h1>Интерактивная физика</h1>
-        <p className="page-description">
-          Лекции, симуляции и задания по оптике и атомной физике.
-        </p>
-      </header>
-      <div className="course-home-grid">
-        <section className="course-home-program">
-          <h2>
-            <a href="#program">
-              Программа курса <span aria-hidden="true">↗</span>
-            </a>
-          </h2>
-          <ol>
-            {modules.map((module, index) => (
-              <li key={module.title}>
-                <a href={`#program?module=${index + 1}`}>
-                  <span>{module.title}</span>
-                  <span className="course-module-arrow" aria-hidden="true">
-                    →
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ol>
-        </section>
-        <nav className="course-home-tools" aria-label="Работа с курсом">
-          <a href="#reference">
-            <strong>ИИ-справочник</strong>
-            <span>Поиск по лекциям и вопросы ИИ-помощнику</span>
-          </a>
-          <a href="#sandbox">
-            <strong>Песочницы</strong>
-            <span>Запустите опыт и измените его параметры</span>
-          </a>
-          <a href="#presentations">
-            <strong>Режим показа</strong>
-            <span>Выберите лекцию для показа в аудитории</span>
-          </a>
-          <a href="#practice">
-            <strong>Самопроверка</strong>
-            <span>Вопросы по опытам с разбором ответов</span>
-          </a>
-        </nav>
-      </div>
-    </>
-  );
-}
 export function Program({
   completed,
   selectedModule,

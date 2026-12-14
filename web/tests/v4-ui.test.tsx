@@ -11,6 +11,10 @@ Object.assign(globalThis, {
   location: dom.window.location,
   HTMLElement: dom.window.HTMLElement,
   Node: dom.window.Node,
+  getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+  ResizeObserver: class {observe() {} disconnect() {}},
+  cancelAnimationFrame: () => {},
+  sessionStorage: dom.window.sessionStorage,
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 Object.assign(dom.window.HTMLDialogElement.prototype, {
@@ -52,14 +56,17 @@ async function question(value: string) {
     el.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
   });
 }
-test("quiz is a separate complete attempt with explanations only after submit and an actual reset", async () => {
+test("slide quiz shows explanations only after submit and supports a full reset", async () => {
   await act(async () => root.render(<Practice id="polarizers" />));
   assert.equal(button("Проверить ответы").disabled, true);
   assert.equal(document.querySelectorAll(".quiz-explanation").length, 0);
-  for (const q of quizById("polarizers")!.questions)
+  for (const [i,q] of quizById("polarizers")!.questions.entries()) {
+    if(i>0)await click(button("Далее"));
     await click(
       document.querySelector(`input[name="${q.id}"][value="${q.correct}"]`)!,
     );
+    assert.equal(document.querySelectorAll(".quiz-explanation").length, 0);
+  }
   assert.equal(button("Проверить ответы").disabled, false);
   await click(button("Проверить ответы"));
   assert.match(document.body.textContent!, /Верно 3 из 3/);

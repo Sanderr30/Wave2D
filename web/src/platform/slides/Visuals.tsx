@@ -1,3 +1,5 @@
+import { PhysicsDrawing } from "../PhysicsDrawing";
+import { visualFor } from "../LessonFigure";
 import { memo, useId, useRef, useEffect, type ReactNode } from "react";
 import {
   defaults,
@@ -8,6 +10,12 @@ import {
 import type { Slide } from "./deck";
 
 const paths = {
+  more: "M5 12h.01M12 12h.01M19 12h.01M5 11v2m7-2v2m7-2v2",
+  minus: "M5 12h14",
+  fit: "M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M8 9h8v6H8z",
+  drag: "M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3",
+  resize: "M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5",
+  qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3v4M21 14v3m-3 4h3",
   back: "M20 12H4m7-7-7 7 7 7",
   close: "M6 6l12 12M6 18 18 6",
   plus: "M12 5v14M5 12h14",
@@ -187,17 +195,23 @@ export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
   return (
     <span aria-hidden="true" className={"studio-thumb thumb-" + s.kind}>
       <b>{s.title || templateName[s.kind]}</b>
-      {s.kind === "cover" && <CoverArt />}
+      {s.kind === "cover" && !s.noArt && <CoverArt />}
       {s.kind === "experiment" && model && (
         <Curve model={model} parameters={s.parameters} />
       )}
-      {s.kind === "text" && (
-        <span className="thumb-lines">
-          <i />
-          <i />
-          <i />
-        </span>
-      )}
+      {s.kind === "text" &&
+        (s.text || s.formula || s.extras?.length ? (
+          <span className="thumb-excerpt">
+            {s.text?.slice(0, 100) || s.extras?.[0]?.value.slice(0, 100)}
+            {s.formula && <span>{s.formula.slice(0, 52)}</span>}
+          </span>
+        ) : (
+          <span className="thumb-lines">
+            <i />
+            <i />
+            <i />
+          </span>
+        ))}
       {s.kind === "question" && (
         <span className="thumb-options">
           {s.options?.map((_, i) => (
@@ -208,3 +222,12 @@ export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
     </span>
   );
 });
+
+export function LectureCover({ id, title }: { id: number; title: string }) {
+  const section = id === 10 ? 2 : id === 12 ? 1 : 0;
+  return (
+    <span className="card-diagram" aria-hidden="true">
+      <PhysicsDrawing kind={visualFor(id, section)} t={0.75} label={title} />
+    </span>
+  );
+}

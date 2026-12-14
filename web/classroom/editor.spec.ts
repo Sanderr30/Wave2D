@@ -23,7 +23,7 @@ async function login(page: Page) {
   await expect(dialog).toHaveCount(0);
 }
 async function create(page: Page, name: string) {
-  await page.goto("/#author");
+  await page.goto("./#author");
   await btn(page, "Новая лекция").click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Название лекции").fill(name);
@@ -37,7 +37,7 @@ async function saved(page: Page, name: string) {
   await expect(status(page)).toHaveText("На сервере · v1");
 }
 async function readRemote(page: Page, name: string) {
-  await page.goto("/#author");
+  await page.goto("./#author");
   await btn(page, "Лекции").click();
   await btn(page, "Войти с ключом").click();
   await login(page);
@@ -58,7 +58,7 @@ test("the complete physics library is editable and usable from a published JSON 
     experiment: e.id,
     parameters: defaults(e),
   }));
-  await host.goto("/#author");
+  await host.goto("./#author");
   await btn(host, "Лекции").click();
   await host.locator('.studio-dialog input[type="file"]').setInputFiles({
     name: "experiments.json",
@@ -71,7 +71,7 @@ test("the complete physics library is editable and usable from a published JSON 
   await btn(host, "Публикация").click();
   await btn(host, "Опубликовать").click();
   await login(host);
-  const link = host.getByRole("dialog").getByRole("link");
+  const link = host.getByRole("dialog").locator('a[href*="#deck/"]');
   await expect(link).toBeVisible();
   const reader = await browser.newPage({
     viewport: { width: 1366, height: 768 },
@@ -185,6 +185,8 @@ test("a delayed write, a lost reply and offline edits all preserve the last keys
   await expect(versions.nth(1)).toContainText(name + " В");
   page.once("dialog", (dialog) => dialog.accept());
   await versions.last().click();
+  await expect(title(page)).toHaveValue(name + " Д");
+  await btn(page, "Восстановить").click();
   await expect(title(page)).toHaveValue(name);
   await expect(status(page)).toHaveText("На сервере · v6");
   await btn(page, "Отменить").click();
@@ -221,18 +223,25 @@ test("a reload before receipt reconciles the exact revision without creating ano
   await expect(status(page)).toHaveText("На сервере · v2");
   await btn(page, "Публикация").click();
   await expect(page.getByText("Студентам доступна версия 2.")).toBeVisible();
-  const link = page.getByRole("dialog").getByRole("link");
+  const link = page.getByRole("dialog").locator('a[href*="#deck/"]');
   await expect(link).toHaveAttribute("href", /#deck\/[a-z0-9-]+$/);
   await btn(page, "Снять с публикации").click();
   await expect(status(page)).toHaveText("На сервере · v3");
+  await btn(page, "Версии").click();
+  const versions = page.getByRole("dialog").locator(".studio-item");
+  await expect(versions).toHaveCount(3);
+  await expect(versions.filter({ hasText: "опубликована" })).toHaveCount(0);
 });
 test("search, reopen and cancel a slow download without duplicating or replacing the current draft", async ({
   page,
 }) => {
   const name = unique();
   await saved(page, name);
-  await btn(page, "Текст").click();
-  await page.getByLabel("Заголовок слайда").fill("Второй слайд");
+  await btn(page, "Слайд").click();
+  await btn(page, "Текст и формула").click();
+  await page
+    .getByLabel("Заголовок слайда", { exact: true })
+    .fill("Второй слайд");
   await btn(page, "Сохранить").click();
   await expect(status(page)).toHaveText("На сервере · v2");
   const modal = page.getByRole("dialog");
@@ -255,9 +264,9 @@ test("search, reopen and cancel a slow download without duplicating or replacing
     await expect(btn(page, "Выйти с сервера")).toBeInViewport();
     await remote.click();
     await expect(modal).toHaveCount(0);
-    await expect(page.getByLabel("Заголовок слайда")).toHaveValue(
-      "Второй слайд",
-    );
+    await expect(
+      page.getByLabel("Заголовок слайда", { exact: true }),
+    ).toHaveValue("Второй слайд");
   }
   let release!: () => void;
   const hold = new Promise<void>((resolve) => (release = resolve));
@@ -305,6 +314,7 @@ test("restoring an old version first preserves unsynced text and blocks the rest
     await btn(page, "Версии").click();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("dialog").locator(".studio-item").last().click();
+    await btn(page, "Восстановить").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   await restore();
@@ -365,12 +375,12 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
   await host.setViewportSize({ width: 1024, height: 640 });
   const name = unique();
   await create(host, name);
-  await btn(host, "Вопрос").click();
+  await btn(host, "Вопрос с QR").click();
   await host
-    .getByLabel("Текст вопроса")
+    .getByLabel("Текст вопроса", { exact: true })
     .fill("Во сколько раз возрастёт период?");
   await host
-    .getByLabel("Текст слайда")
+    .getByLabel("Текст слайда", { exact: true })
     .fill(
       "Увеличим массу в четыре раза при постоянной жёсткости и без трения.",
     );
@@ -386,12 +396,14 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
   await btn(host, "Публикация").click();
   await btn(host, "Опубликовать").click();
   await login(host);
-  const link = host.getByRole("dialog").getByRole("link");
+  const link = host.getByRole("dialog").locator('a[href*="#deck/"]');
   await expect(link).toBeVisible();
   const url = (await link.getAttribute("href"))!;
   const id = url.split("#deck/")[1];
   expect(url).toBe(baseURL + "#deck/" + id);
-  const snapshot = await (await request.get("/api/slides/public/" + id)).json();
+  const snapshot = await (
+    await request.get("./api/slides/public/" + id)
+  ).json();
   expect(snapshot.deck.slides[1]).not.toHaveProperty("correct");
   expect(snapshot.deck.slides[1]).not.toHaveProperty("explanation");
   expect(snapshot).not.toHaveProperty("mutation");
@@ -442,7 +454,7 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await expect(reader.getByRole("heading", { level: 1 })).toHaveText(
       "Во сколько раз возрастёт период?",
     );
-    await btn(reader, "К курсу").click();
+    await btn(reader, "К тестам").click();
     await expect(reader).toHaveURL(/#practice$/);
     await reader.goto(url);
     await btn(reader, "Далее").click();
@@ -492,11 +504,11 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await btn(host, "Закрыть").click();
     await expect(btn(host, "Проверить ответ")).toHaveCount(0);
     await host.reload();
-    await expect(host.getByLabel("Текст вопроса")).toHaveValue(
-      "Во сколько раз возрастёт период?",
-    );
-    await btn(host, "Показ").click();
-    await host.getByRole("button", { name: /^Комната / }).click();
+    await expect(
+      host.getByRole("dialog", { name: "Голосование" }),
+    ).toBeVisible();
+    await expect(host.locator(".editable,.answer-key")).toHaveCount(0);
+    await expect(host.getByText(feedback)).toHaveCount(0);
     await expect(host.locator(".vote-count")).toHaveText(["1", "1"]);
     await btn(host, "Закрыть голосование и показать ответ").click();
     await expect(
@@ -511,7 +523,9 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await btn(reader, "Ещё раз").click();
     await reader.getByLabel("В четыре").check();
     await btn(reader, "Проверить ответ").click();
-    await expect(reader.locator(".slide-result")).toContainText("Неверно.");
+    await expect(reader.locator(".slide-result")).toContainText(
+      "Неверно. Верный ответ — В два.",
+    );
     await btn(host, "Повторить задание").click();
     await expect(student.locator(".room-heading")).toContainText("Задание 2");
     await expect(student.locator("input:checked")).toHaveCount(0);

@@ -343,7 +343,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             onEnd={finish}
           />
           <p className="plot-explanation">
-            Фиолетовый — вероятность, охристый — потенциал. Яркость ∝ √ρ, шкала
+            Фиолетовый — плотность вероятности ρ, охристый — область потенциала. Яркость ∝ √ρ, шкала
             0…1. Координаты и время в условных единицах, ℏ = m = 1.
           </p>
           <div className="quantum-readings">

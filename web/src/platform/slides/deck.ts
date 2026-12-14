@@ -6,10 +6,22 @@ import {
 } from "../models";
 import { parseLessons, type TeacherLesson } from "../teacherLessons";
 import { uniqueId } from "../id";
-import katex from "katex";
-import { mathOptions } from "../MathBlock";
+import { validFormula } from "../MathBlock";
+import { validInlineMath, validMarkdownMath } from "../MarkdownWithMath";
+export { validFormula };
 
+import { visuals } from "./templates";
+export type BlockBox = { x: number; y: number; w: number };
+export type Layout = Record<string, BlockBox>;
+export type Extra = { id: string; kind: "text" | "formula"; value: string };
 export type Slide = {
+  noTitle?: boolean;
+  noText?: boolean;
+  noArt?: boolean;
+  visual?: string;
+  reveal?: boolean;
+  extras?: Extra[];
+  layout?: Layout;
   id: string;
   kind: "cover" | "text" | "question" | "experiment";
   title: string;
@@ -21,7 +33,11 @@ export type Slide = {
   correct?: number;
   explanation?: string;
 };
-export type Deck = { title: string; slides: Slide[] };
+export type Deck = {
+  feedback?: "each" | "end";
+  title: string;
+  slides: Slide[];
+};
 export type Meta = {
   id: string;
   title: string;
@@ -79,15 +95,6 @@ export function replaceExperiment(
       ? model.title
       : slide.title;
   return { experiment, parameters: defaults(model), title };
-}
-export function validFormula(value: string) {
-  if (!value.trim()) return true;
-  try {
-    katex.renderToString(value, { ...mathOptions, throwOnError: true });
-    return true;
-  } catch {
-    return false;
-  }
 }
 export function exampleDeck(): Deck {
   const title = "Гармонические колебания";
@@ -237,9 +244,83 @@ export function readDeck(input: unknown): Deck {
         if (Math.abs(ticks - Math.round(ticks)) > 1e-6) throw error;
       }
     }
+    for (const key of ["noTitle", "noText", "noArt", "reveal"] as const) {
+      if (raw[key] !== undefined && typeof raw[key] !== "boolean") throw error;
+      if (raw[key]) p[key] = true;
+    }
+    if (raw.visual !== undefined) {
+      if (p.kind !== "text" || !visuals.has(raw.visual)) throw error;
+      p.visual = raw.visual;
+    }
+    if (
+      (p.noTitle && (p.title || p.kind === "question")) ||
+      (p.noText && p.text) ||
+      (p.noArt && p.kind !== "cover") ||
+      (p.reveal && (p.kind !== "text" || p.noText || p.visual))
+    )
+      throw error;
+    const keys = new Set(["formula"]);
+    if (!p.noTitle) keys.add("title");
+    if (!p.noText) keys.add("text");
+    if (p.visual) keys.add("visual");
+    if (p.kind === "experiment") keys.add("model");
+    if (p.kind === "question") keys.add("answers");
+    if (raw.extras !== undefined) {
+      if (!Array.isArray(raw.extras) || raw.extras.length > 10) throw error;
+      p.extras = raw.extras.map((e) => {
+        if (
+          !e ||
+          typeof e.id !== "string" ||
+          !validId.test(e.id) ||
+          keys.has("extra-" + e.id) ||
+          !["text", "formula"].includes(e.kind)
+        )
+          throw error;
+        keys.add("extra-" + e.id);
+        return {
+          id: e.id,
+          kind: e.kind,
+          value: string(e.value, e.kind === "formula" ? 1000 : 2000),
+        };
+      });
+    }
+    if (raw.layout !== undefined) {
+      if (
+        !raw.layout ||
+        typeof raw.layout !== "object" ||
+        Array.isArray(raw.layout)
+      )
+        throw error;
+      p.layout = {};
+      for (const [name, b] of Object.entries(raw.layout)) {
+        if (
+          !keys.has(name) ||
+          !b ||
+          ![b.x, b.y, b.w].every(Number.isInteger) ||
+          b.x < 0 ||
+          b.x > 880 ||
+          b.y < 0 ||
+          b.y > 8000 ||
+          b.w < 120 ||
+          b.w > 1000 - b.x
+        )
+          throw error;
+        p.layout[name] = { x: b.x, y: b.y, w: b.w };
+      }
+    }
     return p;
   });
-  return { title: string(data.title, 160), slides };
+  if (
+    data.feedback !== undefined &&
+    data.feedback !== "each" &&
+    data.feedback !== "end"
+  )
+    throw new Error("Неизвестный режим проверки.");
+  return {
+    title: string(data.title, 160),
+    slides,
+    ...(data.feedback ? { feedback: data.feedback } : {}),
+  };
 }
 export function importDecks(text: string): Deck[] {
   if (new TextEncoder().encode(text).length > maxBackupBytes)
@@ -265,7 +346,24 @@ export function problem(
     return { index: 0, message: "Введите название лекции." };
   for (const [index, s] of deck.slides.entries()) {
     let message = "";
-    if (s.formula && !validFormula(s.formula))
+    if (s.extras?.some((e) => !e.value.trim()))
+      return {
+        index,
+        message:
+          "Слайд " + (index + 1) + ". Заполните или удалите пустой блок.",
+      };
+    if (
+      !validInlineMath(s.title) ||
+      s.options?.some((o) => !validInlineMath(o)) ||
+      !validInlineMath(s.explanation ?? "") ||
+      !validMarkdownMath(s.text ?? "") ||
+      (s.formula && !validFormula(s.formula)) ||
+      s.extras?.some((e) =>
+        e.kind === "formula"
+          ? !validFormula(e.value)
+          : !validMarkdownMath(e.value),
+      )
+    )
       return {
         index,
         message: "Слайд " + (index + 1) + ". Проверьте формулу.",
@@ -281,6 +379,8 @@ export function problem(
       else if (s.correct === undefined) message = "Отметьте верный ответ.";
     } else if (
       s.kind !== "experiment" &&
+      !s.visual &&
+      !s.extras?.length &&
       ![s.title, s.text, s.formula].some((t) => t?.trim())
     )
       message = "Заполните или удалите пустой слайд.";

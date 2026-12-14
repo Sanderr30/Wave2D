@@ -31,6 +31,7 @@ export type DrawingKind =
   | "scattering"
   | "density"
   | "tunnel"
+  | "threshold"
   | "orbital"
   | "hybrid";
 const purple = "#b5a5fa",
@@ -981,8 +982,9 @@ export function PhysicsDrawing({
         </text>
       </>
     );
-  } else if (kind === "tunnel") {
+  } else if (kind === "tunnel"||kind==="threshold") {
     const width = 90;
+    const level=kind==="threshold"?90:170;
     art = (
       <>
         <path
@@ -992,8 +994,8 @@ export function PhysicsDrawing({
           stroke={gold}
           strokeWidth="3"
         />
-        <path d="M70 170H660" stroke={teal} strokeDasharray="6 6" />
-        <text x="610" y="160" fill={teal}>
+        <path d={"M70 "+level+"H660"} stroke={teal} strokeDasharray="6 6" />
+        <text x="610" y={level-10} fill={teal}>
           E
         </text>
         <text x="315" y="75" fill={gold}>
@@ -1012,7 +1014,7 @@ export function PhysicsDrawing({
           Прошедший
         </text>
         <text x="70" y="35">
-          Одна энергия E · три направления потока
+          {kind==="threshold"?"Энергия на уровне вершины барьера · E = V₀":"Энергия ниже вершины барьера · E < V₀"}
         </text>
       </>
     );

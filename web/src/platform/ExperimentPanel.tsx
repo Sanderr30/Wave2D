@@ -242,14 +242,14 @@ export function ExperimentPanel({
         <div className="plot-tools">
           {e.controls.some((c) => c.key === "time") && (
             <button
-              className="button primary"
+              className="button primary plot-time"
               onClick={() => setEvolving((v) => !v)}
             >
               {evolving ? "Остановить эволюцию" : "Изменять время"}
             </button>
           )}
           <button
-            className="button"
+            className="button plot-run"
             onClick={() => {
               if (cursor >= 1) setCursor(0);
               setRunning((v) => !v);

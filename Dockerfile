@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM golang:1.25-alpine AS classroom-build
 WORKDIR /src
-COPY api/go.mod api/main.go api/server.go api/study.go api/provider.go api/slides.go api/slide_polls.go ./
+COPY api/go.mod api/main.go api/server.go api/study.go api/provider.go api/slides.go api/slide_polls.go api/courses.go api/blocks.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/classroom .
 
 FROM alpine:3.22 AS classroom

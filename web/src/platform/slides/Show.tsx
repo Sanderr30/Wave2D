@@ -1,87 +1,26 @@
-import { useState, useRef, useEffect } from "react";
+import { InlineMath } from "../MarkdownWithMath";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+} from "react";
 import { Classroom } from "../Classroom";
 import { saveRoomToken } from "../classroomClient";
 import { uniqueId } from "../id";
+import { Screen } from "./Fit";
 import { Canvas } from "./Canvas";
-import { type Deck, type Version, type Slide, readDeck, validId } from "./deck";
+import { type Deck, type Version, readDeck, validId } from "./deck";
 import { slidesAPI } from "./storage";
 import { Icon, Modal } from "./Visuals";
 import { Access } from "./Dialogs";
 
-type Result = { isCorrect: boolean; explanation?: string };
-type Source = { id: string; revision: number };
+import { useAttempt, Question, Results, type Source } from "./attempt";
 type PollOptions = { slideId: string; tickets: number; requestId: string };
 export type LaunchPoll = (
   options: PollOptions,
 ) => Promise<{ code: string; teacherToken: string; storageKey: string }>;
-
-function Answer({ slide: s, source }: { slide: Slide; source?: Source }) {
-  const [choice, choose] = useState<number>();
-  const [answer, set] = useState<Result>();
-  const [error, setError] = useState("");
-  const [busy, wait] = useState(false);
-  const submit = async () => {
-    if (choice === undefined || busy) return;
-    wait(true);
-    setError("");
-    try {
-      const result = source
-        ? await slidesAPI<Result>("public/" + source.id + "/check", "", {
-            revision: source.revision,
-            slideId: s.id,
-            choice,
-          })
-        : { isCorrect: choice === s.correct, explanation: s.explanation };
-      set(result);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      wait(false);
-    }
-  };
-  return (
-    <div>
-      <div className="slide-choices">
-        {s.options!.map((v, i) => (
-          <label className="slide-choice" key={i}>
-            <input
-              type="radio"
-              name={s.id}
-              checked={choice === i}
-              disabled={busy || !!answer}
-              onChange={() => choose(i)}
-            />
-            <span>{v}</span>
-          </label>
-        ))}
-      </div>
-      {answer ? (
-        <div className="slide-result" role="status">
-          <strong>{answer.isCorrect ? "Верно." : "Неверно."}</strong>{" "}
-          {answer.explanation}
-          <button
-            className="studio-link"
-            onClick={() => {
-              choose(undefined);
-              set(undefined);
-            }}
-          >
-            Ещё раз
-          </button>
-        </div>
-      ) : (
-        <button
-          className="studio-btn"
-          disabled={choice === undefined || busy}
-          onClick={() => void submit()}
-        >
-          Проверить ответ
-        </button>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </div>
-  );
-}
 
 export function roomKey(id: string, revision: number) {
   return "wave2d.poll." + id + "." + revision;
@@ -94,9 +33,72 @@ function savedRoom(d?: Source) {
   }
 }
 
+// The page history entry survives reload, even when the local draft no longer
+// exists. Project only the exact saved slide, never an editor with answers.
+type Projection = Source & { slideId: string; room: string };
+function markProjection(value?: Projection) {
+  try {
+    history.replaceState({ ...history.state, wave2dProjector: value }, "");
+  } catch {
+    /* Limited history access */
+  }
+}
+export function resumeProjection(): Projection | undefined {
+  const snapshot = history.state?.wave2dProjector;
+  if (
+    snapshot &&
+    validId.test(snapshot.id) &&
+    validId.test(snapshot.slideId) &&
+    Number.isSafeInteger(snapshot.revision) &&
+    typeof snapshot.room === "string" &&
+    (!snapshot.room || /^[A-F0-9]{6}$/.test(snapshot.room))
+  )
+    return snapshot;
+}
+
+export function ProjectionFallback({
+  code,
+  close,
+}: {
+  code: string;
+  close: () => void;
+}) {
+  function exit() {
+    markProjection();
+    close();
+  }
+  return (
+    <div className="slide-show">
+      <header className="studio-bar">
+        <button className="studio-btn" onClick={exit}>
+          <Icon name="back" />В редактор
+        </button>
+      </header>
+      <div className="projection-fallback">
+        {code ? (
+          <Classroom code={code} lecture onReset={exit} />
+        ) : (
+          <p role="status">
+            При обновлении страницы изменилась версия лекции. Вернитесь в
+            редактор и откройте нужную версию.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Show({
   deck,
   initial = 0,
+  initialPoll = false,
+  resumedRoom,
+  exitLabel,
+  navigation,
+  tools,
+  session,
+  modeChoice = false,
+  onPosition,
   close,
   source,
   launch,
@@ -104,14 +106,44 @@ export function Show({
 }: {
   deck: Deck;
   initial?: number;
+  initialPoll?: boolean;
+  resumedRoom?: string;
+  exitLabel?: string;
+  onPosition?: (index: number) => void;
+  navigation?: {
+    go: (index: number) => void;
+    after?: ReactNode;
+    header?: ReactNode;
+  };
+  tools?: ReactNode;
+  session?: string;
+  modeChoice?: boolean;
   close: () => void;
   source?: Source;
   launch?: LaunchPoll;
   connect?: (key: string) => void;
 }) {
-  const [index, move] = useState(initial);
-  const [poll, toggle] = useState(false);
-  const [room, setRoom] = useState(() => savedRoom(source));
+  const attempt = useAttempt(deck, launch ? undefined : source, session);
+  const [position, setPosition] = useState(
+    launch || navigation ? initial : attempt.position,
+  );
+  const index = navigation ? initial : position;
+  const move = (i: number) => {
+    attempt.review(false);
+    const target = Math.max(0, Math.min(deck.slides.length - 1, i));
+    if (navigation) navigation.go(target);
+    else {
+      setPosition(target);
+      attempt.remember(target);
+      if (room) onPosition?.(target);
+    }
+  };
+  const [poll, toggle] = useState(initialPoll);
+  const [room, setRoom] = useState(() =>
+    launch ? (resumedRoom ?? savedRoom(source)) : "",
+  );
+  const [voting, setVoting] = useState<number>();
+
   const [ticketed, restrict] = useState(false);
   const [count, changeCount] = useState("30");
   const [busy, wait] = useState(false);
@@ -120,28 +152,45 @@ export function Show({
   const storage = useRef(source ? roomKey(source.id, source.revision) : "");
   const s = deck.slides[index];
   const stage = useRef<HTMLDivElement>(null);
-  const area = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (launch && source)
+      markProjection({
+        id: source.id,
+        revision: source.revision,
+        slideId: s.id,
+        room,
+      });
+  }, [room, source?.id, source?.revision, !!launch, s.id]);
   function exit() {
+    if (launch) markProjection();
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
     close();
   }
-  useEffect(() => {
-    if (area.current) area.current.scrollTop = 0;
-  }, [index]);
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await stage.current?.requestFullscreen();
+    } catch {
+      setError("Полный экран недоступен.");
+    }
+  }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
         poll ||
+        document.querySelector("dialog[open]") ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
         (e.target as Element)?.closest("input,textarea,select,dialog")
       )
         return;
-      if (e.key === "ArrowLeft") move((n) => Math.max(0, n - 1));
-      else if (e.key === "ArrowRight")
-        move((n) => Math.min(deck.slides.length - 1, n + 1));
+      if (e.key === "ArrowLeft") move(index - 1);
+      else if (e.key === "ArrowRight") move(index + 1);
+      else if (e.key === "Home") move(0);
+      else if (e.key === "End") move(deck.slides.length - 1);
+      else if (e.code === "KeyF") void fullscreen();
       else if (e.key === "Escape") exit();
       else return;
       e.preventDefault();
@@ -164,6 +213,7 @@ export function Show({
         requestId: retry.current.id,
       });
       saveRoomToken(result.code, result.teacherToken, true, true);
+      attempt.retry();
       setRoom(result.code);
       storage.current = result.storageKey;
       try {
@@ -183,9 +233,10 @@ export function Show({
       <header className="studio-bar">
         <button className="studio-btn" onClick={exit}>
           <Icon name="back" />
-          {launch ? "В редактор" : "К курсу"}
+          {exitLabel ?? (launch ? "В редактор" : "К курсу")}
         </button>
         <strong>{deck.title}</strong>
+        {navigation?.header}
         {launch && (s.kind === "question" || room) && (
           <button
             className="studio-btn primary"
@@ -195,61 +246,116 @@ export function Show({
             }}
           >
             <Icon name="poll" />
-            {room ? "Комната " + room : "Голосование"}
+            {room
+              ? "Комната " +
+                room +
+                (voting !== undefined ? " · слайд " + (voting + 1) : "")
+              : "Голосование"}
           </button>
         )}
         <button
           className="studio-icon-btn"
           title="Во весь экран"
           aria-label="Во весь экран"
-          onClick={async () => {
-            try {
-              if (document.fullscreenElement) await document.exitFullscreen();
-              else await stage.current?.requestFullscreen();
-            } catch {
-              setError("Полный экран недоступен.");
-            }
-          }}
+          onClick={() => void fullscreen()}
         >
           <Icon name="screen" />
         </button>
       </header>
-      <div ref={area} className="studio-stage">
-        <Canvas key={s.id} slide={s}>
-          {s.kind === "question" &&
-            (room && launch ? (
-              <div className="slide-choices">
-                {s.options!.map((option, i) => (
-                  <div className="slide-choice" key={i}>
-                    {option}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <Answer slide={s} source={launch ? undefined : source} />
-            ))}
-        </Canvas>
-      </div>
+      {room && !poll && voting !== undefined && voting !== index && (
+        <div className="studio-notice" role="status">
+          Идёт голосование на слайде {voting + 1}
+          <button
+            className="studio-link"
+            onClick={() => {
+              move(voting);
+              toggle(true);
+            }}
+          >
+            Вернуться к QR
+          </button>
+        </div>
+      )}
+      {(modeChoice || tools) && (
+        <div className="test-mode">
+          {modeChoice && (
+            <label>
+              Разбор
+              <select
+                aria-label="Когда показывать разбор"
+                value={attempt.feedback}
+                disabled={!!attempt.graded || attempt.busy}
+                onChange={(e) =>
+                  attempt.switchMode(e.target.value === "each" ? "each" : "end")
+                }
+              >
+                <option value="each">После вопроса</option>
+                <option value="end">В конце</option>
+              </select>
+            </label>
+          )}
+          {tools}
+        </div>
+      )}
+      <Screen key={s.id + String(attempt.summary)} review={attempt.summary}>
+        {attempt.summary ? (
+          <Results
+            attempt={attempt}
+            go={(q) => move(deck.slides.indexOf(q))}
+            reset={() => move(deck.slides.indexOf(attempt.questions[0]))}
+          />
+        ) : (
+          <Canvas key={s.id} slide={s}>
+            {s.kind === "question" && !(room && launch) ? (
+              <Question
+                slide={s}
+                attempt={attempt}
+                go={(q) => move(deck.slides.indexOf(q))}
+              />
+            ) : undefined}
+          </Canvas>
+        )}
+      </Screen>
       <footer className="slide-control">
         <button
           className="studio-btn"
           disabled={!index}
           onClick={() => move(index - 1)}
+          aria-label="Назад"
         >
           <Icon name="previous" />
-          Назад
+          <span>Назад</span>
         </button>
-        <span>
+        <span className="slide-counter">
           {index + 1} / {deck.slides.length}
         </span>
-        <button
-          className="studio-btn"
-          disabled={index === deck.slides.length - 1}
-          onClick={() => move(index + 1)}
-        >
-          Далее
-          <Icon name="next" />
-        </button>
+        {deck.slides.length > 1 && (
+          <select
+            className="slide-picker"
+            aria-label="Этап лекции"
+            value={index}
+            onChange={(e) => move(Number(e.currentTarget.value))}
+          >
+            {deck.slides.map((entry, i) => (
+              <option value={i} key={entry.id}>
+                {i + 1}. {entry.title || "Слайд"}
+              </option>
+            ))}
+          </select>
+        )}
+        {index === deck.slides.length - 1 && navigation?.after ? (
+          navigation.after
+        ) : (
+          <button
+            className="studio-btn"
+            disabled={index === deck.slides.length - 1}
+            onClick={() => move(index + 1)}
+            aria-label="Далее"
+          >
+            <span>Далее</span>
+            <Icon name="next" />
+          </button>
+        )}
         {error && !poll && <span role="alert">{error}</span>}
       </footer>
       {poll && connect && !room ? (
@@ -271,19 +377,30 @@ export function Show({
                 key={room}
                 code={room}
                 lecture
-                onQuestion={(id) => {
+                onQuestion={(id, open) => {
                   const position = deck.slides.findIndex(
                     (slide) => slide.id === id,
                   );
-                  if (position >= 0) move(position);
+                  if (position >= 0) {
+                    move(position);
+                    setVoting(open ? position : undefined);
+                  }
                 }}
                 onReset={() => {
                   try {
                     sessionStorage.removeItem(storage.current);
+                    if (launch && source)
+                      markProjection({
+                        id: source.id,
+                        revision: source.revision,
+                        slideId: s.id,
+                        room: "",
+                      });
                   } catch {
                     /* local only */
                   }
                   setRoom("");
+                  setVoting(undefined);
                   if (s.kind !== "question") toggle(false);
                 }}
               />
@@ -295,7 +412,9 @@ export function Show({
                   void start();
                 }}
               >
-                <h3>{s.title}</h3>
+                <h3>
+                  <InlineMath text={s.title} />
+                </h3>
                 <label>
                   <input
                     type="radio"
@@ -370,10 +489,18 @@ export function PublishedDeck({
       live = false;
     };
   }, [id, practice]);
-  const back = practice ? "practice" : "program";
+  const from = new URLSearchParams(location.hash.split("?")[1]).get("course");
+  const back =
+    from && validId.test(from)
+      ? "course/" + from
+      : practice
+        ? "practice"
+        : "presentations";
   return version ? (
     <Show
       source={version}
+      session={practice ? "questions" : "slides"}
+      exitLabel={from ? "К курсу" : practice ? "К тестам" : "Презентации"}
       deck={version.deck}
       close={() => {
         location.hash = back;

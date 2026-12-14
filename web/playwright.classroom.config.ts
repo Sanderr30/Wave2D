@@ -5,6 +5,10 @@ const port = Number(process.env.WAVE2D_TEST_PORT || 8080);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("Invalid WAVE2D_TEST_PORT");
 
+const prefix = process.env.WAVE2D_TEST_PREFIX || "/";
+if (!/^\/(?:[\w-]+\/)*$/.test(prefix))
+  throw new Error("Invalid WAVE2D_TEST_PREFIX");
+
 export default defineConfig({
   testDir: "./classroom",
   timeout: 60_000,
@@ -14,7 +18,7 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:" + port + "/",
+    baseURL: "http://127.0.0.1:" + port + prefix,
     browserName: "chromium",
     actionTimeout: 8_000,
     trace: "retain-on-failure",

@@ -16,8 +16,7 @@ test("home opens the selected course module and links to the presentation catalo
   await expect(page.locator(".roadmap-lesson")).toHaveCount(16);
   await page.goto("/");
   await page
-    .locator(".course-home-tools")
-    .getByRole("link", { name: /Режим показа/ })
+    .getByRole("link", { name: "Презентации" })
     .click();
   await expect(page).toHaveURL(/#presentations$/);
 });
@@ -26,7 +25,7 @@ test("graph overlays a saved run and identifies overlap and parameter difference
   page,
 }) => {
   await page.goto("/#lab");
-  await expect(page.locator("main a[href='#sandbox']")).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Интерактивные опыты"})).toHaveAttribute("href","#sandbox");
   await page.goto("/#lab/malus");
   const select = page.getByRole("combobox", { name: "Сравнить с запуском" });
   await expect(select).toHaveCount(0);
@@ -52,8 +51,13 @@ test("reference opens a right drawer and Escape restores the trigger", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1240, height: 760 });
+  await page.route("**/api/study/status",route=>route.fulfill({json:{available:true,searchAvailable:true}}));
+  await page.route("**/api/study/search",route=>route.fulfill({json:{results:[{href:"#lecture/12",title:"Поляризация",label:"Тема 12",text:"Интенсивность поляризованного света"}]}}));
   await page.goto("/#reference");
-  const trigger = page.getByRole("button", { name: "ИИ-помощник", exact: true });
+  await page.getByRole("button",{name:"По смыслу с ИИ"}).click();
+  await page.getByRole("textbox",{name:"Поиск по материалам курса"}).fill("От чего зависит поляризация?");
+  await page.getByRole("button",{name:"Найти по смыслу"}).click();
+  const trigger = page.getByRole("button", { name: "Обсудить с ИИ", exact: true });
   await trigger.click();
   const drawer = page.getByRole("dialog", { name: "ИИ-помощник" });
   await expect(drawer).toBeVisible();
@@ -100,7 +104,8 @@ test("AI search opens the matching lesson section and shows lecture outlines", a
   await page.keyboard.press("Control+k");
   const search = page.getByRole("textbox", { name: "Поиск по материалам курса" });
   await search.fill("Где частица проходит сквозь преграду?");
-  await expect(page.getByRole("button", { name: "ИИ-поиск" })).toBeEnabled();
+  await page.getByRole("button", { name: "По смыслу с ИИ" }).click();
+  await expect(page.getByRole("button", { name: "Найти по смыслу" })).toBeEnabled();
   await search.press("Enter");
   await expect(
     page.getByRole("link", { name: "Потенциальная яма и барьер" }),
@@ -137,10 +142,14 @@ test("keyword search remains usable when AI search fails", async ({ page }) => {
     .fill("Классические точки поворота");
   const match = page.getByRole("link", { name: "Классические точки поворота" });
   await expect(match).toBeVisible();
-  await page.getByRole("button", { name: "ИИ-поиск" }).click();
+  await page.getByRole("button",{name:"По смыслу с ИИ"}).click();
+  await expect(match).toHaveCount(0);
+  await page.getByRole("button", { name: "Найти по смыслу" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Модель сейчас не ответила.",
   );
+  await expect(match).toHaveCount(0);
+  await page.getByRole("button",{name:"По словам"}).click();
   await expect(match).toBeVisible();
 });
 
@@ -216,10 +225,10 @@ test("generated practice grades and explains an answer and returns to the course
   await page.goto("/#practice/polarizers");
   await page.getByRole("button", { name: "Сгенерировать вариант" }).click();
   await expect(page.getByText(/ИИ-вариант/)).toBeVisible();
-  for (const radio of await page
-    .getByRole("radio", { name: "Второй", exact: true })
-    .all())
-    await radio.check();
+  for(let i=0;i<3;i++){
+    if(i)await page.getByRole("button",{name:"Далее"}).click();
+    await page.getByRole("radio",{name:"Второй",exact:true}).check();
+  }
   await page.getByRole("button", { name: "Проверить ответы" }).click();
   await expect(page.getByText("Верно 3 из 3")).toBeVisible();
   await expect(page.getByText("Разбор: Интенсивность")).toBeVisible();

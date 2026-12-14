@@ -51,7 +51,7 @@ for (const workshop of workshops) {
       const tasks = investigations[workshop.id];
       const errors: string[] = [];
       teacher.on("pageerror", (e) => errors.push(e.message));
-      await teacher.goto("/#lecture/" + workshop.lesson);
+      await teacher.goto("./#lecture/" + workshop.lesson);
       await button(teacher, "Задание для аудитории").click();
       const dialog = teacher.getByRole("dialog", {
         name: "Задание для аудитории",

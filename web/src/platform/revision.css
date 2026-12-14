@@ -512,10 +512,7 @@
     width: 200px;
   }
   .platform .platform-body {
-    margin-left: 200px;
-  }
-  .platform.projector-mode .platform-body {
-    margin: 0;
+    margin-left: 0;
   }
   .show-experiment .experiment-panel {
     grid-template-columns: minmax(0, 1fr) 240px;
@@ -525,9 +522,6 @@
   }
 }
 @media (max-width: 760px) {
-  .platform .platform-body {
-    margin-left: 0;
-  }
   .platform .sidebar {
     width: 260px;
   }
@@ -649,8 +643,32 @@
   .embedded-scene .atomic-canvas-caption {
     font-size: 10px;
   }
+  .embedded-quantum:has(> .probability-controls) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .embedded-quantum:has(> .probability-controls) > .lecture {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+  }
+  .embedded-quantum:has(> .probability-controls) > .lecture-footer {
+    position: static;
+    grid-area: 3 / 1;
+    margin: 0 auto 4px;
+  }
   .embedded-quantum .probability-controls {
-    max-width: 68%;
+    position: static;
+    grid-area: 2 / 1;
+    justify-content: center;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  .embedded-quantum .visual-caption {
+    flex-wrap: wrap;
+    bottom: 6px;
+    gap: 4px 8px;
   }
   .embedded-quantum .probability-controls button {
     font-size: 11px;

@@ -1,0 +1,480 @@
+/* The editor uses a fixed logical width. Browser zoom scales interactive controls
+   with the rest of the slide, and scroll bars track the visible sheet. */
+.workspace {
+  background: #111219;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.workspace .editor-stage {
+  margin-bottom: 54px;
+  padding: 24px 24px 4px;
+  scroll-padding: 48px 18px 12px;
+  outline: none;
+}
+.workspace-sheet {
+  width: 1000px;
+  flex: none;
+  margin: auto;
+}
+.workspace-sheet .slide-paper {
+  width: 100%;
+  min-height: 562.5px;
+}
+@media (max-width: 750px) {
+  .workspace-sheet .slide-paper {
+    min-height: 0;
+  }
+  .workspace-sheet .slide-content:not(.arranged) {
+    padding-top: 48px;
+  }
+  .studio-mode .workspace-sheet .width-handle {
+    right: 0;
+  }
+  .studio-mode .workspace-sheet .slide-block.selected .width-handle {
+    right: -10px;
+  }
+  .studio-mode .workspace-sheet .slide-block.placed .width-handle {
+    right: 0;
+  }
+}
+.workspace-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  background: #1a1b24f7;
+  border: 1px solid #3c3e4c;
+  box-shadow: 0 6px 20px #0003;
+  border-radius: 10px;
+  z-index: 3;
+}
+.studio-mode .workspace-zoom :is(.studio-icon-btn, .studio-btn) {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-color: transparent;
+  background: transparent;
+  color: #cacadc;
+}
+.studio-mode .workspace-zoom .zoom-percent {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-mode
+  .workspace-zoom
+  button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: #d5caff;
+  background: #332e4e;
+}
+.workspace .pan-ready,
+.workspace .pan-ready * {
+  cursor: grab !important;
+}
+.workspace .panning,
+.workspace .panning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.slide-row {
+  position: relative;
+  flex: none;
+}
+.studio-mode .slide-more {
+  position: absolute;
+  z-index: 1;
+  right: 3px;
+  bottom: 3px;
+  width: 28px;
+  min-height: 24px;
+  padding: 0;
+  opacity: 0;
+  color: #e4e1f7;
+  background: #14141df5;
+  border: 1px solid #515166;
+  border-radius: 6px;
+}
+.slide-row:is(:hover, :focus-within, :has([aria-current])) .slide-more {
+  opacity: 1;
+}
+.studio-mode .slide-menu {
+  position: fixed;
+  display: grid;
+  min-width: 205px;
+  max-width: calc(100vw - 16px);
+  max-height: min(320px, calc(100dvh - 16px));
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #424557;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #0006;
+  z-index: 20;
+  background: #20212c;
+}
+.studio-mode .slide-menu .studio-btn {
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.studio-mode .slide-menu .danger,
+.studio-mode .delete-block:hover {
+  color: #ffb5a5;
+}
+.studio-mode .slide-menu .studio-btn:enabled:hover {
+  background: #343545;
+}
+.question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #191a24;
+  border-bottom: 1px solid #313242;
+  padding: 7px clamp(12px, 2.1vw, 36px);
+  font-size: 14px;
+  color: #b9bbcc;
+}
+.question-actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.question-actions select,
+.slide-control select,
+.test-mode select {
+  font: inherit;
+  color: #e0e0ef;
+  background: #232534;
+  border: 1px solid #414354;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.studio-mode .question-actions button {
+  min-height: 34px;
+  padding-block: 6px;
+}
+.slide-block {
+  position: relative;
+  min-width: 0;
+  display: flow-root;
+}
+.slide-block[data-block="answers"] {
+  container-type: inline-size;
+}
+.editable .slide-block {
+  border-radius: 8px;
+  outline-offset: 3px;
+}
+.editable .slide-block:hover {
+  outline: 1.5px dashed #7e799f;
+}
+.editable .slide-block.selected {
+  outline: 2px solid #b39dfa;
+  z-index: 2;
+}
+.block-actions,
+.studio-mode .width-handle {
+  position: absolute;
+  visibility: hidden;
+  z-index: 5;
+}
+.block-actions {
+  right: 0;
+  bottom: 100%;
+  padding-bottom: 4px;
+  display: flex;
+}
+.block-actions.inside {
+  bottom: auto;
+  top: 0;
+  padding: 0;
+}
+.studio-mode .block-actions button,
+.studio-mode .width-handle {
+  color: #ddd5ff;
+  background: #36314d;
+  min-height: 32px;
+  width: 34px;
+  border: 1px solid #706593;
+}
+.studio-mode .block-actions button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.studio-mode .block-actions button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.studio-mode .block-actions button:only-child {
+  border-radius: 8px;
+}
+.studio-mode .block-handle {
+  touch-action: none;
+  user-select: none;
+}
+.studio-mode .move-handle {
+  cursor: grab;
+}
+.studio-mode .width-handle {
+  right: -16px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: ew-resize;
+}
+.placed .width-handle {
+  right: 0;
+}
+.studio-mode
+  .slide-block:is(.selected, :focus-within, :hover)
+  :is(.block-actions, .width-handle) {
+  visibility: visible;
+}
+.studio-mode .moving .block-handle {
+  cursor: grabbing;
+}
+.slide-paper.free-slide {
+  justify-content: flex-start;
+}
+.slide-paper .slide-content.arranged {
+  padding: var(--bottom, 0px) 0 3cqw;
+  min-height: 56.25cqw;
+}
+.arranged .slide-block.placed {
+  position: absolute;
+}
+.arranged .slide-block:not(.placed) {
+  margin: 2cqw 6.5cqw 0;
+}
+.slide-content.with-figure {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.3cqw 3cqw;
+  align-items: center;
+}
+.with-figure .slide-block[data-block="title"] {
+  grid-column: span 2;
+}
+.with-figure .slide-block[data-block="visual"] {
+  grid-column: 1;
+  grid-row: 2/4;
+}
+.with-figure .slide-block:is([data-block="text"], [data-block="formula"]) {
+  grid-column: 2;
+}
+.with-figure .lesson-figure {
+  min-width: 0;
+  margin: 0;
+}
+.slide-block[data-block="visual"] {
+  margin-top: 1cqw;
+}
+.slide-block[data-block="visual"].placed {
+  margin-top: 0;
+}
+.slide-block .scene-player {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+.slide-block .scene-player .embedded-scene {
+  height: clamp(360px, 48cqw, 76dvh);
+}
+.slide-block .step-reading {
+  max-width: none;
+  padding-top: 2cqw;
+}
+@container (max-width:500px) {
+  .slide-block .slide-choices {
+    grid-template-columns: 1fr;
+  }
+  .slide-content.with-figure {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+.version-browser {
+  display: grid;
+  grid-template-columns: minmax(160px, 24%) minmax(0, 1fr);
+  gap: 18px;
+}
+.version-list {
+  max-height: 68dvh;
+  overflow: auto;
+}
+.version-list .studio-stamp > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.version-list .studio-item[aria-pressed="true"] {
+  background: #342e4d;
+  border-color: #967fe7;
+}
+.version-inspect {
+  min-width: 0;
+}
+.version-inspect .studio-doc-tools {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.version-inspect .version-preview {
+  overflow: auto;
+  max-height: 55dvh;
+  margin: 12px 0;
+}
+.studio-mode .version-preview .slide-paper {
+  width: 100%;
+  min-height: 0;
+}
+.version-preview .slide-content {
+  min-height: 56.25cqw;
+}
+.studio-mode .template-decks {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(158px, 100%), 1fr));
+  max-height: 42dvh;
+  overflow: auto;
+  padding: 5px;
+}
+.studio-mode .template-deck {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 6px;
+  font-size: 14px;
+}
+.template-deck:hover .studio-thumb {
+  border-color: var(--accent);
+}
+.template-deck small,
+.access-form details {
+  color: var(--muted);
+}
+.access-form summary {
+  cursor: pointer;
+}
+@media (max-width: 900px) {
+  .workspace .editor-stage {
+    margin-bottom: 51px;
+    padding: 14px 14px 4px;
+  }
+  .workspace-zoom {
+    bottom: 8px;
+    right: 8px;
+  }
+  .studio-mode .slide-more {
+    width: 25px;
+    min-height: 23px;
+  }
+  .question-actions {
+    padding: 5px 12px;
+  }
+}
+@media (max-width: 650px) {
+  .studio-mode .studio-tools .studio-tool-group {
+    position: static;
+    gap: 1px;
+    justify-content: flex-end;
+  }
+  .studio-mode .studio-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    justify-content: space-between;
+    padding: 4px 7px;
+  }
+  .studio-mode .studio-insert {
+    gap: 1px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .studio-mode .studio-tools .studio-btn {
+    padding: 4px 6px;
+    min-height: 32px;
+    border-color: transparent;
+    background: none;
+  }
+  .studio-mode .studio-tools .studio-tool-group button {
+    width: 28px;
+  }
+  .question-actions {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .question-actions label {
+    gap: 4px;
+  }
+  .question-actions select {
+    padding: 6px 1px;
+  }
+  .studio-mode .question-actions button {
+    padding: 5px 8px;
+  }
+  .workspace .editor-stage {
+    margin-bottom: 46px;
+    padding: 10px 10px 4px;
+  }
+  .workspace-zoom {
+    bottom: 4px;
+  }
+  .studio-mode .studio-bar:has(.studio-name:focus) .studio-state {
+    display: none;
+  }
+  .studio-mode .workspace-zoom .studio-btn {
+    padding-inline: 6px;
+  }
+  .version-browser {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .version-list {
+    display: flex;
+    max-height: none;
+    overflow-x: auto;
+  }
+  .version-list .studio-item {
+    flex-shrink: 0;
+    width: 175px;
+  }
+  .version-inspect .version-preview {
+    max-height: 43dvh;
+  }
+}
+@media (max-width: 405px) {
+  .studio-mode .studio-tools .studio-btn {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .studio-mode .studio-tools .studio-tool-group button {
+    width: 25px;
+  }
+  .studio-mode .workspace-zoom .studio-btn {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .question-actions label span {
+    display: none;
+  }
+  .platform .question-actions select {
+    font-size: 13px;
+  }
+}
+
+.version-slide {
+  max-width: calc(100% - 94px);
+  flex: 1;
+  background: #252636;
+  border: 1px solid #474554;
+  color: inherit;
+  padding: 8px;
+  border-radius: 6px;
+  text-overflow: ellipsis;
+}

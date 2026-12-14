@@ -37,10 +37,12 @@ async function create(page: Page, name: string) {
   await expect(field(page, "Заголовок слайда")).toHaveValue(name);
 }
 async function backup(page: Page) {
+  await btn(page, "Лекции").click();
   const [file] = await Promise.all([
     page.waitForEvent("download"),
-    page.locator(".export-slide").click(),
+    btn(page, "Скачать копию").click(),
   ]);
+  await btn(page, "Закрыть").click();
   const body = await readFile(await file.path(), "utf8");
   return { file, body };
 }
@@ -49,9 +51,9 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Редактор лекций" }).click();
+  await page.getByRole("link", { name: "Редактор" }).click();
   await expect(page).toHaveURL(/#author$/);
-  await btn(page, "Изменить текст").click();
+  await field(page, "Текст слайда").click();
   await expect(field(page, "Текст слайда")).toBeFocused();
   await field(page, "Текст слайда").fill("Сравните периоды");
   await btn(page, "Слайд 2. Период колебаний").click();
@@ -89,7 +91,7 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await field(page, "Формула").fill("F_x=-kx");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".slide-paper .katex")).toBeVisible();
-  await btn(page, "Вопрос").click();
+  await btn(page, "Вопрос с QR").click();
   await btn(page, "Показ").click();
   await expect(page.getByRole("alert")).toContainText("Введите вопрос");
   await field(page, "Текст вопроса").fill("В чём измеряется энергия в СИ?");
@@ -112,7 +114,7 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await field(page, "Ватт").check();
   await btn(page, "Проверить ответ").click();
   await expect(page.locator(".slide-result")).toContainText(
-    "Неверно. Ватт измеряет мощность.",
+    "Неверно. Верный ответ — Джоуль. Ватт измеряет мощность.",
   );
   await btn(page, "Ещё раз").click();
   await field(page, "Джоуль").check();
@@ -160,9 +162,11 @@ test("reorder, duplicate, delete, undo, redo and detach a copied slide", async (
     page,
     "Слайд 4. Как изменится период, если увеличить массу в четыре раза?",
   ).click();
+  await btn(page, "Меню слайда 4").click();
   await btn(page, "Дублировать").click();
   await field(page, "Текст вопроса").fill("Копия");
   await field(page, "Вариант 1").fill("Ответ копии");
+  await btn(page, "Меню слайда 5").click();
   await btn(page, "Переместить выше").click();
   await expect(btn(page, "Слайд 4. Копия")).toHaveAttribute(
     "aria-current",
@@ -176,9 +180,11 @@ test("reorder, duplicate, delete, undo, redo and detach a copied slide", async (
     "aria-current",
     "true",
   );
+  await btn(page, "Меню слайда 1").click();
   await btn(page, "Удалить слайд").click();
   await btn(page, "Отмена").click();
   await expect(field(page, "Текст вопроса")).toHaveValue("Копия");
+  await btn(page, "Меню слайда 1").click();
   await btn(page, "Удалить слайд").click();
   await btn(page, "Удалить").click();
   await expect(page.locator(".slide-mini")).toHaveCount(4);
@@ -258,14 +264,19 @@ test("important editor controls and the canvas fit small projectors, laptops and
       for (const action of [
         "Сохранить",
         "Показ",
-        "Вопрос",
+        "Вопрос с QR",
         "Опыт",
         "Слайд",
-        "Удалить слайд",
-        "Дублировать",
+        "Меню слайда 3",
+        "Увеличить",
+        "Уменьшить",
       ]) {
         await expect(btn(page, action)).toBeInViewport({ ratio: 0.9 });
       }
+      await btn(page, "Меню слайда 3").click();
+      for (const action of ["Дублировать", "Удалить слайд"])
+        await expect(btn(page, action)).toBeInViewport({ ratio: 0.9 });
+      await page.keyboard.press("Escape");
       if (width >= 1024) {
         await expect(btn(page, "Пуск")).toBeInViewport({ ratio: 1 });
         await expect(btn(page, "Сбросить параметры")).toBeInViewport({
@@ -285,7 +296,7 @@ test("important editor controls and the canvas fit small projectors, laptops and
       expect(overflow).toEqual([]);
     });
   }
-  await btn(page, "Вопрос").click();
+  await btn(page, "Вопрос с QR").click();
   await field(page, "Текст вопроса").fill("Экран телефона");
   await field(page, "Вариант 1").fill("A");
   await field(page, "Вариант 2").fill("Б");

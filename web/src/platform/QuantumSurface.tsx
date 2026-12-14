@@ -94,6 +94,39 @@ function Surface({
         }
       c.putImageData(data, 0, 0);
       ctx.drawImage(image, 0, 0, w, h);
+      // A low barrier is hard to distinguish from the background on the
+      // shared 0…600 colour scale. Trace the boundary of its actual cells.
+      const { nx, ny } = config;
+      const dx = w / nx,
+        dy = h / ny;
+      ctx.strokeStyle = "#e7bb72";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const index = j * nx + i;
+          if (!p.potential[index]) continue;
+          const x = i * dx,
+            y = (ny - j - 1) * dy;
+          if (i === 0 || !p.potential[index - 1]) {
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, y + dy);
+          }
+          if (i === nx - 1 || !p.potential[index + 1]) {
+            ctx.moveTo(x + dx, y);
+            ctx.lineTo(x + dx, y + dy);
+          }
+          if (j === 0 || !p.potential[index - nx]) {
+            ctx.moveTo(x, y + dy);
+            ctx.lineTo(x + dx, y + dy);
+          }
+          if (j === ny - 1 || !p.potential[index + nx]) {
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + dx, y);
+          }
+        }
+      }
+      ctx.stroke();
     } else {
       const project = planeProjection(w, h, 1, camera),
         cells: {

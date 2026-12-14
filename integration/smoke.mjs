@@ -42,7 +42,20 @@ assert.equal((await check("api/classroom/status")).available, true);
 assert.equal(typeof (await check("api/study/status")).available, "boolean");
 assert.equal((await check("api/slides/status")).enabled, true);
 assert.ok(Array.isArray(await check("api/slides/public")));
+const courses = await check("api/slides/courses");
+assert.ok(Array.isArray(courses));
+for (const course of courses) {
+  assert.ok(course.revision > 0 && course.revision === course.published);
+  assert.ok(Array.isArray(course.items));
+  assert.equal(course.mutation, undefined);
+  assert.equal(course.digest, undefined);
+}
+if (courses.length) {
+  const view = await check("api/slides/courses/" + courses[0].id);
+  assert.equal(view.id, courses[0].id);
+}
 await check("api/slides/editor", undefined, null, 401);
+await check("api/slides/editor-courses", undefined, null, 401);
 const rooms = "api/classroom/rooms";
 const creation = {
   modelId: "polarizers",
@@ -78,5 +91,5 @@ assert.equal(
   "revealed",
 );
 console.log(
-  "OK: site, assets, catalog, APIs, room, participant, vote and teacher reveal",
+  "OK: site, assets, courses, catalog, APIs, room, participant, vote and teacher reveal",
 );

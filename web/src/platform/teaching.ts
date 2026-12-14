@@ -85,6 +85,11 @@ export const sceneFormula: Record<SceneFamily, string[]> = {
     String.raw`\tan\theta_B=\frac{n_2}{n_1}`,
   ],
 };
+const exampleVisual: Record<number,DrawingKind> = {
+  1:"magnetic",2:"flux",3:"ampere",4:"induction",5:"spring",6:"resonance",
+  7:"wave",8:"standing",9:"coherence",10:"rings",11:"diffraction",12:"polarizers",
+  13:"levels",14:"density",15:"threshold",16:"orbital"
+};
 const motion: Record<number, "lorentz" | "flux" | "wave" | "beats"> = {
   1: "lorentz",
   2: "flux",
@@ -180,7 +185,7 @@ export const teachingSteps: Record<number, TeachingStep[]> = Object.fromEntries(
         id: `example-${j}`,
         title: "Проверяем на числах",
         text,
-        visual: visualFor(lesson.id),
+        visual: exampleVisual[lesson.id]??visualFor(lesson.id),
       }),
     );
     splitExplanation(lesson.exercise).forEach((text, j) =>

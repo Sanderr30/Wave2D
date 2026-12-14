@@ -1,12 +1,24 @@
+import { InlineMath } from "../MarkdownWithMath";
 import { useState, useEffect, useRef } from "react";
+import { Canvas } from "./Canvas";
+import { templates } from "./templates";
+import { matchTerms } from "../course";
 import { experiments } from "../models";
-import { Curve, Icon, Modal, Thumb, templateName } from "./Visuals";
+import {
+  Curve,
+  Icon,
+  Modal,
+  Thumb,
+  templateName,
+  LectureCover,
+} from "./Visuals";
 import {
   blankSlide,
   importDecks,
   newDraft,
   maxBackupBytes,
   type Meta,
+  type Version,
   type Draft,
   type Slide,
   type Deck,
@@ -20,12 +32,11 @@ export function Library({
 }: Close & { choose: (id: string) => void }) {
   const [query, search] = useState("");
   const [category, group] = useState("");
+  const match = matchTerms(query);
   const list = experiments.filter(
     (e) =>
       (!category || category === e.category) &&
-      (e.title + " " + e.description + " " + e.category)
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      match(e.title + " " + e.description + " " + e.category),
   );
   return (
     <Modal title="Выберите опыт" close={close} wide>
@@ -78,7 +89,7 @@ export function Templates({
         {(Object.keys(templateName) as Slide["kind"][]).map((k) => (
           <button key={k} onClick={() => select(k)}>
             <Thumb slide={{ ...blankSlide(k), title: "" }} />
-            <span>{templateName[k]}</span>
+            <span>{k === "question" ? "Вопрос с QR" : templateName[k]}</span>
           </button>
         ))}
       </div>
@@ -86,7 +97,7 @@ export function Templates({
   );
 }
 
-function Stamp({
+export function Stamp({
   title,
   time,
   meta,
@@ -137,10 +148,8 @@ export function Collections({
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<Meta[]>();
   const [query, search] = useState("");
-  const matches = (title: string) =>
-    (title || "Без названия")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase());
+  const match = matchTerms(query);
+  const matches = (title: string) => match(title || "Без названия");
   const local = data.drafts.filter((d) => matches(d.deck.title));
   const server = menu?.filter((m) => matches(m.title));
   const live = useRef(true);
@@ -205,6 +214,10 @@ export function Collections({
           <Icon name="plus" />
           Новая лекция
         </button>
+        <a className="studio-btn" href="#manage">
+          <Icon name="folder" />
+          Мои курсы
+        </a>
         <button className="studio-btn" onClick={() => file.current?.click()}>
           <Icon name="folder" />
           Открыть файл
@@ -324,19 +337,31 @@ export function History({
   id,
   credential,
   restore,
+  copy,
   close,
+  initial = 0,
 }: Close & {
   id: string;
+  initial?: number;
   credential: string;
   restore: (n: number) => Promise<void>;
+  copy: (deck: Deck) => void;
 }) {
   const [items, set] = useState<Meta[]>();
   const [error, warn] = useState("");
+  const [revision, pick] = useState<number>();
+  const [version, view] = useState<Version>();
+  const [index, show] = useState(initial);
+  const [busy, wait] = useState(false);
   useEffect(() => {
     let live = true;
     slidesAPI<Meta[]>("editor/" + id + "/history", credential)
       .then((list) => {
-        if (live) set(list);
+        if (live) {
+          set(list);
+          pick(list[0]?.revision);
+          if (!list.length) warn("Сохранённых версий нет.");
+        }
       })
       .catch((e) => {
         if (live) warn(e.message);
@@ -345,27 +370,141 @@ export function History({
       live = false;
     };
   }, [id, credential]);
+  useEffect(() => {
+    if (!revision) return;
+    let live = true;
+    view(undefined);
+    warn("");
+    slidesAPI<Version>("editor/" + id + "/" + revision, credential)
+      .then((v) => {
+        if (live) {
+          view(v);
+          show((old) => Math.min(old, v.deck.slides.length - 1));
+        }
+      })
+      .catch((e) => {
+        if (live) warn(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, credential, revision]);
+  const active = version?.revision === revision ? version : undefined;
+  const slide = active?.deck.slides[index];
   return (
-    <Modal title="История версий" close={close}>
-      {error && <p role="alert">{error}</p>}
-      {items?.map((v) => (
-        <button
-          key={v.revision}
-          className="studio-item"
-          onClick={() => void restore(v.revision).catch((e) => warn(e.message))}
-        >
-          <Stamp
-            title={v.title}
-            time={v.updated}
-            meta={"Версия " + v.revision + " · Слайдов " + v.count}
-          />
-          <span>Восстановить</span>
-        </button>
-      ))}
+    <Modal
+      title="История версий"
+      close={() => {
+        if (!busy) close();
+      }}
+      wide
+    >
+      <div className="version-browser">
+        <div className="version-list">
+          {items?.map((v) => (
+            <button
+              key={v.revision}
+              className="studio-item"
+              disabled={busy}
+              aria-pressed={revision === v.revision}
+              onClick={() => pick(v.revision)}
+            >
+              <Stamp
+                title={
+                  "Версия " +
+                  v.revision +
+                  (v.revision === items[0].published ? " · опубликована" : "")
+                }
+                time={v.updated}
+                meta={v.title}
+              />
+            </button>
+          ))}
+        </div>
+        <div className="version-inspect">
+          {error ? (
+            <p role="alert">{error}</p>
+          ) : active && slide ? (
+            <>
+              <div className="studio-doc-tools">
+                <button
+                  className="studio-icon-btn"
+                  aria-label="Предыдущий слайд"
+                  onClick={() => show(index - 1)}
+                  disabled={!index}
+                >
+                  <Icon name="previous" />
+                </button>
+                <select
+                  className="version-slide"
+                  aria-label="Слайд версии"
+                  value={index}
+                  onChange={(event) => show(Number(event.target.value))}
+                >
+                  {active.deck.slides.map((s, i) => (
+                    <option key={s.id} value={i}>
+                      {i + 1}. {s.title || templateName[s.kind]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="studio-icon-btn"
+                  aria-label="Следующий слайд"
+                  onClick={() => show(index + 1)}
+                  disabled={index === active.deck.slides.length - 1}
+                >
+                  <Icon name="next" />
+                </button>
+              </div>
+              <div className="version-preview" key={revision + "." + index}>
+                <Canvas slide={slide} />
+                {slide.kind === "question" && slide.correct !== undefined && (
+                  <p>
+                    Верный ответ —{" "}
+                    <InlineMath text={slide.options?.[slide.correct]} />.{" "}
+                    <InlineMath text={slide.explanation} />
+                  </p>
+                )}
+              </div>
+              <div className="studio-doc-tools">
+                <button
+                  className="studio-btn"
+                  disabled={busy}
+                  onClick={() => {
+                    wait(true);
+                    void restore(active.revision)
+                      .catch((e) => warn(e.message))
+                      .finally(() => wait(false));
+                  }}
+                >
+                  Восстановить
+                </button>
+                <button
+                  className="studio-btn primary"
+                  disabled={busy}
+                  onClick={() =>
+                    copy({
+                      ...active.deck,
+                      title: (
+                        active.deck.title +
+                        " · v" +
+                        active.revision
+                      ).slice(0, 160),
+                    })
+                  }
+                >
+                  Открыть копию
+                </button>
+              </div>
+            </>
+          ) : (
+            <p role="status">Загрузка версии…</p>
+          )}
+        </div>
+      </div>
     </Modal>
   );
 }
-
 export function Access({
   close,
   enter,
@@ -414,6 +553,14 @@ export function Access({
             onChange={(e) => setValue(e.target.value)}
           />
         </label>
+        <details>
+          <summary>Где взять ключ?</summary>
+          <p>
+            Ключ выдаёт администратор сайта. При первом запуске сервера он
+            сохраняется в файле <code>/lectures/editor.key</code> контейнера
+            classroom.
+          </p>
+        </details>
         {error && <p role="alert">{error}</p>}
         <button className="studio-btn primary" disabled={!value.trim() || busy}>
           Продолжить
@@ -427,8 +574,9 @@ export function FileDeck({
   close,
 }: Close & { create: (d: Deck) => void }) {
   const [title, rename] = useState("");
+  const [category, group] = useState("Лекции");
   return (
-    <Modal title="Новая лекция" close={close}>
+    <Modal title="Новая лекция" close={close} wide>
       <form
         className="access-form"
         onSubmit={(event) => {
@@ -455,6 +603,41 @@ export function FileDeck({
           Создать
         </button>
       </form>
+      <div className="model-filters">
+        <h3>Из шаблона</h3>
+        {["Лекции", "Тесты"].map((t) => (
+          <button
+            className="studio-btn"
+            key={t}
+            aria-pressed={category === t}
+            onClick={() => group(t)}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      <div className="template-decks">
+        {templates
+          .filter((t) => t.category === category)
+          .map((t) => (
+            <button
+              className="template-deck"
+              key={t.id}
+              onClick={() => {
+                const deck = t.create();
+                create(title.trim() ? { ...deck, title: title.trim() } : deck);
+              }}
+            >
+              {category === "Лекции" ? (
+                <LectureCover id={Number(t.id.split("/")[1])} title={t.title} />
+              ) : (
+                <Thumb slide={{ ...blankSlide("question"), title: t.title }} />
+              )}
+              <span>{t.title}</span>
+              <small>Слайдов — {t.count}</small>
+            </button>
+          ))}
+      </div>
     </Modal>
   );
 }

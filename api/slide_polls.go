@@ -52,7 +52,7 @@ func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string
 			continue
 		}
 		p.order = append(p.order, questionName{page.ID, page.Title})
-		p.questions[page.ID] = question{ID: page.ID, Prompt: page.Title, Text: page.Text, Formula: page.Formula, Options: page.Options, Correct: *page.Correct, Explanation: page.Explanation}
+		p.questions[page.ID] = question{ID: page.ID, Prompt: page.Title, Text: page.Text, Formula: page.Formula, Extras: page.Extras, Options: page.Options, Correct: *page.Correct, Explanation: page.Explanation}
 	}
 	for len(p.codes) < in.Tickets {
 		code := strings.ToUpper(randomHex(6))
@@ -69,42 +69,87 @@ func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string
 	return c.create(command{ModelID: "lecture", QuestionID: in.SlideID, Parameters: map[string]json.RawMessage{}, RequestID: &in.RequestID}, c.peer(r), now, p)
 }
 
-// Published practice is independent of classroom results. Never accept a score.
+// Public practice and classroom tallies are intentionally separate.
+type studentAnswer struct {
+	SlideID string `json:"slideId"`
+	Choice  *int   `json:"choice"`
+}
+type practiceResult struct {
+	SlideID     string `json:"slideId"`
+	IsCorrect   bool   `json:"isCorrect"`
+	Answer      int    `json:"answer"`
+	Explanation string `json:"explanation"`
+}
+
 func (s *slideStore) check(w http.ResponseWriter, r *http.Request, id string) (any, error) {
 	var in struct {
-		Revision int    `json:"revision"`
-		SlideID  string `json:"slideId"`
-		Choice   *int   `json:"choice"`
+		Revision int `json:"revision"`
+		studentAnswer
 	}
 	if err := slideBody(w, r, &in); err != nil {
 		return nil, err
 	}
-	s.mu.RLock()
-	v, err := s.public(id)
-	s.mu.RUnlock()
+	out, err := s.grade(id, in.Revision, []studentAnswer{in.studentAnswer}, false)
 	if err != nil {
 		return nil, err
 	}
-	if in.Revision != v.Revision {
+	return out[0], nil
+}
+func (s *slideStore) attempt(w http.ResponseWriter, r *http.Request, id string) (any, error) {
+	var in struct {
+		Revision int             `json:"revision"`
+		Answers  []studentAnswer `json:"answers"`
+	}
+	if err := slideBody(w, r, &in); err != nil {
+		return nil, err
+	}
+	return s.grade(id, in.Revision, in.Answers, true)
+}
+func (s *slideStore) grade(id string, rev int, answers []studentAnswer, all bool) ([]practiceResult, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	v, err := s.public(id)
+	if err != nil {
+		return nil, err
+	}
+	if rev != v.Revision {
 		return nil, apiError{409, "Лекция обновлена. Перезагрузите страницу."}
 	}
+	if !all && v.Deck.Feedback == "end" {
+		return nil, apiError{409, "Разбор откроется после завершения теста."}
+	}
+	items := map[string]slide{}
 	for _, p := range v.Deck.Slides {
-		if p.Kind != "question" || p.ID != in.SlideID {
-			continue
+		if p.Kind == "question" {
+			items[p.ID] = p
 		}
-		if in.Choice == nil || *in.Choice < 0 || *in.Choice >= len(p.Options) || p.Correct == nil {
+	}
+	if len(answers) == 0 || all && len(answers) != len(items) {
+		return nil, apiError{400, "Ответьте на все вопросы."}
+	}
+	c := s.classroom
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.expire(c.now())
+	out := make([]practiceResult, 0, len(answers))
+	for _, a := range answers {
+		p, ok := items[a.SlideID]
+		if !ok {
+			if !all {
+				return nil, apiError{404, "Вопрос не найден."}
+			}
+			return nil, apiError{400, "Проверьте список вопросов."}
+		}
+		delete(items, a.SlideID)
+		if a.Choice == nil || *a.Choice < 0 || *a.Choice >= len(p.Options) || p.Correct == nil {
 			return nil, apiError{400, "Выберите один вариант."}
 		}
-		c := s.classroom
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		c.expire(c.now())
 		for _, room := range c.rooms {
 			if room.poll != nil && !room.revealed && room.poll.id == id && room.questionID == p.ID {
 				return nil, apiError{409, "Идёт голосование. Дождитесь разбора."}
 			}
 		}
-		return map[string]any{"isCorrect": *in.Choice == *p.Correct, "explanation": p.Explanation}, nil
+		out = append(out, practiceResult{SlideID: p.ID, IsCorrect: *a.Choice == *p.Correct, Answer: *p.Correct, Explanation: p.Explanation})
 	}
-	return nil, apiError{404, "Вопрос не найден."}
+	return out, nil
 }

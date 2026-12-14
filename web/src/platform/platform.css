@@ -381,6 +381,7 @@
 }
 .section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
@@ -511,9 +512,6 @@
   justify-content: space-between;
   gap: 25px;
   align-items: flex-start;
-}
-.lesson-title > .button {
-  flex-shrink: 0;
 }
 .lesson-toc {
   display: flex;
@@ -1072,6 +1070,7 @@
       visibility 0.18s;
   }
   .platform .sidebar.is-open {
+    transition:transform 0.18s;
     transform: translateX(0);
     visibility: visible;
   }
@@ -1242,9 +1241,6 @@
   }
   .lesson-title {
     gap: 0;
-  }
-  .lesson-title > .button {
-    margin-bottom: 20px;
   }
   .lesson-end {
     flex-wrap: wrap;
@@ -1462,6 +1458,27 @@
 }
 .lesson-show-link {
   margin-bottom: 20px;
+  align-items: center;
+}
+.lesson-show-link .context-assistant {
+  margin: 0;
+}
+.platform .lesson-show-link > .button:first-child {
+  color: #141221;
+  background: #b6a5ff;
+}
+.platform .lesson-show-link > .button:first-child:hover {
+  background: #cdc2ff;
+}
+.platform .lesson-show-link > .button[aria-pressed] {
+  background: transparent;
+  border-color: transparent;
+  color: #cabbfe;
+}
+@media (max-width: 500px) {
+  .lesson-show-link {gap: 6px}
+  .platform .lesson-show-link .button {font-size:13px;padding:8px 10px}
+  .section-heading {gap:10px}
 }
 .platform.projector-mode .sidebar,
 .platform.projector-mode .platform-header,

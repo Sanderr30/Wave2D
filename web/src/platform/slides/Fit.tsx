@@ -1,0 +1,126 @@
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+  type ReactNode,
+} from "react";
+
+// Use logical (unzoomed) sheet dimensions. Animation, late fonts, revealed text
+// and moving blocks can all change the required height without a window resize.
+export function useFit(
+  stage: RefObject<HTMLDivElement | null>,
+  sheet: RefObject<HTMLDivElement | null>,
+) {
+  const [size, set] = useState({
+    width: 1000,
+    height: 563,
+    available: 1000,
+    room: 563,
+  });
+  useLayoutEffect(() => {
+    const el = stage.current!,
+      page = sheet.current!;
+    function update() {
+      const css = getComputedStyle(el);
+      const available = Math.max(
+        1,
+        Math.floor(
+          el.clientWidth -
+            parseFloat(css.paddingLeft) -
+            parseFloat(css.paddingRight),
+        ) - 1,
+      );
+      const room = Math.max(
+        1,
+        Math.floor(
+          el.clientHeight -
+            parseFloat(css.paddingTop) -
+            parseFloat(css.paddingBottom),
+        ) - 2,
+      );
+      const width = available < 670 ? available : 1000;
+      const height = Math.max(1, page.offsetHeight);
+      set((old) =>
+        old.available === available &&
+        old.room === room &&
+        old.width === width &&
+        old.height === height
+          ? old
+          : { available, room, width, height },
+      );
+    }
+    update();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    });
+    observer.observe(el);
+    observer.observe(page);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [stage, sheet]);
+  const wide = size.available / size.width;
+  const fit = Math.min(wide, size.room / size.height);
+  const narrow = size.available < 670;
+  return {
+    width: size.width,
+    fit,
+    narrow,
+    auto: narrow ? 1 : Math.max(Math.min(wide, 0.7), fit),
+  };
+}
+
+export function Screen({
+  children,
+  review = false,
+}: {
+  children: ReactNode;
+  review?: boolean;
+}) {
+  const stage = useRef<HTMLDivElement>(null),
+    sheet = useRef<HTMLDivElement>(null);
+  const { width, auto, fit, narrow } = useFit(stage, sheet);
+  const [showAll, change] = useState(false);
+  const zoom = showAll ? fit : review ? Math.min(1, auto) : auto;
+  return (
+    <div className="screen-frame">
+      <div ref={stage} className="studio-stage">
+        <div
+          ref={sheet}
+          className="display-sheet"
+          style={{
+            width,
+            zoom,
+            minHeight: !narrow && !review ? (width * 9) / 16 : undefined,
+          }}
+        >
+          {children}
+        </div>
+      </div>
+      {!review && (auto > fit + 0.01 || showAll) && (
+        <button
+          aria-label={showAll ? "Читать крупнее" : "Весь слайд"}
+          title={showAll ? "Читать крупнее" : "Весь слайд"}
+          className="studio-icon-btn fit-screen"
+          onClick={() => change((v) => !v)}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            width="18"
+            height="18"
+            aria-hidden="true"
+          >
+            <path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M8 9h8v6H8z" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+}

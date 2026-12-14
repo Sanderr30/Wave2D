@@ -38,10 +38,18 @@ type slide struct {
 	Options     []string                   `json:"options,omitempty"`
 	Correct     *int                       `json:"correct,omitempty"`
 	Explanation string                     `json:"explanation,omitempty"`
+	Visual      string                     `json:"visual,omitempty"`
+	Reveal      bool                       `json:"reveal,omitempty"`
+	NoTitle     bool                       `json:"noTitle,omitempty"`
+	NoText      bool                       `json:"noText,omitempty"`
+	NoArt       bool                       `json:"noArt,omitempty"`
+	Extras      []slideExtra               `json:"extras,omitempty"`
+	Layout      map[string]blockBox        `json:"layout,omitempty"`
 }
 type deck struct {
-	Title  string  `json:"title"`
-	Slides []slide `json:"slides"`
+	Title    string  `json:"title"`
+	Slides   []slide `json:"slides"`
+	Feedback string  `json:"feedback,omitempty"`
 }
 type deckMeta struct {
 	ID        string `json:"id"`
@@ -71,6 +79,8 @@ type slideStore struct {
 	key       [32]byte
 	classroom *classroom
 	graphs    map[string]model
+	visuals   map[string]bool
+	builtins  map[string]bool
 }
 
 func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, error) {
@@ -97,6 +107,17 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 		return nil, errors.New("WAVE2D_EDITOR_KEY must contain 24 to 256 non-space characters")
 	}
 	s.key = sha256.Sum256([]byte(key))
+	s.visuals = make(map[string]bool)
+	for _, v := range c.Visuals {
+		s.visuals[v] = true
+	}
+	s.builtins = make(map[string]bool)
+	for _, id := range c.Lectures {
+		s.builtins["lecture/"+id] = true
+	}
+	for _, q := range c.Practice {
+		s.builtins["practice/"+q.ID] = true
+	}
 	for _, g := range c.Experiments {
 		controls := map[string]control{}
 		for _, k := range g.Controls {
@@ -108,6 +129,9 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 }
 
 func (s *slideStore) validate(d deck, complete bool) error {
+	if d.Feedback != "" && d.Feedback != "each" && d.Feedback != "end" {
+		return apiError{400, "Выберите время проверки ответов."}
+	}
 	if len(d.Slides) < 1 || len(d.Slides) > 60 || utf8.RuneCountInString(d.Title) > 160 {
 		return apiError{400, "Допустимы 1–60 слайдов и название до 160 символов."}
 	}
@@ -121,6 +145,9 @@ func (s *slideStore) validate(d deck, complete bool) error {
 			return bad("Проверьте идентификатор слайда.")
 		}
 		seen[p.ID] = true
+		if err := s.checkBlocks(p, complete); err != "" {
+			return bad(err)
+		}
 		maxTitle := 300
 		if p.Kind == "question" {
 			maxTitle = 1000
@@ -136,7 +163,7 @@ func (s *slideStore) validate(d deck, complete bool) error {
 		}
 		switch p.Kind {
 		case "text", "cover":
-			if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" {
+			if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" && p.Visual == "" && !p.hasExtraContent() {
 				return bad("Заполните или удалите пустой слайд.")
 			}
 		case "experiment":
@@ -347,37 +374,10 @@ func (s *slideStore) save(id string, c deckChange) (deckVersion, error) {
 		}
 	}
 	v := deckVersion{deckMeta: meta, Deck: c.Deck, Mutation: c.Mutation, Digest: digest}
-	if err = os.MkdirAll(dir, 0700); err != nil {
+	if err = writeVersion(dir, versionPath(dir, rev), v); err != nil {
 		return v, err
 	}
-	f, err := os.CreateTemp(dir, ".saving-*")
-	if err != nil {
-		return v, err
-	}
-	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(v)
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return v, err
-	}
-	if err = os.Rename(f.Name(), versionPath(dir, rev)); err != nil {
-		return v, err
-	}
-	if parent, e := os.Open(dir); e == nil {
-		_ = parent.Sync()
-		_ = parent.Close()
-	}
-	for len(prior) >= keepVersions {
-		if prior[0] != published {
-			_ = os.Remove(versionPath(dir, prior[0]))
-		}
-		prior = prior[1:]
-	}
+	trimVersions(dir, prior, published)
 	return v, nil
 }
 
@@ -431,7 +431,7 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 	}
 	parts := strings.Split(path, "/")
-	private := parts[0] == "editor"
+	private := parts[0] == "editor" || parts[0] == "editor-courses"
 	if private {
 		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		digest := sha256.Sum256([]byte(key))
@@ -440,6 +440,9 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 	}
 	missing := apiError{404, "Страница не найдена."}
+	if parts[0] == "courses" || parts[0] == "editor-courses" {
+		return s.courseRequest(w, r, parts, private)
+	}
 	if !private && parts[0] != "public" {
 		return nil, missing
 	}
@@ -465,6 +468,9 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 		if !private && parts[2] == "check" {
 			return s.check(w, r, id)
+		}
+		if !private && parts[2] == "attempt" {
+			return s.attempt(w, r, id)
 		}
 	}
 	if r.Method != "GET" {
@@ -514,4 +520,42 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		v.Deck.Slides[i].Explanation = ""
 	}
 	return v, nil
+}
+
+func writeVersion(dir, path string, v any) error {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".saving-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	err = json.NewEncoder(f).Encode(v)
+	if err == nil {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	if err = os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	if parent, e := os.Open(dir); e == nil {
+		_ = parent.Sync()
+		_ = parent.Close()
+	}
+	return nil
+}
+
+func trimVersions(dir string, prior []int, published int) {
+	for len(prior) >= keepVersions {
+		if prior[0] != published {
+			_ = os.Remove(versionPath(dir, prior[0]))
+		}
+		prior = prior[1:]
+	}
 }

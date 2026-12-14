@@ -1,17 +1,19 @@
-import { LecturePoll, PresentationLaunch, hasLecturePoll } from "./LecturePoll";
+import { LecturePoll, PresentationLaunch } from "./LecturePoll";
 import { Classroom } from "./Classroom";
 import { sourceFigures } from "./sourceRefinements";
 import { SourceFigure } from "./SourceFigure";
 import { AssistantPanel, HostSessionContext } from "./AssistantPanel";
 import { referenceContext, topicContext } from "./assistantContext";
-import { Home, Program, SourceLesson, Credits } from "./CoursePages";
+import { Program, SourceLesson, Credits } from "./CoursePages";
 import { TeacherMaterials } from "./TeacherMaterials";
+import { Courses, Presentations } from "./slides/Catalog";
+import { Manage } from "./slides/Manage";
 import { Editor } from "./slides/Editor";
 import { PublishedDeck } from "./slides/Show";
 import { Practice } from "./Practice";
 import {
   searchLectures,
-  useStudyAvailable,
+  useStudyCapabilities,
   type LectureSearchResult,
 } from "./study";
 import { sourcesForTopic, sourceHref } from "./syllabus";
@@ -37,6 +39,7 @@ import {
   course,
   groups,
   searchCourse,
+  matchTerms,
   relatedExperiments,
   controlExamples,
 } from "./course";
@@ -79,6 +82,9 @@ export function Mark({ name = "book" }: { name?: string }) {
 }
 const pageTitles = new Map([
   ["author", "Редактор лекций"],
+  ["lecture", "Интерактивная тема"],
+  ["manage", "Управление курсами"],
+  ["show", "Показ лекции"],
   ["deck", "Лекция"],
   ["teacher", "Материалы преподавателя"],
   ["classroom", "Задание для аудитории"],
@@ -89,9 +95,10 @@ const pageTitles = new Map([
   ["credits", "Источники"],
   ["sandbox", "Песочница"],
   ["lab", "Лаборатория"],
-  ["reference", "ИИ-справочник"],
+  ["reference", "Поиск по курсу"],
   ["saved", "Сохранённое"],
-  ["presentations", "Режим показа"],
+  ["presentations", "Презентации"],
+  ["course", "Курсы"],
 ]);
 
 export function Platform({ hash }: { hash: string }) {
@@ -119,6 +126,27 @@ export function Platform({ hash }: { hash: string }) {
     parts = path.split("/"),
     active = parts[0] || "course";
   const title = pageTitles.get(active) ?? "Курс физики";
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  function closeMenu() {
+    setMenu(false);
+    requestAnimationFrame(() => toggleButton.current?.focus());
+  }
+  useEffect(() => {
+    if (!menu) return;
+    const frame = requestAnimationFrame(() =>
+      closeButton.current?.focus({ preventScroll: true }),
+    );
+    const desktop = window.matchMedia("(min-width: 901px)");
+    const resize = () => {
+      if (desktop.matches) setMenu(false);
+    };
+    desktop.addEventListener("change", resize);
+    return () => {
+      cancelAnimationFrame(frame);
+      desktop.removeEventListener("change", resize);
+    };
+  }, [menu]);
   useEffect(() => {
     let alive = true;
     emitHostEvent({ type: "wave2d.ready" });
@@ -185,19 +213,23 @@ export function Platform({ hash }: { hash: string }) {
   }, [path, title]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(false);
+      if (event.key === "Escape" && menu) closeMenu();
       if (
-        active !== "author" &&
+        !["author", "show", "manage", "deck", "classroom"].includes(active) &&
+        !(active === "practice" && parts[1]) &&
+        !document.querySelector("dialog[open]") &&
         (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "k"
+        event.code === "KeyK"
       ) {
         event.preventDefault();
+        setMenu(false);
         window.location.hash = "reference";
+        document.getElementById("course-query")?.focus();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [active]);
+  }, [active, menu, path]);
   const complete = (id: number) => {
     if (!progressReady) return;
     const next = completed.includes(id)
@@ -227,11 +259,35 @@ export function Platform({ hash }: { hash: string }) {
         : "Браузер запретил локальное хранение. Демо-вход действует до обновления страницы.",
     );
   };
+  if (active === "manage")
+    return (
+      <main className="platform studio-mode">
+        <Manage add={new URLSearchParams(query).get("add") ?? undefined} />
+      </main>
+    );
+  if (active === "show")
+    return (
+      <main className="platform studio-mode projector-mode">
+        {" "}
+        <LectureShow
+          key={parts[1]}
+          id={Number(parts[1])}
+          step={Number(parts[2] ?? 0)}
+          poll={new URLSearchParams(query).get("poll") === "1"}
+        />
+      </main>
+    );
+  if (active === "practice" && parts[1])
+    return (
+      <main className="platform studio-mode">
+        <Practice id={parts[1]} />
+      </main>
+    );
   if (active === "author" || active === "deck")
     return (
       <main className="platform studio-mode">
         {active === "author" ? (
-          <Editor />
+          <Editor query={query} />
         ) : (
           <PublishedDeck
             key={path}
@@ -242,7 +298,12 @@ export function Platform({ hash }: { hash: string }) {
       </main>
     );
   return (
-    <div className={`platform ${active === "show" ? "projector-mode" : ""}`}>
+    <div
+      className={
+        "platform" +
+        (active === "classroom" && parts[1] ? " audience-page" : "")
+      }
+    >
       <a
         className="skip-link"
         href="#platform-main"
@@ -253,7 +314,13 @@ export function Platform({ hash }: { hash: string }) {
       >
         К содержимому
       </a>
-      <aside className={`sidebar ${menu ? "is-open" : ""}`}>
+      <aside
+        id="course-menu"
+        onClick={(e) => {
+          if ((e.target as Element).closest("a")) setMenu(false);
+        }}
+        className={`sidebar ${menu ? "is-open" : ""}`}
+      >
         <a className="platform-brand" href="#course">
           <span className="brand-emblem">∿</span>
           <strong>Wave2D</strong>
@@ -262,7 +329,8 @@ export function Platform({ hash }: { hash: string }) {
         <button
           className="mobile-close icon-btn"
           aria-label="Закрыть меню"
-          onClick={() => setMenu(false)}
+          ref={closeButton}
+          onClick={closeMenu}
         >
           <Mark name="close" />
         </button>
@@ -271,22 +339,23 @@ export function Platform({ hash }: { hash: string }) {
           onClick={() => {
             window.location.hash = "reference";
             setMenu(false);
+            requestAnimationFrame(() =>
+              document.getElementById("course-query")?.focus(),
+            );
           }}
         >
           <Mark name="search" />
           <span>Найти в курсе</span>
-          <kbd>⌘ K</kbd>
+          <kbd aria-hidden="true">
+            {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}
+          </kbd>
         </button>
-        <div className="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
         <nav aria-label="Основная навигация">
           {[
-            ["course", "book", "Главная"],
-            ["program", "grid", "Программа курса"],
-            ["sandbox", "lab", "Песочницы"],
-            ["lab", "lab", "Графики"],
+            ["course", "book", "Курсы"],
+            ["presentations", "play", "Презентации"],
+            ["sandbox", "lab", "Опыты"],
             ["practice", "check", "Самопроверка"],
-            ["author", "edit", "Редактор лекций"],
-            ["reference", "search", "ИИ-справочник"],
             ["saved", "save", "Сохранённое"],
           ].map(([href, icon, label]) => (
             <a
@@ -294,10 +363,15 @@ export function Platform({ hash }: { hash: string }) {
               href={`#${href}`}
               className={
                 active === href ||
-                (href === "program" &&
-                  ["lecture", "materials", "topics", "teacher"].includes(
-                    active,
-                  ))
+                (href === "sandbox" && active === "lab") ||
+                (href === "course" &&
+                  [
+                    "lecture",
+                    "materials",
+                    "topics",
+                    "teacher",
+                    "program",
+                  ].includes(active))
                   ? "selected"
                   : ""
               }
@@ -305,35 +379,31 @@ export function Platform({ hash }: { hash: string }) {
             >
               <Mark name={icon} />
               <span>{label}</span>
-              {href === "program" && <small>16</small>}
             </a>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <a href="#presentations">
-            <Mark name="play" /> Режим показа
+          <a href="#credits">
+            <Mark name="grid" />
+            Источники и авторство
           </a>
-          <div className="local-note">
-            <span className="local-symbol">◉</span>
-            <span>
-              Ваше рабочее пространство
-              <small>Результаты хранятся на устройстве</small>
-            </span>
-          </div>
         </div>
       </aside>
       {menu && (
         <button
           className="sidebar-scrim"
           aria-label="Закрыть навигацию"
-          onClick={() => setMenu(false)}
+          onClick={closeMenu}
         />
       )}
-      <div className="platform-body">
+      <div className="platform-body" inert={menu}>
         <header className="platform-header">
           <button
             className="mobile-toggle icon-btn"
             aria-label="Открыть меню"
+            ref={toggleButton}
+            aria-controls="course-menu"
+            aria-expanded={menu}
             onClick={() => setMenu(true)}
           >
             <Mark name="menu" />
@@ -346,41 +416,46 @@ export function Platform({ hash }: { hash: string }) {
           <a href="#author" className="header-action editor-shortcut">
             <Mark name="edit" /> Редактор
           </a>
-          <a
-            className="header-action"
-            aria-label="Показать лекцию"
-            href="#presentations"
-          >
-            <Mark name="play" />
-            <span>Показать лекцию</span>
-          </a>
         </header>
         <HostSessionContext.Provider value={session}>
           <main id="platform-main" tabIndex={-1} className="platform-main">
-            {!["show", "classroom", "author"].includes(active) && (
-              <HostTools
-                lessonId={active === "lecture" ? Number(parts[1]) : undefined}
-                session={session}
-                onDemoToggle={demoEnabled ? toggleDemo : undefined}
-              />
-            )}
+            {active !== "classroom" &&
+              (!demoEnabled ||
+                ["program", "lecture", "topics"].includes(active)) && (
+                <HostTools
+                  lessonId={active === "lecture" ? Number(parts[1]) : undefined}
+                  session={session}
+                  onDemoToggle={demoEnabled ? toggleDemo : undefined}
+                />
+              )}
             {hostStatus &&
               !["show", "classroom", "author"].includes(active) && (
                 <p role="status" className="host-status">
                   {hostStatus} Результаты доступны на этом устройстве.
                 </p>
               )}
+            {(active === "sandbox" || active === "lab") &&
+              !parts[1] &&
+              !query && (
+                <nav className="catalog-switch" aria-label="Вид опытов">
+                  <a
+                    aria-current={active === "sandbox" ? "page" : undefined}
+                    href="#sandbox"
+                  >
+                    Интерактивные опыты
+                  </a>
+                  <a
+                    aria-current={active === "lab" ? "page" : undefined}
+                    href="#lab"
+                  >
+                    Графики
+                  </a>
+                </nav>
+              )}
             {active === "teacher" ? (
               <TeacherMaterials key={path} page={active} id={parts[1]} />
-            ) : active === "show" ? (
-              <LectureShow
-                key={parts[1]}
-                id={Number(parts[1])}
-                step={Number(parts[2] ?? 0)}
-                poll={new URLSearchParams(query).get("poll") === "1"}
-              />
             ) : active === "course" ? (
-              <Home />
+              <Courses id={parts[1]} />
             ) : active === "program" ? (
               <Program
                 completed={completed}
@@ -452,11 +527,6 @@ export function Platform({ hash }: { hash: string }) {
             )}
           </main>
         </HostSessionContext.Provider>
-        <footer className="platform-footer">
-          <span>Wave2D · Физика через эксперимент</span>
-          <a href="#author">Для преподавателя</a>
-          <a href="#credits">Источники и авторство</a>
-        </footer>
       </div>
     </div>
   );
@@ -562,20 +632,24 @@ function LessonPage({
           <h1>{lesson.title}</h1>
           <p className="page-description">{lesson.summary}</p>
         </div>
-        <button className="button" onClick={() => setPresent((v) => !v)}>
-          <Mark name="play" />
-          {present ? "Обычный режим" : "Крупный текст"}
-        </button>
       </div>
       <div className="button-row lesson-show-link">
         <PresentationLaunch id={id} />
         <LecturePoll key={id} id={id} />
+        <button
+          className="button"
+          aria-pressed={present}
+          onClick={() => setPresent((v) => !v)}
+        >
+          <strong aria-hidden="true">Aa</strong>
+          {present ? "Обычный режим" : "Крупный текст"}
+        </button>
+        <AssistantPanel
+          key={`assistant-${id}`}
+          getContext={() => topicContext(id)}
+          label="Вопрос ИИ-помощнику"
+        />
       </div>
-      <AssistantPanel
-        key={`assistant-${id}`}
-        getContext={() => topicContext(id)}
-        label="Вопрос ИИ-помощнику"
-      />
       <nav className="lesson-toc" aria-label="Содержание лекции">
         {lesson.sections.map((s, i) => (
           <a key={s.title} href={`#lecture/${id}?section=${i}`}>
@@ -763,6 +837,10 @@ function Laboratory({ id, runId }: { id?: string; runId: string | null }) {
       </>
     );
   }
+  const matches = matchTerms(filter);
+  const filtered = experiments.filter((e) =>
+    matches([e.title, e.description, e.category].join(" ")),
+  );
   return (
     <>
       <div className="eyebrow purple">СВОБОДНЫЙ ЭКСПЕРИМЕНТ</div>
@@ -778,30 +856,19 @@ function Laboratory({ id, runId }: { id?: string; runId: string | null }) {
         onChange={(event) => setFilter(event.target.value)}
       />
       <div className="lab-grid">
-        {experiments
-          .filter((e) =>
-            `${e.title} ${e.category}`
-              .toLowerCase()
-              .includes(filter.toLowerCase()),
-          )
-          .map((e) => (
-            <a className="lab-card" key={e.id} href={`#lab/${e.id}`}>
-              <div className="lab-card-icon">
-                <Mark name="lab" />
-              </div>
-              <span className="topic-label">{e.category}</span>
-              <h2>{e.title}</h2>
-              <p>{e.description}</p>
-              <span className="lab-card-meta">График · Сравнение · CSV</span>
-            </a>
-          ))}
+        {filtered.map((e) => (
+          <a className="lab-card" key={e.id} href={`#lab/${e.id}`}>
+            <div className="lab-card-icon">
+              <Mark name="lab" />
+            </div>
+            <span className="topic-label">{e.category}</span>
+            <h2>{e.title}</h2>
+            <p>{e.description}</p>
+            <span className="lab-card-meta">График · Сравнение · CSV</span>
+          </a>
+        ))}
       </div>
-      {experiments.every(
-        (e) =>
-          !`${e.title} ${e.category}`
-            .toLowerCase()
-            .includes(filter.toLowerCase()),
-      ) && (
+      {!filtered.length && (
         <div className="empty-state">
           Эксперимент не найден. Попробуйте другое название.
         </div>
@@ -815,38 +882,58 @@ type ReferenceSearch =
   | { status: "error"; message: string };
 
 function Reference() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState<string>(() =>
+    typeof history.state?.wave2dSearch === "string"
+      ? history.state.wave2dSearch.slice(0, 500)
+      : "",
+  );
   const [search, setSearch] = useState<ReferenceSearch>({ status: "idle" });
   const input = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
-  const available = useStudyAvailable(true, "searchAvailable");
+  const { searchAvailable: available, available: assistant } =
+    useStudyCapabilities();
+  const hostAssistant =
+    !!hostConfig().assistant && !!(window.wave2dHost || hostConfig().apiBase);
+  const [semantic, mode] = useState(false);
   const aiResults = search.status === "success";
   const results: (LectureSearchResult & { experiment?: string })[] = aiResults
     ? search.results
-    : searchCourse(query).map(({ lesson, section, index }) => ({
-        href: `#lecture/${lesson.id}?section=${index}`,
-        title: section.title,
-        label: `${lesson.group} · Тема ${lesson.id}`,
-        text: section.text,
-        formula: section.formula,
-        experiment: lesson.experiment,
-      }));
+    : semantic || !query.trim()
+      ? []
+      : searchCourse(query).map(({ lesson, section, index }) => ({
+          href: `#lecture/${lesson.id}?section=${index}`,
+          title: section.title,
+          label: `${lesson.group} · Тема ${lesson.id}`,
+          text: section.text,
+          formula: section.formula,
+          experiment: lesson.experiment,
+        }));
 
   useEffect(() => {
     input.current?.focus();
     return () => request.current?.abort();
   }, []);
 
-  const editQuery = (value: string) => {
+  const editQuery = (value: string, ai = semantic) => {
     request.current?.abort();
     setSearch({ status: "idle" });
     setQuery(value);
+    // Keep only literal keyword searches in this history entry. Never
+    // resubmit an AI request when a student goes back from a result.
+    try {
+      history.replaceState(
+        { ...history.state, wave2dSearch: ai ? "" : value },
+        "",
+      );
+    } catch {
+      /* Optional history */
+    }
   };
 
   const submitSearch = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = query.trim();
-    if (!available || !text || search.status === "pending") return;
+    if (!semantic || !available || !text || search.status === "pending") return;
     const controller = new AbortController();
     request.current = controller;
     setSearch({ status: "pending" });
@@ -870,19 +957,31 @@ function Reference() {
 
   return (
     <>
-      <div className="eyebrow purple">МАТЕРИАЛЫ КУРСА</div>
       <div className="reference-heading">
-        <h1>ИИ-справочник</h1>
-        <AssistantPanel
-          getContext={(question) => referenceContext(question, query)}
-        />
+        <h1>Поиск по курсу</h1>
       </div>
-      <p className="page-description">
-        Ищите определения по термину. ИИ-поиск подбирает разделы лекций по
-        описанию явления.
-      </p>
+      {available && (
+        <div className="catalog-switch" role="group" aria-label="Режим поиска">
+          {[false, true].map((ai) => (
+            <button
+              type="button"
+              key={String(ai)}
+              aria-pressed={semantic === ai}
+              onClick={() => {
+                if (semantic !== ai) {
+                  mode(ai);
+                  editQuery(query, ai);
+                }
+                input.current?.focus();
+              }}
+            >
+              {ai ? "По смыслу с ИИ" : "По словам"}
+            </button>
+          ))}
+        </div>
+      )}
       <form
-        className="reference-search-form"
+        className={"reference-search-form" + (semantic ? "" : " lexical")}
         role="search"
         onSubmit={submitSearch}
       >
@@ -890,8 +989,9 @@ function Reference() {
           <Mark name="search" />
           <input
             ref={input}
+            id="course-query"
             aria-label="Поиск по материалам курса"
-            placeholder="Например, как частица проходит через барьер?"
+            placeholder={semantic ? "Вопрос по курсу" : "Термин или тема"}
             maxLength={500}
             value={query}
             onChange={(event) => editQuery(event.target.value)}
@@ -910,33 +1010,63 @@ function Reference() {
             </button>
           )}
         </div>
-        <button
-          className="button primary"
-          type="submit"
-          disabled={!available || !query.trim() || search.status === "pending"}
-        >
-          ИИ-поиск
-        </button>
+        {semantic && (
+          <button
+            className="button primary"
+            type="submit"
+            disabled={
+              !available || !query.trim() || search.status === "pending"
+            }
+          >
+            Найти по смыслу
+          </button>
+        )}
       </form>
-      {query.trim() && !available && (
-        <p className="results-count">
-          ИИ-поиск недоступен. Можно искать по словам.
-        </p>
-      )}
       {search.status === "error" && (
         <p className="results-count assistant-error" role="alert">
           {search.message}
         </p>
       )}
+      {!query.trim() && (
+        <div className="search-samples">
+          {(semantic
+            ? [
+                "Почему меняется цвет тонкой плёнки?",
+                "Как частица проходит через барьер?",
+              ]
+            : ["Интерференция", "Магнитное поле", "Туннелирование"]
+          ).map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => {
+                editQuery(q);
+                input.current?.focus();
+              }}
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="results-count" role="status">
-        {search.status === "pending"
-          ? "Ищем по смыслу…"
-          : aiResults
-            ? `Найдено по смыслу: ${results.length}`
-            : query.trim()
-              ? `Найдено разделов: ${results.length}`
-              : `${results.length} разделов · ${course.length} тем`}
+        {semantic
+          ? search.status === "pending"
+            ? "Ищем по смыслу…"
+            : aiResults
+              ? "Найдено по смыслу — " + results.length
+              : ""
+          : query.trim()
+            ? "Найдено разделов — " + results.length
+            : ""}
       </p>
+      {((semantic && assistant && aiResults) ||
+        (hostAssistant && query.trim() && !available)) && (
+        <AssistantPanel
+          label="Обсудить с ИИ"
+          getContext={(question) => referenceContext(question, query)}
+        />
+      )}
       <div className="reference-list">
         {results.map(({ href, title, label, text, formula, experiment }) => (
           <article key={href}>
@@ -954,7 +1084,7 @@ function Reference() {
           </article>
         ))}
       </div>
-      {search.status !== "pending" && results.length === 0 && (
+      {query.trim() && (!semantic || aiResults) && results.length === 0 && (
         <div className="empty-state">
           <h2>Ничего не нашлось</h2>
           <p>
@@ -1138,35 +1268,6 @@ function Saved() {
           ))}
         </div>
       )}
-    </>
-  );
-}
-function Presentations() {
-  return (
-    <>
-      <h1>Показать лекцию</h1>
-      <p className="page-description">
-        Объяснения и интерактивные сцены в одной последовательности. Стрелки
-        переключают этапы, F открывает полный экран.
-      </p>
-      <div className="lecture-show-list">
-        {course.map((l) =>
-          hasLecturePoll(l.id) ? (
-            <div className="presentation-list-row" key={l.id}>
-              <div>
-                <span>{String(l.id).padStart(2, "0")}</span> {l.title}
-              </div>
-              <PresentationLaunch id={l.id} />
-            </div>
-          ) : (
-            <a href={`#show/${l.id}/0`} key={l.id}>
-              <span>{String(l.id).padStart(2, "0")}</span>
-              {l.title}
-              <small>Этапов: {teachingSteps[l.id].length}</small>
-            </a>
-          ),
-        )}
-      </div>
     </>
   );
 }

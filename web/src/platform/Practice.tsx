@@ -1,27 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { quizzes, quizById, gradeQuiz, type QuizSet } from "./quizData";
 import { generatePractice, useStudyAvailable } from "./study";
+import { Show } from "./slides/Show";
+import { quizDeck } from "./slides/templates";
+import { validId, problem, readDeck } from "./slides/deck";
 import { CourseIndex } from "./slides/CourseIndex";
 
-function Attempt({ quiz, generated }: { quiz: QuizSet; generated: boolean }) {
-  return (
-    <>
-      <div className="page-eyebrow">
-        <a href="#practice">Самопроверка</a>
-        <span>/</span>
-        <span>
-          {quiz.questions.length} вопроса{generated ? " · ИИ-вариант" : ""}
-        </span>
-      </div>
-      <h1>{quiz.title}</h1>
-      <p className="page-description">
-        Ответьте на вопросы, затем откройте разбор. Это тренировка, результат не
-        отправляется преподавателю.
-      </p>
-      <QuizForm quiz={quiz} href={quiz.href} topic={quiz.topic} />
-    </>
-  );
-}
 export function QuizForm({
   quiz,
   href,
@@ -150,6 +134,8 @@ function PracticeSet({ original }: { original: QuizSet }) {
     try {
       const questions = await generatePractice(original.id, controller.signal);
       if (!controller.signal.aborted) {
+        if (problem(readDeck(quizDeck({ ...original, questions }))))
+          throw new Error("Не удалось проверить новый вариант.");
         setAttempt((previous) => ({
           quiz: { ...original, questions },
           generation: previous.generation + 1,
@@ -166,22 +152,37 @@ function PracticeSet({ original }: { original: QuizSet }) {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
+  const from = new URLSearchParams(location.hash.split("?")[1]).get("course");
+  const back = from && validId.test(from) ? "course/" + from : "practice";
+  const deck = quizDeck(attempt.quiz);
+  if (attempt.generation) deck.title += " · ИИ-вариант";
   return (
-    <>
-      {available && (
-        <div className="practice-generation">
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() => void generate()}
-          >
-            {busy ? "Готовим вопросы…" : "Сгенерировать вариант"}
-          </button>
+    <Show
+      key={attempt.generation}
+      deck={deck}
+      session={attempt.generation ? undefined : "quiz." + original.id}
+      close={() => {
+        location.hash = back;
+      }}
+      exitLabel={from ? "К курсу" : "К тестам"}
+      modeChoice
+      tools={
+        <>
+          <a className="studio-link" href={original.href}>
+            Открыть опыт
+          </a>
+          {available && (
+            <button
+              className="studio-link"
+              disabled={busy}
+              onClick={() => void generate()}
+            >
+              {busy ? "Готовим вопросы…" : "Сгенерировать вариант"}
+            </button>
+          )}
           {attempt.generation > 0 && (
             <button
-              type="button"
-              className="text-button"
+              className="studio-link"
               disabled={busy}
               onClick={() => {
                 setAttempt({ quiz: original, generation: 0 });
@@ -191,15 +192,14 @@ function PracticeSet({ original }: { original: QuizSet }) {
               Вопросы из курса
             </button>
           )}
-          {error && <p role="alert">{error}</p>}
-        </div>
-      )}
-      <Attempt
-        key={attempt.generation}
-        quiz={attempt.quiz}
-        generated={attempt.generation > 0}
-      />
-    </>
+          {error && (
+            <span className="slide-error" role="alert">
+              {error}
+            </span>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -215,17 +215,17 @@ export function Practice({ id }: { id?: string }) {
     );
   return (
     <CourseIndex practice>
-      <h1>Что получилось в опыте?</h1>
+      <h1>Тесты по опытам</h1>
       <p className="page-description">
-        Короткие наборы вопросов по установкам. В каждом есть объяснение ответов
-        и возможность вернуться к эксперименту.
+        Выберите, когда смотреть разбор — после каждого вопроса или в конце
+        теста.
       </p>
       <div className="practice-grid">
         {quizzes.map((q) => (
           <a className="practice-card" key={q.id} href={`#practice/${q.id}`}>
             <span className="eyebrow">{q.questions.length} ВОПРОСА</span>
             <h2>{q.title}</h2>
-            <p>Предсказание, зависимость величин и условия модели.</p>
+            <span className="practice-start">Пройти тест →</span>
           </a>
         ))}
       </div>

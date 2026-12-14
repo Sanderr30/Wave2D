@@ -2,11 +2,8 @@ import { useEffect, useState } from "react";
 import type { AssistantContext } from "./assistantContext";
 import type { QuizQuestion } from "./quizData";
 
-export function useStudyAvailable(
-  enabled = true,
-  capability: "available" | "searchAvailable" = "available",
-) {
-  const [available, setAvailable] = useState(false);
+export function useStudyCapabilities(enabled=true) {
+  const [capabilities, set] = useState({available:false,searchAvailable:false});
   useEffect(() => {
     if (!enabled) return;
     const abort = new AbortController();
@@ -14,12 +11,16 @@ export function useStudyAvailable(
       .then(async (response) => {
         if (!response.ok) return;
         const body = await response.json();
-        if (!abort.signal.aborted) setAvailable(body[capability] === true);
+        if (!abort.signal.aborted) set({available:body.available===true,searchAvailable:body.searchAvailable===true});
       })
       .catch(() => {});
     return () => abort.abort();
-  }, [enabled, capability]);
-  return available;
+  }, [enabled]);
+  return capabilities;
+}
+
+export function useStudyAvailable(enabled=true){
+  return useStudyCapabilities(enabled).available;
 }
 
 async function requestStudy<T>(

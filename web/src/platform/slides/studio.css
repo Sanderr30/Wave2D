@@ -59,7 +59,6 @@
 }
 .studio-bar,
 .studio-tools,
-.studio-bottom,
 .studio-tool-group,
 .studio-primary,
 .studio-insert,
@@ -78,7 +77,6 @@
 }
 .studio-bar,
 .studio-tools,
-.studio-bottom,
 .slide-control,
 .studio-notice {
   flex-shrink: 0;
@@ -318,6 +316,22 @@
 .studio-thumb.thumb-question b {
   font-size: 7cqw;
 }
+.thumb-excerpt {
+  color: #b6b8cc;
+  font-size: 5.2cqw;
+  line-height: 1.24;
+  margin-top: 5cqw;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.thumb-excerpt span {
+  color: #cbb6ff;
+  display: block;
+  text-align: center;
+}
 .thumb-lines,
 .thumb-options {
   display: grid;
@@ -352,8 +366,7 @@
   display: flex;
   flex-direction: column;
 }
-.studio-tools,
-.studio-bottom {
+.studio-tools {
   justify-content: space-between;
   padding: 8px clamp(12px, 2.1vw, 36px);
   background: #15161e;
@@ -361,12 +374,6 @@
 .studio-tools {
   border-bottom: 1px solid #292b39;
 }
-.studio-bottom {
-  border-top: 1px solid #292b39;
-  color: #b8bacd;
-  font-size: 13px;
-}
-.studio-bottom > span,
 .slide-control > span {
   font-variant-numeric: tabular-nums;
 }
@@ -1156,9 +1163,6 @@
     width: auto;
     margin-bottom: 0;
   }
-  .studio-bottom {
-    padding: 5px 12px;
-  }
   .studio-tools {
     justify-content: space-between;
   }
@@ -1212,35 +1216,13 @@
   .studio-tool-group {
     justify-content: center;
   }
-  .studio-mode .studio-tools .studio-tool-group {
-    position: absolute;
-    bottom: 6px;
-    right: 6px;
-    z-index: 1;
-  }
   .studio-mode .studio-tools .studio-tool-group .studio-btn {
     font-size: 0;
     gap: 0;
   }
-  .studio-mode .studio-bottom {
-    justify-content: flex-start;
-    gap: 5px;
-    padding-inline: 8px;
-  }
-  .studio-bottom > span {
-    white-space: nowrap;
-  }
-  .studio-mode .studio-bottom .studio-btn {
-    font-size: 0;
-    gap: 0;
-    padding: 6px;
-  }
   .studio-mode .studio-icon-btn {
     min-height: 34px;
     width: 32px;
-  }
-  .studio-bottom .export-slide {
-    display: none;
   }
   .slide-rail {
     padding: 5px 8px;
@@ -1337,13 +1319,6 @@
   }
 }
 @media (max-width: 355px) {
-  .studio-mode .studio-bottom {
-    font-size: 11px;
-    padding-inline: 5px;
-  }
-  .studio-mode .studio-tools .studio-tool-group {
-    right: 3px;
-  }
   .studio-mode .studio-tool-group {
     gap: 0;
   }
@@ -1381,9 +1356,6 @@
     display: none;
   }
   .studio-mode .studio-tools {
-    padding-block: 0;
-  }
-  .studio-bottom {
     padding-block: 0;
   }
 }

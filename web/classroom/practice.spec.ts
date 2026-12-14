@@ -36,50 +36,58 @@ const answers = {
 for (const [id, correct] of Object.entries(answers)) {
   test("self-check with wrong answers and retry in " + id, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    await page.goto("/#practice");
+    await page.goto("./#practice");
     await expect(
       page.locator('.practice-grid a[href^="#practice/"]'),
     ).toHaveCount(Object.keys(answers).length);
     await page.locator('a[href="#practice/' + id + '"]').click();
-    const groups = page.getByRole("group");
+    const groups = page.getByRole("radiogroup");
     const submit = page.getByRole("button", { name: "Проверить ответы" });
-    const status = page.locator(".practice-meta [role=status]");
-    await expect(groups).toHaveCount(correct.length);
+    const status = page.locator(".test-results h1");
+    const next = page.getByRole("button", { name: "Далее" });
+    await expect(groups).toHaveCount(1);
     await expect(submit).toBeInViewport();
     for (const [i, value] of correct.entries()) {
+      if (i) await next.click();
       await expect(submit).toBeDisabled();
       await groups
-        .nth(i)
         .locator("label")
         .filter({ hasNotText: value })
         .first()
         .click();
+      await expect(page.locator(".quiz-explanation")).toHaveCount(0);
     }
     await submit.click();
     await expect(status).toHaveText("Верно 0 из " + correct.length);
     await expect(status).toBeInViewport();
-    await expect(groups.first().locator("legend")).toBeInViewport();
+    await expect(page.locator(".review-row").first()).toBeInViewport();
     for (const [i, value] of correct.entries()) {
-      await expect(groups.nth(i).locator(".quiz-explanation")).toContainText(
-        "Верный ответ: " + value,
-      );
-      await expect(groups.nth(i).getByRole("radio").first()).toBeDisabled();
+      await expect(
+        page.locator(".review-row").nth(i).locator(".quiz-explanation"),
+      ).toContainText("Верный ответ — " + value);
     }
+    await page.locator(".review-row").first().click();
+    for (const [i] of correct.entries()) {
+      if (i) await next.click();
+      await expect(groups.getByRole("radio").first()).toBeDisabled();
+    }
+    await page.getByRole("button", { name: "Итоги" }).click();
     await page.getByRole("button", { name: "Пройти ещё раз" }).click();
     await expect(page.locator(".quiz-explanation, input:checked")).toHaveCount(
       0,
     );
-    await expect(groups.first().locator("legend")).toBeInViewport();
-    for (const [i, name] of correct.entries())
-      await groups.nth(i).getByRole("radio", { name, exact: true }).check();
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    for (const [i, name] of correct.entries()) {
+      if (i) await next.click();
+      await expect(page.locator("input:checked")).toHaveCount(0);
+      await groups.getByRole("radio", { name, exact: true }).check();
+    }
     await submit.click();
     await expect(status).toHaveText(
       "Верно " + correct.length + " из " + correct.length,
     );
     await expect(status).toBeInViewport();
-    await expect(page.getByText("Верно.", { exact: true })).toHaveCount(
-      correct.length,
-    );
+    await expect(page.locator(".review-row.right")).toHaveCount(correct.length);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(360);
