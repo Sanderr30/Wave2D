@@ -535,8 +535,27 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await peer.getByLabel("Личный код").fill(codes[0]);
     await btn(peer, "Участвовать").click();
     await expect(peer.getByRole("alert")).toContainText("уже использован");
+    // Both connections fail before reaching the server. Keep the ticket
+    // available for a manual retry, using the same identity throughout.
+    const identities: string[] = [];
+    await peer.route("**/api/classroom/rooms/*/join", async (route) => {
+      const { clientId } = route.request().postDataJSON();
+      identities.push(clientId);
+      if (identities.length <= 2) await route.abort("connectionreset");
+      else await route.continue();
+    });
     await peer.getByLabel("Личный код").fill(codes[1]);
     await btn(peer, "Участвовать").click();
+    await expect(peer.getByRole("alert")).toContainText("Не удалось связаться");
+    await expect(peer.getByLabel("Личный код")).toHaveValue(codes[1]);
+    expect(identities).toHaveLength(2);
+    await expect(host.getByText("Участников: 1 · Ответов: 0")).toBeVisible();
+    await btn(peer, "Участвовать").click();
+    await expect(btn(peer, "Отправить ответ")).toBeDisabled();
+    expect(identities).toHaveLength(3);
+    expect(identities[0]).toBeTruthy();
+    expect(new Set(identities).size).toBe(1);
+    await expect(host.getByText("Участников: 2 · Ответов: 0")).toBeVisible();
     await student.getByLabel("В четыре").check();
     await btn(student, "Отправить ответ").click();
     await expect(student.getByText("Ответ принят.")).toBeInViewport();
@@ -545,7 +564,22 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await student.getByLabel("В два").check();
     await expect(student.getByText(/Изменение не отправлено/)).toBeInViewport();
     await peer.getByLabel("В два").check();
+    // Unlike joining, a vote must never be resubmitted without a click.
+    let attempts = 0;
+    await peer.route("**/api/classroom/rooms/*/answer", async (route) => {
+      if (++attempts === 1) await route.abort("connectionreset");
+      else await route.continue();
+    });
     await btn(peer, "Отправить ответ").click();
+    await expect(peer.getByRole("alert")).toContainText("Не удалось связаться");
+    await expect(peer.getByLabel("В два")).toBeChecked();
+    await expect(peer.getByText("Ответ принят.")).toHaveCount(0);
+    await expect(host.locator(".vote-count")).toHaveText(["1", "0"]);
+    expect(attempts).toBe(1);
+    await btn(peer, "Отправить ответ").click();
+    await expect(peer.getByText("Ответ принят.")).toBeVisible();
+    await expect(peer.getByRole("alert")).toHaveCount(0);
+    expect(attempts).toBe(2);
     await expect(host.locator(".vote-count")).toHaveText(["1", "1"]);
     await expect(student.locator(".vote-count")).toHaveCount(0);
     await btn(host, "Закрыть").click();
