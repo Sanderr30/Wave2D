@@ -276,7 +276,10 @@ test("tablet menu, keyword-only search and going back leave no stale AI results"
   await search.press("Enter");
   expect(aiCalls).toBe(0);
   await result.click();
-  await expect(page).toHaveURL(/#lecture\//);
+  await expect(page).toHaveURL(/#lecture\/14\?section=0$/);
+  const heading = page.locator("#section-0 h2");
+  await expect(heading).toBeInViewport({ ratio: 0.95 });
+  await expect(heading).toBeFocused();
   await page.goBack();
   await expect(search).toHaveValue("шредингер уравнение");
   await btn(page, "По смыслу с ИИ").click();

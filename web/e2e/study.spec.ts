@@ -124,6 +124,40 @@ test("AI search opens the matching lesson section and shows lecture outlines", a
     .getByRole("link", { name: "Прохождение через конечный барьер" })
     .click();
   await expect(page).toHaveURL(/#lecture\/15\?section=7$/);
+  const heading = page.locator("#section-7 h2");
+  await expect(heading).toBeInViewport({ ratio: 0.95 });
+  await expect(heading).toBeFocused();
+  // Keep the fallback font until navigation has finished. The paragraphs
+  // above the destination change height once the course fonts arrive.
+  const fonts = Promise.withResolvers<void>();
+  await page.route(/\.woff2?$/, async (route) => {
+    await fonts.promise;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(heading).toBeFocused();
+  fonts.resolve();
+  await page.waitForLoadState("load");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await expect(heading).toBeInViewport({ ratio: 0.95 });
+  await page.evaluate(() => window.scrollBy(0, window.innerHeight));
+  await expect(heading).not.toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+  await expect(heading).not.toBeInViewport();
+  const entry = page.locator('.lesson-toc a[href$="section=1"]');
+  for (let click = 0; click < 2; click++) {
+    // A second visit to the current section does not fire hashchange.
+    await entry.click();
+    await expect(page.locator("#section-1 h2")).toBeInViewport({ ratio: 0.95 });
+  }
 });
 
 test("keyword search remains usable when AI search fails", async ({ page }) => {

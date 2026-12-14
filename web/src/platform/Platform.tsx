@@ -126,6 +126,8 @@ export function Platform({ hash }: { hash: string }) {
     parts = path.split("/"),
     active = parts[0] || "course";
   const title = pageTitles.get(active) ?? "Курс физики";
+  const section =
+    active === "lecture" ? new URLSearchParams(query).get("section") : null;
   const toggleButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   function closeMenu() {
@@ -208,9 +210,31 @@ export function Platform({ hash }: { hash: string }) {
   }, []);
   useEffect(() => {
     setMenu(false);
-    window.scrollTo({ top: 0 });
     document.title = `${title} · Wave2D`;
-  }, [path, title]);
+    // Keep section navigation and the page reset in the same effect. A parent
+    // reset after the lesson's own scroll would undo links from search.
+    const target = section && document.getElementById(`section-${section}`);
+    if (!target) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const heading = target.querySelector("h2");
+    heading?.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+    // Font swaps can reflow all the paragraphs above the link. Keep its
+    // position only until the reader scrolls or moves focus elsewhere.
+    let position = window.scrollY;
+    const observer = new ResizeObserver(() => {
+      if (document.activeElement !== heading || window.scrollY !== position) {
+        observer.disconnect();
+        return;
+      }
+      target.scrollIntoView({ block: "start" });
+      position = window.scrollY;
+    });
+    observer.observe(target.closest("article") ?? target);
+    return () => observer.disconnect();
+  }, [path, title, section]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape" && menu) closeMenu();
@@ -487,7 +511,6 @@ export function Platform({ hash }: { hash: string }) {
             ) : active === "lecture" ? (
               <LessonPage
                 id={Number(parts[1])}
-                section={new URLSearchParams(query).get("section")}
                 completed={completed}
                 onComplete={complete}
                 progressReady={progressReady}
@@ -591,26 +614,17 @@ function Catalog({
 }
 function LessonPage({
   id,
-  section,
   completed,
   onComplete,
   progressReady,
 }: {
   id: number;
-  section: string | null;
   completed: number[];
   onComplete: (id: number) => void;
   progressReady: boolean;
 }) {
   const lesson = course.find((l) => l.id === id),
     [present, setPresent] = useState(false);
-  useEffect(() => {
-    if (section !== null)
-      document
-        .getElementById(`section-${section}`)
-        ?.scrollIntoView({ block: "start" });
-    else window.scrollTo({ top: 0 });
-  }, [id, section]);
   if (!lesson)
     return (
       <div className="empty-state">
@@ -665,7 +679,9 @@ function LessonPage({
             key={s.title}
           >
             <div>
-              <h2>{s.title}</h2>
+              <h2 id={`lecture/${id}?section=${i}`} tabIndex={-1}>
+                {s.title}
+              </h2>
               <p>{s.text}</p>
               {s.formula && <MathBlock value={s.formula} />}
               {s.sourceRef && (
