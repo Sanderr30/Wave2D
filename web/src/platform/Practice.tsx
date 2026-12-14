@@ -34,28 +34,43 @@ export function QuizForm({
   const [answers, setAnswers] = useState<Record<string, number>>({}),
     [submitted, setSubmitted] = useState(false);
   const result = gradeQuiz(quiz, answers);
+  const form = useRef<HTMLFormElement>(null);
+  const review = useRef(false);
+  useEffect(() => {
+    if (!review.current) return;
+    review.current = false;
+    // Review from the first mistake. A fresh attempt starts at the top.
+    const first = submitted
+      ? form.current?.querySelector(".is-incorrect")?.closest("fieldset")
+      : null;
+    const target = first ?? form.current?.querySelector("fieldset");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "start" });
+  }, [submitted]);
   return (
     <>
-      <div className="practice-meta">
-        {href && (
-          <a className="button" href={href}>
-            Открыть опыт
-          </a>
-        )}
-        <span role="status">
-          {submitted
-            ? `Верно ${result.correct} из ${result.total}`
-            : `Отвечено ${result.answered} из ${result.total}`}
-        </span>
-      </div>
+      {href && (
+        <a className="button" href={href}>
+          Открыть опыт
+        </a>
+      )}
       <form
+        ref={form}
         onSubmit={(e) => {
           e.preventDefault();
-          if (result.complete) setSubmitted(true);
+          if (!submitted && result.complete) {
+            review.current = true;
+            setSubmitted(true);
+          }
         }}
       >
         {quiz.questions.map((q, index) => (
-          <fieldset className="quiz-question" key={q.id} disabled={submitted}>
+          <fieldset
+            className="quiz-question"
+            key={q.id}
+            disabled={submitted}
+            tabIndex={-1}
+          >
             <legend>
               <span>{index + 1}</span>
               {q.prompt}
@@ -87,12 +102,18 @@ export function QuizForm({
             )}
           </fieldset>
         ))}
-        <div className="button-row">
+        <div className="practice-meta">
+          <span role="status">
+            {submitted
+              ? `Верно ${result.correct} из ${result.total}`
+              : `Отвечено ${result.answered} из ${result.total}`}
+          </span>
           {submitted ? (
             <button
               className="button primary"
               type="button"
               onClick={() => {
+                review.current = true;
                 setSubmitted(false);
                 setAnswers({});
               }}
@@ -104,14 +125,11 @@ export function QuizForm({
               Проверить ответы
             </button>
           )}
-          {topic && (
-            <a className="button" href={`#lecture/${topic}`}>
-              Вернуться к объяснению
-            </a>
-          )}
         </div>
-        {!submitted && !result.complete && (
-          <p className="quiet-note">Выберите один ответ в каждом вопросе.</p>
+        {topic && (
+          <a className="button" href={`#lecture/${topic}`}>
+            Вернуться к объяснению
+          </a>
         )}
       </form>
     </>

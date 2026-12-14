@@ -45,6 +45,7 @@ for (const [id, correct] of Object.entries(answers)) {
     const submit = page.getByRole("button", { name: "Проверить ответы" });
     const status = page.locator(".practice-meta [role=status]");
     await expect(groups).toHaveCount(correct.length);
+    await expect(submit).toBeInViewport();
     for (const [i, value] of correct.entries()) {
       await expect(submit).toBeDisabled();
       await groups
@@ -56,6 +57,8 @@ for (const [id, correct] of Object.entries(answers)) {
     }
     await submit.click();
     await expect(status).toHaveText("Верно 0 из " + correct.length);
+    await expect(status).toBeInViewport();
+    await expect(groups.first().locator("legend")).toBeInViewport();
     for (const [i, value] of correct.entries()) {
       await expect(groups.nth(i).locator(".quiz-explanation")).toContainText(
         "Верный ответ: " + value,
@@ -66,12 +69,14 @@ for (const [id, correct] of Object.entries(answers)) {
     await expect(page.locator(".quiz-explanation, input:checked")).toHaveCount(
       0,
     );
+    await expect(groups.first().locator("legend")).toBeInViewport();
     for (const [i, name] of correct.entries())
       await groups.nth(i).getByRole("radio", { name, exact: true }).check();
     await submit.click();
     await expect(status).toHaveText(
       "Верно " + correct.length + " из " + correct.length,
     );
+    await expect(status).toBeInViewport();
     await expect(page.getByText("Верно.", { exact: true })).toHaveCount(
       correct.length,
     );
