@@ -5,6 +5,7 @@ import { SourceFigure } from "./SourceFigure";
 import { AssistantPanel, HostSessionContext } from "./AssistantPanel";
 import { referenceContext, topicContext } from "./assistantContext";
 import { Home, Program, SourceLesson, Credits } from "./CoursePages";
+import { TeacherMaterials } from "./TeacherMaterials";
 import { Practice } from "./Practice";
 import {
   searchLectures,
@@ -17,6 +18,7 @@ import {
   demoLoginEnabled,
   emitHostEvent,
   getHost,
+  hostConfig,
   readDemoSession,
   readProgress,
   setDemoSession,
@@ -72,6 +74,22 @@ export function Mark({ name = "book" }: { name?: string }) {
     </svg>
   );
 }
+const pageTitles = new Map([
+  ["author", "Конструктор занятий"],
+  ["teacher", "Материалы преподавателя"],
+  ["classroom", "Задание для аудитории"],
+  ["program", "Программа курса"],
+  ["materials", "Материалы лекции"],
+  ["topics", "Интерактивные темы"],
+  ["practice", "Самопроверка"],
+  ["credits", "Источники"],
+  ["sandbox", "Песочница"],
+  ["lab", "Лаборатория"],
+  ["reference", "ИИ-справочник"],
+  ["saved", "Сохранённое"],
+  ["presentations", "Режим показа"],
+]);
+
 export function Platform({ hash }: { hash: string }) {
   const [demoEnabled] = useState(demoLoginEnabled);
   const [session, setSession] = useState<Session>(() =>
@@ -86,7 +104,8 @@ export function Platform({ hash }: { hash: string }) {
         return null;
       }
     }, []),
-    sync = useRef(Promise.resolve());
+    sync = useRef(Promise.resolve()),
+    remoteReady = useRef(false);
   const [menu, setMenu] = useState(false),
     [completed, setCompleted] = useState(
       () => readProgress(session.user?.id).completed,
@@ -95,30 +114,7 @@ export function Platform({ hash }: { hash: string }) {
     path = rawPath || "course",
     parts = path.split("/"),
     active = parts[0] || "course";
-  const title =
-    active === "classroom"
-      ? "Задание для аудитории"
-      : active === "program"
-        ? "Программа курса"
-        : active === "materials"
-          ? "Материалы лекции"
-          : active === "topics"
-            ? "Интерактивные темы"
-            : active === "practice"
-              ? "Самопроверка"
-              : active === "credits"
-                ? "Источники"
-                : active === "sandbox"
-                  ? "Песочница"
-                  : active === "lab"
-                    ? "Лаборатория"
-                    : active === "reference"
-                      ? "ИИ-справочник"
-                      : active === "saved"
-                        ? "Сохранённое"
-                        : active === "presentations"
-                          ? "Режим показа"
-                          : "Курс физики";
+  const title = pageTitles.get(active) ?? "Курс физики";
   useEffect(() => {
     let alive = true;
     emitHostEvent({ type: "wave2d.ready" });
@@ -129,10 +125,11 @@ export function Platform({ hash }: { hash: string }) {
           if (!alive) return;
           setSession(next);
           setCompleted(readProgress(next.user?.id).completed);
-          if (next.user) {
+          if (next.user && hostConfig().progress !== false) {
             try {
-              const progress = await remote.progress();
+              const progress = await remote.progress(next.csrfToken);
               if (!alive) return;
+              remoteReady.current = true;
               writeProgress(progress, next.user.id);
               setCompleted(progress.completed);
             } catch (e) {
@@ -169,7 +166,7 @@ export function Platform({ hash }: { hash: string }) {
     p.viewed[`${lesson}/${step}`] = new Date().toISOString();
     writeProgress(p, session.user?.id);
     emitHostEvent({ type: "wave2d.viewed", lessonId: lesson, stepId: step });
-    if (remote && session.user)
+    if (remote && session.user && remoteReady.current)
       sync.current = sync.current
         .then(() => remote.saveProgress(p, session.csrfToken))
         .catch((e) => setHostStatus((e as Error).message));
@@ -275,7 +272,9 @@ export function Platform({ hash }: { hash: string }) {
               className={
                 active === href ||
                 (href === "program" &&
-                  ["lecture", "materials", "topics"].includes(active))
+                  ["lecture", "materials", "topics", "teacher"].includes(
+                    active,
+                  ))
                   ? "selected"
                   : ""
               }
@@ -344,7 +343,9 @@ export function Platform({ hash }: { hash: string }) {
                 {hostStatus} Результаты доступны на этом устройстве.
               </p>
             )}
-            {active === "show" ? (
+            {active === "teacher" || active === "author" ? (
+              <TeacherMaterials key={path} page={active} id={parts[1]} />
+            ) : active === "show" ? (
               <LectureShow
                 key={parts[1]}
                 id={Number(parts[1])}
@@ -414,10 +415,15 @@ export function Platform({ hash }: { hash: string }) {
                 </a>
               </div>
             )}
+            {((active === "program" && !query) ||
+              (active === "practice" && !parts[1])) && (
+              <TeacherMaterials page={active} />
+            )}
           </main>
         </HostSessionContext.Provider>
         <footer className="platform-footer">
           <span>Wave2D · Физика через эксперимент</span>
+          <a href="#author">Конструктор занятий</a>
           <a href="#credits">Источники и авторство</a>
         </footer>
       </div>
@@ -693,6 +699,29 @@ function Laboratory({ id, runId }: { id?: string; runId: string | null }) {
         </div>
         <h1>{e.title}</h1>
         <p className="page-description">{e.description}</p>
+        {["oscillator", "quantum-oscillator", "coherent-oscillator"].includes(
+          e.id,
+        ) && (
+          <nav
+            className="oscillator-links"
+            aria-label="Сравнить модели осциллятора"
+          >
+            {[
+              ["oscillator", "Пружина"],
+              ["quantum-oscillator", "Уровни энергии"],
+              ["coherent-oscillator", "Волновой пакет"],
+            ].map(([key, title]) => (
+              <a
+                key={key}
+                className={key === e.id ? "button primary" : "button"}
+                href={`#lab/${key}`}
+                aria-current={key === e.id ? "page" : undefined}
+              >
+                {title}
+              </a>
+            ))}
+          </nav>
+        )}
         {runId && !run && (
           <p role="status">
             Сохранённый запуск не найден на этом устройстве. Загружены начальные
@@ -761,17 +790,16 @@ function Reference() {
   const request = useRef<AbortController | null>(null);
   const available = useStudyAvailable(true, "searchAvailable");
   const aiResults = search.status === "success";
-  const results: (LectureSearchResult & { experiment?: string })[] =
-    aiResults
-      ? search.results
-      : searchCourse(query).map(({ lesson, section, index }) => ({
-          href: `#lecture/${lesson.id}?section=${index}`,
-          title: section.title,
-          label: `${lesson.group} · Тема ${lesson.id}`,
-          text: section.text,
-          formula: section.formula,
-          experiment: lesson.experiment,
-        }));
+  const results: (LectureSearchResult & { experiment?: string })[] = aiResults
+    ? search.results
+    : searchCourse(query).map(({ lesson, section, index }) => ({
+        href: `#lecture/${lesson.id}?section=${index}`,
+        title: section.title,
+        label: `${lesson.group} · Тема ${lesson.id}`,
+        text: section.text,
+        formula: section.formula,
+        experiment: lesson.experiment,
+      }));
 
   useEffect(() => {
     input.current?.focus();

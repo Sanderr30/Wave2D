@@ -35,8 +35,8 @@ export async function roomRequest<T>(
   }: { token?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   const base = new URL(
-    hostConfig().classroomApiBase ?? "/api/classroom",
-    location.origin,
+    hostConfig().classroomApiBase ?? "./api/classroom",
+    location.href,
   );
   if (
     !["http:", "https:"].includes(base.protocol) ||

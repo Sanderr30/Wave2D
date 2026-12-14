@@ -1,0 +1,113 @@
+.teacher-index,
+.teacher-lesson,
+.teacher-editor .teacher-layout {
+  margin: 28px 0;
+  overflow-wrap: anywhere;
+}
+.teacher-index .practice-grid,
+.teacher-lesson > * + * {
+  margin-top: 20px;
+}
+.teacher-lesson > .markdown-with-math {
+  max-width: 76ch;
+  font-size: 17px;
+  line-height: 1.7;
+}
+.teacher-lesson .markdown-with-math a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.teacher-layout {
+  display: grid;
+  grid-template-columns: minmax(185px, 0.34fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.teacher-layout > aside,
+.teacher-fields,
+.teacher-empty,
+.teacher-fields > fieldset {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+  background: var(--surface);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.teacher-editor .teacher-tab {
+  text-align: left;
+  padding: 10px 12px;
+  background: transparent;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 8px;
+}
+.teacher-editor .teacher-tab[aria-pressed="true"] {
+  background: #302943;
+  color: #dacfff;
+}
+.teacher-fields > label,
+.teacher-fields > fieldset > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.teacher-fields > label :is(input, textarea, select),
+.teacher-option input:not([type="radio"]),
+.teacher-fields > fieldset textarea {
+  background: var(--bg);
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  padding: 10px 13px;
+  border: 1px solid #494757;
+  border-radius: 8px;
+  resize: vertical;
+}
+.teacher-fields > small,
+.teacher-layout fieldset p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.teacher-editor > [role="alert"] {
+  color: #ffba97;
+  margin-top: 16px;
+}
+.teacher-editor > [role="status"] {
+  color: #84dec3;
+  margin-top: 16px;
+}
+.teacher-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.teacher-option input[type="radio"] {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.teacher-editor .button-row {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.teacher-editor button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 970px) {
+  .teacher-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teacher-layout > aside,
+  .teacher-fields,
+  .teacher-empty,
+  .teacher-fields > fieldset {
+    padding: 14px;
+  }
+}

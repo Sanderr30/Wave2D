@@ -5,6 +5,7 @@ const backend = process.env.CLASSROOM_PROXY_TARGET ?? "http://127.0.0.1:4318";
 const proxy = { "/api/classroom": backend, "/api/study": backend };
 
 export default defineConfig({
+  base: "./",
   plugins: [react()],
   server: { proxy },
   preview: { proxy },

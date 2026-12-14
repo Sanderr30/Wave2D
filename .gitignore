@@ -6,3 +6,4 @@ web/*.tsbuildinfo
 .env
 .env.*
 /bin/wave2d
+/teacher/

@@ -1586,3 +1586,10 @@
 .plot-compact text.axis-label {
   font-size: 13px;
 }
+
+.oscillator-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}

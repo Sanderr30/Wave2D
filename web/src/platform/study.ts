@@ -10,7 +10,7 @@ export function useStudyAvailable(
   useEffect(() => {
     if (!enabled) return;
     const abort = new AbortController();
-    fetch("/api/study/status", { signal: abort.signal })
+    fetch("./api/study/status", { signal: abort.signal, credentials: "omit" })
       .then(async (response) => {
         if (!response.ok) return;
         const body = await response.json();
@@ -27,8 +27,9 @@ async function requestStudy<T>(
   payload: object,
   signal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetch(`/api/study/${operation}`, {
+  const response = await fetch(`./api/study/${operation}`, {
     method: "POST",
+    credentials: "omit",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal,
@@ -77,6 +78,7 @@ export async function searchLectures(query: string, signal: AbortSignal) {
     { query },
     signal,
   );
-  if (!Array.isArray(results)) throw new Error("Результаты ИИ-поиска недоступны.");
+  if (!Array.isArray(results))
+    throw new Error("Результаты ИИ-поиска недоступны.");
   return results;
 }

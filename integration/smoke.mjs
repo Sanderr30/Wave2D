@@ -1,0 +1,79 @@
+// Run with Node 22+ against an isolated staging deployment. Creates one temporary room.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+const base = new URL(process.argv[2] || "http://127.0.0.1:8080/");
+if (!base.pathname.endsWith("/"))
+  throw new Error("Include a trailing slash in the site URL");
+async function check(path, body, token, status = 200) {
+  const res = await fetch(new URL(path, base), {
+    method: body ? "POST" : "GET",
+    signal: AbortSignal.timeout(10000),
+    redirect: "error",
+    headers: {
+      Origin: base.origin,
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    body: body && JSON.stringify(body),
+  });
+  assert.equal(res.status, status, path + " returned HTTP " + res.status);
+  if (status !== 200 && status !== 201) return;
+  return res.headers.get("content-type")?.includes("application/json")
+    ? res.json()
+    : res.text();
+}
+
+assert.equal((await check("health")).trim(), "ok");
+const html = await check("./");
+assert.match(html, /src="\.\/wave2d-config\.js"/);
+assert.match(await check("wave2d-config.js"), /WAVE2D_CONFIG/);
+const scripts = [...html.matchAll(/src="(\.\/assets\/[^"]+\.js)"/g)];
+assert.ok(scripts.length > 0);
+for (const [, path] of scripts)
+  assert.doesNotMatch(await check(path), /<!doctype html>/i);
+assert.ok(
+  (await check("course-manifest.json")).experiments.some(
+    (e) => e.id === "coherent-oscillator",
+  ),
+);
+assert.equal((await check("teacher/lessons.json")).version, 1);
+assert.equal((await check("api/classroom/status")).available, true);
+assert.equal(typeof (await check("api/study/status")).available, "boolean");
+const rooms = "api/classroom/rooms";
+const creation = {
+  modelId: "polarizers",
+  questionId: "measure-filter",
+  parameters: { middle: 45, analyzer: 90 },
+  requestId: randomUUID(),
+};
+const { code, teacherToken, room } = await check(rooms, creation, null, 201);
+const path = rooms + "/" + code;
+const { participantToken } = await check(
+  path + "/join",
+  { clientId: randomUUID() },
+  null,
+  201,
+);
+const action = { round: room.round, action: "reveal" };
+await check(path + "/action", action, participantToken, 403);
+const response = await check(
+  path + "/answer",
+  { round: room.round, choice: 0 },
+  participantToken,
+);
+assert.equal(response.answered, 1);
+assert.equal(response.correct, undefined);
+assert.equal(response.counts, undefined);
+const result = await check(path + "/action", action, teacherToken);
+assert.equal(result.phase, "revealed");
+assert.equal(result.answered, 1);
+assert.equal(result.correct, 0);
+assert.equal(result.counts[0], 1);
+assert.equal(
+  (await check(path, undefined, participantToken)).phase,
+  "revealed",
+);
+console.log(
+  "OK: site, assets, catalog, APIs, room, participant, vote and teacher reveal",
+);

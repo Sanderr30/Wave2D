@@ -3,16 +3,13 @@ import { quizzes, quizById, gradeQuiz, type QuizSet } from "./quizData";
 import { generatePractice, useStudyAvailable } from "./study";
 
 function Attempt({ quiz, generated }: { quiz: QuizSet; generated: boolean }) {
-  const [answers, setAnswers] = useState<Record<string, number>>({}),
-    [submitted, setSubmitted] = useState(false);
-  const result = gradeQuiz(quiz, answers);
   return (
     <>
       <div className="page-eyebrow">
         <a href="#practice">Самопроверка</a>
         <span>/</span>
         <span>
-          {result.total} вопроса{generated ? " · ИИ-вариант" : ""}
+          {quiz.questions.length} вопроса{generated ? " · ИИ-вариант" : ""}
         </span>
       </div>
       <h1>{quiz.title}</h1>
@@ -20,10 +17,30 @@ function Attempt({ quiz, generated }: { quiz: QuizSet; generated: boolean }) {
         Ответьте на вопросы, затем откройте разбор. Это тренировка, результат не
         отправляется преподавателю.
       </p>
+      <QuizForm quiz={quiz} href={quiz.href} topic={quiz.topic} />
+    </>
+  );
+}
+export function QuizForm({
+  quiz,
+  href,
+  topic,
+}: {
+  quiz: Pick<QuizSet, "questions">;
+  href?: string;
+  topic?: number;
+}) {
+  const [answers, setAnswers] = useState<Record<string, number>>({}),
+    [submitted, setSubmitted] = useState(false);
+  const result = gradeQuiz(quiz, answers);
+  return (
+    <>
       <div className="practice-meta">
-        <a className="button" href={quiz.href}>
-          Открыть опыт
-        </a>
+        {href && (
+          <a className="button" href={href}>
+            Открыть опыт
+          </a>
+        )}
         <span role="status">
           {submitted
             ? `Верно ${result.correct} из ${result.total}`
@@ -86,9 +103,11 @@ function Attempt({ quiz, generated }: { quiz: QuizSet; generated: boolean }) {
               Проверить ответы
             </button>
           )}
-          <a className="button" href={`#lecture/${quiz.topic}`}>
-            Вернуться к объяснению
-          </a>
+          {topic && (
+            <a className="button" href={`#lecture/${topic}`}>
+              Вернуться к объяснению
+            </a>
+          )}
         </div>
         {!submitted && !result.complete && (
           <p className="quiet-note">Выберите один ответ в каждом вопросе.</p>

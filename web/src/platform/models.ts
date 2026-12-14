@@ -53,23 +53,48 @@ export function quantumDensity(x: number, n: number, omega: number) {
     (2 ** n * factorial)
   );
 }
-export function oscillator(t: number, p: Parameters) {
+// x(0) = A, v(0) = 0. Both observables use the same analytic solution.
+export function springState(t: number, p: Parameters) {
   const b = p.damping,
     w2 = p.stiffness / p.mass,
-    d = w2 - b * b,
-    a = p.amplitude;
-  if (Math.abs(d) < 1e-9) return a * Math.exp(-b * t) * (1 + b * t);
-  if (d > 0) {
-    const w = Math.sqrt(d);
-    return a * Math.exp(-b * t) * (Math.cos(w * t) + (b / w) * Math.sin(w * t));
+    d = w2 - b * b;
+  let c: number, s: number;
+  if (Math.abs(d) < 1e-10) {
+    c = Math.exp(-b * t);
+    s = t * c;
+  } else if (d > 0) {
+    const w = Math.sqrt(d),
+      decay = Math.exp(-b * t);
+    c = decay * Math.cos(w * t);
+    s = (decay * Math.sin(w * t)) / w;
+  } else {
+    const w = Math.sqrt(-d);
+    const slow = Math.exp((-w2 * t) / (b + w)),
+      fast = Math.exp((-b - w) * t);
+    c = (slow + fast) / 2;
+    s = (slow - fast) / (2 * w);
   }
-  const s = Math.sqrt(-d);
-  return (
-    (a *
-      ((1 + b / s) * Math.exp((-b + s) * t) +
-        (1 - b / s) * Math.exp((-b - s) * t))) /
-    2
-  );
+  const x = p.amplitude * (c + b * s),
+    v = -p.amplitude * w2 * s;
+  return {
+    x,
+    v,
+    kinetic: (p.mass * v * v) / 2,
+    potential: (p.stiffness * x * x) / 2,
+  };
+}
+export function oscillator(t: number, p: Parameters) {
+  return springState(t, p).x;
+}
+
+export function coherentState(p: Parameters) {
+  const phase = 2 * Math.PI * p.time;
+  return {
+    x: p.amplitude * Math.cos(phase),
+    momentum: -p.amplitude * p.omega * Math.sin(phase),
+    sigma: 1 / Math.sqrt(2 * p.omega),
+    energy: (p.omega + (p.amplitude * p.omega) ** 2) / 2,
+  };
 }
 export function transmission(e: number, v: number, a: number) {
   // ℏ = m = 1; identical zero potentials on both sides of a rectangular barrier.
@@ -90,7 +115,7 @@ export function transmission(e: number, v: number, a: number) {
 export const experiments: Experiment[] = [
   {
     id: "quantum-oscillator",
-    title: "Квантовый осциллятор",
+    title: "Квантовый гармонический осциллятор",
     category: "Квантовая физика",
     description:
       "Сравните плотности стационарных состояний в параболическом потенциале.",
@@ -104,7 +129,7 @@ export const experiments: Experiment[] = [
     yUnit: "усл. ед.⁻¹",
     controls: [
       c("state", "Номер состояния n", "", 0, 8, 1, 0),
-      c("omega", "Угловая частота ω", "", 0.5, 3, 0.1, 1),
+      c("omega", "Угловая частота ω", "усл. ед.⁻¹", 0.5, 3, 0.1, 1),
     ],
     domain: (p) => [
       -Math.sqrt((2 * p.state + 1) / p.omega) - 4 / Math.sqrt(p.omega),
@@ -115,6 +140,39 @@ export const experiments: Experiment[] = [
       { title: "Основное состояние", values: { state: 0 } },
       { title: "Первое возбуждённое", values: { state: 1 } },
       { title: "Восьмое состояние", values: { state: 8 } },
+    ],
+  },
+  {
+    id: "coherent-oscillator",
+    title: "Гармонический осциллятор · волновой пакет",
+    category: "Квантовая физика",
+    description:
+      "Сместите основное состояние и запустите время. Центр пакета колеблется, а ширина остаётся постоянной.",
+    formula:
+      "\\rho=\\sqrt{\\omega/\\pi}\\,e^{-\\omega(x-A\\cos\\omega t)^2},\\quad T=2\\pi/\\omega",
+    assumption:
+      "ℏ = m = 1, V = ω²x²/2. Когерентное состояние в одном измерении, начальный средний импульс равен нулю. При A = 0 получается основное состояние. Маркер показывает координату на графике плотности, движение центра описывает ⟨x⟩.",
+    xLabel: "Координата",
+    yLabel: "Плотность вероятности",
+    xUnit: "усл. ед.",
+    yUnit: "усл. ед.⁻¹",
+    controls: [
+      c("amplitude", "Начальное смещение A", "усл. ед.", 0, 4, 0.1, 2),
+      c("omega", "Угловая частота ω", "усл. ед.⁻¹", 0.5, 3, 0.1, 1),
+      c("time", "Время t / T", "", 0, 1, 0.001, 0),
+    ],
+    domain: () => [-10, 10],
+    value: (x, p) =>
+      quantumDensity(
+        x - p.amplitude * Math.cos(2 * Math.PI * p.time),
+        0,
+        p.omega,
+      ),
+    presets: [
+      { title: "Основное состояние", values: { amplitude: 0, time: 0 } },
+      { title: "Правый поворот", values: { amplitude: 2, time: 0 } },
+      { title: "Через четверть периода", values: { amplitude: 2, time: 0.25 } },
+      { title: "Через полпериода", values: { amplitude: 2, time: 0.5 } },
     ],
   },
   {
@@ -273,7 +331,7 @@ export const experiments: Experiment[] = [
   },
   {
     id: "oscillator",
-    title: "Свободные колебания",
+    title: "Гармонический осциллятор · пружина",
     category: "Колебания",
     description:
       "Измените массу, жёсткость и сопротивление. Сравните колебательный и апериодический режимы.",
@@ -288,7 +346,7 @@ export const experiments: Experiment[] = [
       c("mass", "Масса", "кг", 0.2, 5, 0.1, 1),
       c("stiffness", "Жёсткость", "Н/м", 1, 20, 0.5, 4),
       c("amplitude", "Начальное смещение", "м", 0.1, 2, 0.1, 1),
-      c("damping", "Затухание β", "с⁻¹", 0, 5, 0.05, 0.15),
+      c("damping", "Затухание β", "с⁻¹", 0, 5, 0.05, 0),
     ],
     domain: () => [0, 15],
     value: oscillator,
@@ -296,6 +354,10 @@ export const experiments: Experiment[] = [
       {
         title: "Без потерь",
         values: { mass: 1, stiffness: 4, amplitude: 1, damping: 0 },
+      },
+      {
+        title: "Слабое затухание",
+        values: { mass: 1, stiffness: 4, amplitude: 1, damping: 0.15 },
       },
       {
         title: "Критическое",
@@ -723,6 +785,16 @@ export function readings(
 ): [string, number, string][] {
   if (e.id === "box")
     return [["Энергия", (0.3760301626 * p.state ** 2) / p.width ** 2, "эВ"]];
+  if (e.id === "coherent-oscillator") {
+    const state = coherentState(p);
+    return [
+      ["Центр ⟨x⟩", state.x, ""],
+      ["Импульс ⟨p⟩", state.momentum, ""],
+      ["Ширина Δx", state.sigma, ""],
+      ["Энергия ⟨E⟩", state.energy, ""],
+      ["Период T", (2 * Math.PI) / p.omega, ""],
+    ];
+  }
   if (e.id === "quantum-oscillator")
     return [
       ["Энергия", p.omega * (p.state + 0.5), "усл. ед."],
@@ -754,11 +826,16 @@ export function readings(
   if (e.id === "wave") return [["Длина волны", p.speed / p.frequency, "м"]];
   if (e.id === "standing")
     return [["Частота моды", (p.mode * p.speed) / (2 * p.length), "Гц"]];
-  if (e.id === "oscillator")
-    return [
-      ["Частота без потерь", Math.sqrt(p.stiffness / p.mass), "рад/с"],
-      ["Критическое β", Math.sqrt(p.stiffness / p.mass), "с⁻¹"],
+  if (e.id === "oscillator") {
+    const w0 = Math.sqrt(p.stiffness / p.mass);
+    const result: [string, number, string][] = [
+      ["Собственная частота ω₀", w0, "рад/с"],
+      ["Критическое β", w0, "с⁻¹"],
     ];
+    const d = p.stiffness / p.mass - p.damping ** 2;
+    if (d > 1e-10) result.push(["Период T", (2 * Math.PI) / Math.sqrt(d), "с"]);
+    return result;
+  }
   if (e.id === "rlc")
     return [
       [

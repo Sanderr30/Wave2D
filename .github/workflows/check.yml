@@ -1,0 +1,57 @@
+name: Wave2D checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  course:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api/go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm --prefix web ci
+      - run: npm --prefix web test
+      - run: go -C api vet ./... && go -C api test -race ./...
+      - run: python -m pip install -r sandbox/requirements.txt && python -m pytest -q sandbox
+        env:
+          MPLBACKEND: Agg
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm --prefix web run test:e2e
+      - run: git diff --exit-code -- web/public
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: docker compose -f compose.yaml -f compose.site.yaml -f compose.lessons.yaml config -q
+      - run: docker compose up -d --wait --wait-timeout 120 --build
+      - run: node integration/smoke.mjs
+      - if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down

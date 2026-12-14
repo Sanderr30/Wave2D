@@ -209,7 +209,10 @@ quizzes.push({
   ],
 });
 export const quizById = (id: string) => quizzes.find((q) => q.id === id);
-export function gradeQuiz(quiz: QuizSet, answers: Record<string, number>) {
+export function gradeQuiz(
+  quiz: Pick<QuizSet, "questions">,
+  answers: Record<string, number>,
+) {
   const answered = quiz.questions.filter(
     (q) =>
       Number.isInteger(answers[q.id]) &&

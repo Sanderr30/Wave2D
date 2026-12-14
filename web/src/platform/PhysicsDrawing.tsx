@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { springState } from "./models";
 import { rutherfordPath } from "../atomic/physics";
 import {
   inductionAt,
@@ -244,15 +245,10 @@ export function PhysicsDrawing({
     );
   } else if (kind === "resonance" || kind === "spring") {
     const s =
-        kind === "spring"
-          ? {
-              x: 0.7 * Math.cos(2 * t),
-              force: -2.8 * Math.cos(2 * t),
-              v: -1.4 * Math.sin(2 * t),
-              energy: 0.98,
-            }
-          : oscillatorAt(p.ratio ?? 1, p.damping ?? 0.12, t),
-      x = 390 + s.x * 95;
+      kind === "spring"
+        ? springState(t, { mass: 1, stiffness: 4, amplitude: 0.7, damping: 0 })
+        : oscillatorAt(p.ratio ?? 1, p.damping ?? 0.12, t);
+    const x = 390 + s.x * 95;
     art = (
       <>
         <path d="M100 60V245M100 245H650" className="science-axis" />
@@ -285,7 +281,7 @@ export function PhysicsDrawing({
         {arrow(
           x,
           110,
-          s.force * 90,
+          ("force" in s ? s.force : -4 * s.x) * 90,
           0,
           gold,
           kind === "spring" ? "−kx" : "F(t)",
@@ -544,9 +540,11 @@ export function PhysicsDrawing({
           q = {q > 0 ? "+1" : "−1"}
         </text>
         <text x="300" y="320">
-          {Math.abs(e - v * b) < 1e-8
-            ? "Силы компенсируются"
-            : `Начальная Fᵧ = ${(q * (e - v * b)).toFixed(2)}`}
+          {b === 0 && e === 0
+            ? "Оба поля выключены"
+            : Math.abs(e - v * b) < 1e-8
+              ? "Силы компенсируются"
+              : `Начальная Fᵧ = ${(q * (e - v * b)).toFixed(2)}`}
         </text>
       </>
     );
@@ -662,11 +660,11 @@ export function PhysicsDrawing({
         {[0.5, 1.5, 2.5].map((energy, n) => (
           <g key={n}>
             <path
-              d={`M210 ${190 - 28 * energy}H510`}
+              d={`M${xscreen(-Math.sqrt(2 * energy))} ${190 - 28 * energy}H${xscreen(Math.sqrt(2 * energy))}`}
               stroke={n === 0 ? gold : teal}
               strokeWidth="2"
             />
-            <text x="520" y={195 - 28 * energy}>
+            <text x="560" y={195 - 28 * energy}>
               E{["₀", "₁", "₂"][n]} = {energy.toLocaleString("ru-RU")}
             </text>
           </g>

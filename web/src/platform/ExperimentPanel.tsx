@@ -6,6 +6,7 @@ import {
   defaults,
   readings,
   sampleExperiment,
+  springState,
   sanitizeParameters,
   type Experiment,
   type Parameters,
@@ -52,6 +53,8 @@ export function ExperimentPanel({
       data[Math.min(data.length - 1, Math.round(cursor * (data.length - 1)))],
     modelRuns = runs.filter((r) => r.experiment === e.id),
     comparison = modelRuns.find((r) => r.id === compare);
+  const spring =
+    e.id === "oscillator" ? springState(point[0], parameters) : null;
   const curvesMatch =
     comparison &&
     data.length === comparison.data.length &&
@@ -224,6 +227,7 @@ export function ExperimentPanel({
           data={data}
           comparison={comparison?.data}
           experiment={e}
+          parameters={parameters}
           cursor={cursor}
           onSelect={
             presentation
@@ -286,6 +290,24 @@ export function ExperimentPanel({
           />
         </label>
         <div className="model-readings">
+          {spring && (
+            <>
+              <span>
+                Скорость<strong>{number(spring.v)} м/с</strong>
+              </span>
+              <span>
+                Кинетическая энергия<strong>{number(spring.kinetic)} Дж</strong>
+              </span>
+              <span>
+                Потенциальная энергия
+                <strong>{number(spring.potential)} Дж</strong>
+              </span>
+              <span>
+                Полная энергия
+                <strong>{number(spring.kinetic + spring.potential)} Дж</strong>
+              </span>
+            </>
+          )}
           {readings(e, parameters).map(([label, value, unit]) => (
             <span key={label}>
               {label}
@@ -296,8 +318,13 @@ export function ExperimentPanel({
           ))}
         </div>
         <p className="plot-explanation">
-          Маркер проходит по рассчитанной зависимости. Скорость его движения не
-          задаёт физическое время эксперимента.
+          {e.id === "coherent-oscillator"
+            ? "Золотая линия отмечает центр пакета ⟨x⟩. Нажмите «Изменять время» и сравните ширину в центре и в точке поворота."
+            : e.id === "quantum-oscillator"
+              ? "Золотые линии отмечают точки V(x) = Eₙ. За ними плотность вероятности остаётся ненулевой. Число узлов равно n."
+              : spring
+                ? "Передвигайте маркер по времени. При β = 0 полная энергия сохраняется. При вязком трении её часть переходит в тепло."
+                : "Маркер проходит по рассчитанной зависимости. Скорость его движения не задаёт физическое время эксперимента."}
         </p>
       </div>
       <aside className="experiment-settings">

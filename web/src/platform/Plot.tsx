@@ -1,5 +1,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import type { Experiment, Parameters, Point } from "./models";
+import {
+  coherentState,
+  type Experiment,
+  type Parameters,
+  type Point,
+} from "./models";
 export const number = (v: number) =>
   Math.abs(v) > 0 && Math.abs(v) < 0.001
     ? v.toExponential(2)
@@ -8,12 +13,14 @@ export function Plot({
   data,
   comparison,
   experiment: e,
+  parameters: p,
   cursor = 0,
   onSelect,
 }: {
   data: Point[];
   comparison?: Point[];
   experiment: Experiment;
+  parameters: Parameters;
   cursor?: number;
   onSelect?: (cursor: number) => void;
 }) {
@@ -63,6 +70,12 @@ export function Plot({
       savedCurve: comparison ? path(comparison) : "",
     };
   }, [data, comparison, width]);
+  const markers =
+    e.id === "quantum-oscillator"
+      ? [-1, 1].map((sign) => sign * Math.sqrt((2 * p.state + 1) / p.omega))
+      : e.id === "coherent-oscillator"
+        ? [coherentState(p).x]
+        : [];
   const selected =
     data[Math.min(data.length - 1, Math.round(cursor * (data.length - 1)))];
   return (
@@ -144,6 +157,27 @@ export function Plot({
         <text x={width / 2} y="333" textAnchor="middle" className="axis-label">
           {e.xLabel}, {e.xUnit}
         </text>
+        {markers.map((position, index) => (
+          <g key={index} data-position={position}>
+            <line
+              x1={x(position)}
+              x2={x(position)}
+              y1="35"
+              y2="280"
+              stroke="#e7b76b"
+              strokeWidth="2"
+              strokeDasharray="5 4"
+            />
+            <text
+              x={x(position)}
+              y="29"
+              textAnchor="middle"
+              style={{ fill: "#e7b76b" }}
+            >
+              {markers.length === 1 ? "⟨x⟩" : index ? "+xₜ" : "−xₜ"}
+            </text>
+          </g>
+        ))}
         {e.id !== "spectrum" && (
           <path
             d={`${curve} L${x(data.at(-1)![0])},${y(0)} L${x(data[0][0])},${y(0)} Z`}
@@ -281,6 +315,10 @@ export function MiniScene({
         role="img"
         aria-label="Пружинный осциллятор"
       >
+        <path d="M260 12V92" stroke="#69ceb1" strokeDasharray="4 4" />
+        <text x="260" y="110" textAnchor="middle">
+          0
+        </text>
         <path d="M45 15 V95 M45 60 H70" stroke="#737387" fill="none" />
         <path
           d={Array.from(
@@ -293,15 +331,15 @@ export function MiniScene({
           fill="none"
         />
         <rect
-          x={x - 18}
+          x={x - 20}
           y="38"
-          width="44"
+          width="40"
           height="44"
           rx="6"
           fill="#252333"
           stroke="#ada0ff"
         />
-        <text x="460" y="110" textAnchor="end">
+        <text x="490" y="110" textAnchor="end">
           t = {number(point[0])} с · m = {p.mass} кг
         </text>
       </svg>

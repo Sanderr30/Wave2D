@@ -5,6 +5,7 @@ export type HostConfig = {
   classroomApiBase?: string;
   loginPath?: string;
   demoLogin?: boolean;
+  progress?: boolean;
   assistant?: boolean;
   exam?: boolean;
   parentOrigin?: string;
@@ -16,7 +17,7 @@ export type Session = {
 export type Progress = { completed: number[]; viewed: Record<string, string> };
 export interface HostAdapter {
   session(): Promise<Session>;
-  progress(): Promise<Progress>;
+  progress(csrfToken?: string): Promise<Progress>;
   saveProgress(progress: Progress, csrfToken?: string): Promise<void>;
   ask(
     input: {
@@ -71,9 +72,14 @@ export function httpHost(
     const response = await request(base + path, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
+      redirect: "error",
+      cache: "no-store",
       headers:
         body === undefined
-          ? { Accept: "application/json" }
+          ? {
+              Accept: "application/json",
+              ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+            }
           : {
               Accept: "application/json",
               "Content-Type": "application/json",
@@ -98,15 +104,17 @@ export function httpHost(
         !s ||
         !(
           s.user === null ||
-          (typeof s.user?.id === "string" && typeof s.user.name === "string")
+          (typeof s.user?.id === "string" &&
+            s.user.id.trim() &&
+            typeof s.user.name === "string")
         ) ||
         (s.csrfToken !== undefined && typeof s.csrfToken !== "string")
       )
         throw new Error("Некорректная сессия.");
       return s as Session;
     },
-    async progress() {
-      return validProgress(await call("progress"));
+    async progress(token) {
+      return validProgress(await call("progress", undefined, token));
     },
     async saveProgress(p, token) {
       await call("progress", validProgress(p), token);
@@ -142,9 +150,9 @@ export function demoLoginEnabled() {
   const config = hostConfig();
   return Boolean(
     config.demoLogin &&
-      !config.apiBase &&
-      !config.loginPath &&
-      !window.wave2dHost,
+    !config.apiBase &&
+    !config.loginPath &&
+    !window.wave2dHost,
   );
 }
 

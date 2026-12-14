@@ -1,0 +1,4 @@
+services:
+  wave2d:
+    volumes:
+      - ./integration/wave2d-config.js:/usr/share/nginx/html/wave2d-config.js:ro

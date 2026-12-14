@@ -1,0 +1,4 @@
+services:
+  wave2d:
+    volumes:
+      - ./teacher:/usr/share/nginx/html/teacher:ro

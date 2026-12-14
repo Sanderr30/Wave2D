@@ -664,7 +664,7 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .embedded-quantum .scene-6 > :is(.stage, .potential-editor) {
-    grid-area: 1 / 1;
+    grid-area: 1 / 1 / 2 / 2;
   }
   .embedded-quantum .scene-6 > .potential-legend {
     position: static;
