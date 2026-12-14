@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useFit } from "./Fit";
+import { ScaledSheet, useFit } from "./Fit";
 import { Icon } from "./Visuals";
 
 const limit = (z: number) => Math.max(0.25, Math.min(2.5, z));
@@ -30,7 +30,7 @@ export function Workspace({
   reset: () => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
-  const { width, fit, auto } = useFit(stage, sheet);
+  const { width, height, fit, auto } = useFit(stage, sheet);
   const [scale, scaleTo] = useState<number | null>();
   const zoom = scale === null ? fit : (scale ?? auto);
   const anchor = useRef<Anchor | null>(null);
@@ -254,9 +254,15 @@ export function Workspace({
           }
         }}
       >
-        <div className="workspace-sheet" ref={sheet} style={{ width, zoom }}>
+        <ScaledSheet
+          className="workspace-sheet"
+          sheet={sheet}
+          width={width}
+          height={height}
+          zoom={zoom}
+        >
           {children}
-        </div>
+        </ScaledSheet>
       </div>
       <div className="workspace-zoom" role="group" aria-label="Масштаб">
         {free && (

@@ -227,6 +227,23 @@ test("the model library keeps the user title and one set of initial parameters",
   const mass = page.getByRole("slider", { name: "Масса", exact: true });
   await mass.fill("4");
   await expect(page.locator(".slide-knobs")).toContainText("6,283 с");
+  // WebKit used to alternate between two rounded sheet heights indefinitely.
+  // A single visible frame is not enough to make this a stable click target.
+  for (const height of [768, 800, 720]) {
+    await page.setViewportSize({ width: 1280, height });
+    await expect.poll(() =>
+      btn(page, "Сменить опыт").evaluate(async (button) => {
+        await document.fonts.ready;
+        const positions = new Set<string>();
+        for (let i = 0; i < 10; i++) {
+          await new Promise(requestAnimationFrame);
+          const r = button.getBoundingClientRect();
+          positions.add([r.x, r.y, r.width, r.height].join(","));
+        }
+        return positions.size;
+      }),
+    ).toBe(1);
+  }
   await btn(page, "Сменить опыт").click();
   await field(page, "Поиск опыта").fill("пружина");
   await cards.filter({ hasText: "Гармонический осциллятор" }).first().click();

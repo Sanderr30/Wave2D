@@ -6,11 +6,29 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+func TestProxyRetiresIdleAPIConnectionsFirst(t *testing.T) {
+	raw, err := os.ReadFile("../nginx.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Scope this check to the upstream pool. The browser-facing keepalive
+	// setting on the server block cannot prevent a stale POST to Go.
+	match := regexp.MustCompile(`(?m)^\s*upstream\s+wave2d_api\s*\{[^}]*?^\s*keepalive_timeout\s+([^;\s]+)\s*;`).FindSubmatch(raw)
+	if len(match) != 2 {
+		t.Fatal("set an explicit keepalive_timeout inside upstream wave2d_api")
+	}
+	expiry, err := time.ParseDuration(string(match[1]))
+	if err != nil || expiry <= 0 || expiry >= apiIdleTimeout {
+		t.Fatalf("nginx upstream idle timeout %q must be shorter than Go's %s", match[1], apiIdleTimeout)
+	}
+}
 
 func testServer(t *testing.T, cfg settings) *classroom {
 	t.Helper()

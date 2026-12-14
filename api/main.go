@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const apiIdleTimeout = 30 * time.Second
+
 func env(key, fallback string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
@@ -113,7 +115,7 @@ func main() {
 	server := &http.Server{
 		Addr:    net.JoinHostPort(env("HOST", "127.0.0.1"), env("PORT", "4318")),
 		Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: 24 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10,
+		WriteTimeout: 24 * time.Second, IdleTimeout: apiIdleTimeout, MaxHeaderBytes: 16 << 10,
 	}
 	log.Printf("Wave2D API listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())

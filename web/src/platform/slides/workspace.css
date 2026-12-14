@@ -1,5 +1,4 @@
-/* The editor uses a fixed logical width. Browser zoom scales interactive controls
-   with the rest of the slide, and scroll bars track the visible sheet. */
+/* The editor shares the scaled sheet and scroll bounds with the projector. */
 .workspace {
   background: #111219;
   display: flex;
@@ -13,11 +12,6 @@
   padding: 24px 24px 4px;
   scroll-padding: 48px 18px 12px;
   outline: none;
-}
-.workspace-sheet {
-  width: 1000px;
-  flex: none;
-  margin: auto;
 }
 .workspace-sheet .slide-paper {
   width: 100%;

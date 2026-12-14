@@ -75,6 +75,41 @@ export function useFit(
   };
 }
 
+// Reserve the visible footprint separately. CSS zoom changes the sheet's
+// own line breaks and rounded height, feeding that change back into useFit.
+export function ScaledSheet({
+  sheet,
+  width,
+  height,
+  zoom,
+  className,
+  minHeight,
+  children,
+}: {
+  sheet: RefObject<HTMLDivElement | null>;
+  width: number;
+  height: number;
+  zoom: number;
+  className: string;
+  minHeight?: number;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="display-bounds"
+      style={{ width: width * zoom, height: Math.ceil(height * zoom) }}
+    >
+      <div
+        ref={sheet}
+        className={className}
+        style={{ width, transform: "scale(" + zoom + ")", minHeight }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function Screen({
   children,
   review = false,
@@ -90,24 +125,16 @@ export function Screen({
   return (
     <div className="screen-frame">
       <div ref={stage} className="studio-stage">
-        {/* Keep line breaks independent of fit, including with late Linux fonts.
-            Reserve the pixel footprint separately so tall slides stay scrollable. */}
-        <div
-          className="display-bounds"
-          style={{ width: width * zoom, height: Math.ceil(height * zoom) }}
+        <ScaledSheet
+          sheet={sheet}
+          className="display-sheet"
+          width={width}
+          height={height}
+          zoom={zoom}
+          minHeight={!narrow && !review ? (width * 9) / 16 : undefined}
         >
-          <div
-            ref={sheet}
-            className="display-sheet"
-            style={{
-              width,
-              transform: "scale(" + zoom + ")",
-              minHeight: !narrow && !review ? (width * 9) / 16 : undefined,
-            }}
-          >
-            {children}
-          </div>
-        </div>
+          {children}
+        </ScaledSheet>
       </div>
       {!review && (auto > fit + 0.01 || showAll) && (
         <button
