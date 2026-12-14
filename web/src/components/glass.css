@@ -1,0 +1,14 @@
+/* Flat instrument surfaces: no decorative blur, gradients, or glow. */
+:root {
+  --glass-tint: #202020;
+  --glass-edge: #393939;
+  --glass-highlight: transparent;
+  --glass-selected: #353535;
+  --glass-hover: #2b2b2b;
+  --glass-shadow: transparent;
+}
+.glass-surface { background: var(--glass-tint); border: 1px solid var(--glass-edge); }
+.glass-surface.icon-button:hover { background: var(--glass-hover); }
+.glass-surface.icon-button[aria-expanded='true'] { background: var(--glass-selected); }
+@keyframes glass-reveal { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .glass-surface, .scene-dropdown { animation: none !important; } }

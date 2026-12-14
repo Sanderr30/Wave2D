@@ -1,0 +1,1379 @@
+/* Shared course and player. This stylesheet follows the legacy scene styles. */
+.platform .sidebar {
+  width: 218px;
+}
+.platform .platform-body {
+  margin-left: 218px;
+}
+.platform .sidebar nav a {
+  font-size: 15px;
+  padding: 12px;
+}
+.platform .nav-caption,
+.platform .local-note,
+.platform .beta-label {
+  display: none;
+}
+.platform .sidebar-search {
+  margin-bottom: 24px;
+}
+.platform .course-hero {
+  min-height: 240px;
+  padding: 24px 0;
+}
+.platform .course-hero h1 {
+  font-size: clamp(36px, 5vw, 58px);
+  line-height: 1.1;
+}
+.platform .course-hero h1 br {
+  display: none;
+}
+.platform .course-hero p {
+  font-size: 17px;
+}
+.platform .course-art {
+  width: 36%;
+  opacity: 0.65;
+}
+.platform .lesson-grid {
+  gap: 12px;
+}
+.platform .lesson-card {
+  padding: 22px;
+  border-radius: 10px;
+  background: #171a22;
+}
+.platform .lesson-card h3 {
+  font-size: 21px;
+}
+.platform .lesson-card p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.platform .lesson-card-bottom {
+  font-size: 13px;
+}
+.platform .button,
+.platform .parameter,
+.platform .filter-tabs a,
+.platform .preset {
+  font-size: 14px;
+}
+.platform .formula {
+  font-family: inherit;
+  font-size: 1.1rem;
+  line-height: 1.9;
+  white-space: normal;
+  overflow-x: auto;
+  padding: 16px 18px;
+}
+.platform .formula .katex {
+  font-size: 1.08em;
+}
+.platform .formula .katex-html {
+  white-space: normal;
+}
+.platform .formula .base {
+  margin: 3px 0;
+}
+.lesson-scenes {
+  padding: 24px 0;
+}
+.lesson-scenes .button-row {
+  margin-top: 16px;
+}
+.platform .experiment-settings .formula {
+  font-size: 0.95rem;
+  padding: 12px;
+}
+.surface-toolbar,
+.motion-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 0;
+}
+.surface-toolbar .segmented button,
+.motion-toolbar .segmented button {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.surface-views {
+  display: grid;
+  height: clamp(300px, 48vw, 500px);
+  border: 1px solid #343847;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.surface-views.dual-view {
+  grid-template-columns: 1fr 1fr;
+  height: 360px;
+  gap: 1px;
+  background: #343847;
+}
+.surface-canvas {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.surface-note,
+.motion-caption {
+  color: #acb2c1;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.quantum-lab .experiment-visual {
+  padding: 20px;
+}
+.quantum-lab .experiment-settings {
+  background: #171a22;
+}
+.platform.projector-mode .platform-body {
+  margin: 0;
+}
+.platform.projector-mode .platform-main {
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+}
+.platform.projector-mode {
+  height: 100dvh;
+  overflow: hidden;
+}
+.projector {
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 58px minmax(0, 1fr) 58px 24px;
+  overflow: hidden;
+  background: #11131a;
+}
+.projector-header {
+  min-height: 0;
+  padding: 10px 24px;
+  gap: 20px;
+  border-bottom: 1px solid #2c303b;
+  font-size: 14px;
+}
+.projector-header > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.projector-stage {
+  min-height: 0;
+  padding: 20px 4vw 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1600px;
+  width: 100%;
+  margin: auto;
+  height: 100%;
+  overflow: hidden;
+}
+.projector-stage h1 {
+  font-size: clamp(23px, 3vw, 42px);
+  line-height: 1.15;
+  margin: 6px 0 0;
+  max-width: 1300px;
+}
+.step-heading {
+  flex-shrink: 0;
+}
+.projector-stage > .formula {
+  margin: 0;
+  padding: 7px 0;
+  font-size: clamp(16px, 2vw, 24px);
+  border: 0;
+  background: none;
+  flex-shrink: 0;
+}
+.step-reading {
+  margin: auto 0;
+  padding-bottom: 30px;
+  max-width: 1100px;
+}
+.step-reading > p {
+  font-size: clamp(20px, 2.3vw, 32px);
+  line-height: 1.6;
+  margin: 16px 0 22px;
+}
+.step-reading .formula {
+  font-size: clamp(20px, 2.4vw, 30px);
+}
+.projector-footer {
+  min-height: 0;
+  padding: 8px 24px;
+  border-top: 1px solid #2c303b;
+  display: grid;
+  grid-template-columns: auto minmax(100px, 500px) auto;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.step-select select {
+  width: 100%;
+  min-width: 0;
+  color: #d2d5e0;
+  background: #1d2029;
+  padding: 8px 24px 8px 12px;
+  border: 1px solid #353a48;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 14px;
+}
+.show-shortcuts {
+  font-size: 12px;
+  color: #8e96a9;
+  text-align: center;
+  padding: 3px;
+}
+.scene-player {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.scene-player .embedded-scene {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+  border-radius: 10px;
+  border: 1px solid #2c303b;
+  background: #14171e;
+}
+.embedded-scene .top-bar,
+.embedded-scene .scene-annotations,
+.embedded-scene .scene-navigation,
+.embedded-scene .scene-menu,
+.embedded-scene .scene-menu-button,
+.embedded-scene .keyboard-hint {
+  display: none !important;
+}
+.embedded-scene .lecture-footer {
+  position: absolute;
+  height: 44px;
+  bottom: 8px;
+  left: 12px;
+  right: auto;
+  padding: 0;
+  width: auto;
+  z-index: 4;
+}
+.embedded-scene .atomic-content,
+.embedded-scene .polar-content {
+  inset: 0 0 60px;
+  padding: 12px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+  overflow: hidden;
+}
+.embedded-scene .atomic-visual,
+.embedded-scene .polar-visual {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.embedded-scene .atomic-interaction,
+.embedded-scene .polar-interaction {
+  position: static;
+  padding: 0;
+  width: 100%;
+  gap: 0;
+}
+.embedded-scene .atomic-note,
+.embedded-scene .polar-note {
+  display: none;
+}
+.embedded-scene .atomic-controls,
+.embedded-scene .polar-controls {
+  padding: 8px 12px;
+  gap: 12px;
+  border: 0;
+  background: #20242e;
+  flex-wrap: wrap;
+}
+.embedded-scene .atomic-range,
+.embedded-scene .polar-slider {
+  width: 170px;
+  font-size: 14px;
+  gap: 4px;
+}
+.embedded-scene .atomic-reading,
+.embedded-scene .atomic-select {
+  font-size: 13px;
+}
+.embedded-scene .atomic-button {
+  font-size: 13px;
+}
+.embedded-scene .polar-reading {
+  width: 130px;
+  font-size: 13px;
+  padding-left: 12px;
+}
+.embedded-scene .atomic-canvas-caption {
+  font-size: 12px;
+}
+.embedded-quantum .lecture {
+  inset: 0 0 60px;
+}
+.embedded-quantum:has(> .lecture-footer > .simulation-controls) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.embedded-quantum:has(> .lecture-footer > .simulation-controls) > .lecture {
+  position: relative;
+  inset: auto;
+}
+.embedded-quantum .lecture-footer:has(> .simulation-controls) {
+  position: relative;
+  inset: auto;
+  height: auto;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 4px 12px 8px;
+}
+.embedded-quantum .visual-caption {
+  bottom: 12px;
+  top: auto;
+  font-size: 12px;
+}
+.embedded-quantum .evolution-hint,
+.embedded-quantum .potential-hint {
+  display: none;
+}
+.embedded-quantum .simulation-controls {
+  position: static;
+  font-size: 13px;
+  padding: 5px;
+}
+.embedded-quantum .slit-controls {
+  top: 10px;
+  right: 12px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+}
+.embedded-quantum .probability-controls {
+  bottom: 8px;
+  top: auto;
+  right: 12px;
+  left: auto;
+  transform: none;
+  padding: 5px;
+}
+.embedded-quantum .potential-tools {
+  top: 8px;
+  right: 12px;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  padding: 5px;
+}
+.show-experiment {
+  flex: 1;
+  min-height: 0;
+}
+.show-experiment .experiment-panel {
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 0;
+  overflow: hidden;
+}
+.show-experiment .experiment-visual {
+  min-height: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.show-experiment .panel-heading,
+.show-experiment .plot-explanation,
+.show-experiment .scan-control,
+.show-experiment .range-ends,
+.show-experiment .presets,
+.show-experiment .model-details {
+  display: none;
+}
+.show-experiment .plot-wrap {
+  flex: 1;
+  min-height: 0;
+}
+.show-experiment .plot-wrap svg {
+  height: 100%;
+  width: 100%;
+}
+.show-experiment .mini-scene {
+  height: 70px;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.show-experiment .experiment-settings {
+  padding: 14px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.show-experiment .parameter {
+  margin: 0;
+  font-size: 14px;
+}
+.show-experiment .parameter > span {
+  margin-bottom: 4px;
+}
+.show-experiment .parameter input {
+  height: 18px;
+}
+.show-experiment .formula {
+  font-size: 14px;
+  margin-top: auto;
+}
+.show-experiment .plot-tools {
+  margin: 0;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.show-experiment .model-readings {
+  margin: 0;
+  padding: 8px;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.motion-scene {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.motion-visual {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+}
+.motion-scene .formula {
+  padding: 4px;
+  background: transparent;
+  border: 0;
+  margin: 4px 0;
+  font-size: 20px;
+}
+.motion-caption {
+  margin: 6px 0;
+}
+.motion-visual text {
+  font-size: 16px;
+}
+.motion-toolbar label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-card {
+    transition:
+      border-color 0.18s,
+      background 0.18s,
+      transform 0.18s;
+  }
+  .lesson-card:hover {
+    transform: translateY(-2px);
+  }
+  .projector-stage {
+    animation: step-in 0.2s ease-out;
+  }
+  @keyframes step-in {
+    from {
+      opacity: 0.3;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+@media (max-width: 900px) {
+  .platform .sidebar {
+    width: 200px;
+  }
+  .platform .platform-body {
+    margin-left: 200px;
+  }
+  .platform.projector-mode .platform-body {
+    margin: 0;
+  }
+  .show-experiment .experiment-panel {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  .show-experiment .formula {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .platform .platform-body {
+    margin-left: 0;
+  }
+  .platform .sidebar {
+    width: 260px;
+  }
+  .platform .course-art {
+    display: none;
+  }
+  .platform .course-hero {
+    min-height: 0;
+  }
+  .surface-views.dual-view {
+    height: 560px;
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .projector {
+    grid-template-rows: 48px minmax(0, 1fr) 54px 20px;
+  }
+  .projector-header {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .projector-header > span {
+    display: none;
+  }
+  .projector-header .button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .projector-stage {
+    padding: 12px 14px 0;
+    gap: 8px;
+  }
+  .projector-stage h1 {
+    font-size: 25px;
+  }
+  .step-reading > p {
+    font-size: 20px;
+    line-height: 1.55;
+  }
+  .step-reading .formula {
+    font-size: 19px;
+    padding: 10px;
+  }
+  .projector-footer {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .projector-footer .button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .step-select select {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .show-shortcuts {
+    font-size: 10px;
+  }
+  .show-experiment .experiment-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .show-experiment .experiment-visual {
+    flex: 1;
+    min-height: 0;
+  }
+  .show-experiment .experiment-settings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex-shrink: 0;
+    gap: 8px 14px;
+    padding: 10px;
+  }
+  .show-experiment .experiment-settings .formula {
+    display: none;
+  }
+  .show-experiment .model-readings,
+  .show-experiment .mini-scene {
+    display: none;
+  }
+  .show-experiment .plot-tools .point-reading {
+    display: none;
+  }
+  .show-experiment .plot-tools .button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .show-experiment .parameter {
+    font-size: 12px;
+  }
+  .show-experiment .parameter input {
+    height: 15px;
+  }
+  .embedded-scene .atomic-content,
+  .embedded-scene .polar-content {
+    padding: 6px;
+    gap: 5px;
+  }
+  .embedded-scene .atomic-range,
+  .embedded-scene .polar-slider {
+    width: 125px;
+    font-size: 12px;
+  }
+  .embedded-scene .atomic-controls,
+  .embedded-scene .polar-controls {
+    gap: 6px;
+    padding: 6px;
+  }
+  .embedded-scene .atomic-reading {
+    display: none;
+  }
+  .embedded-scene .atomic-select {
+    font-size: 12px;
+  }
+  .embedded-scene .polar-reading {
+    width: 95px;
+    font-size: 12px;
+  }
+  .embedded-scene .atomic-canvas-caption {
+    font-size: 10px;
+  }
+  .embedded-quantum .probability-controls {
+    max-width: 68%;
+  }
+  .embedded-quantum .probability-controls button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .embedded-quantum .time-readout {
+    font-size: 11px;
+  }
+  .embedded-quantum .lecture.scene-6 {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .embedded-quantum .scene-6 > :is(.stage, .potential-editor) {
+    grid-area: 1 / 1;
+  }
+  .embedded-quantum .scene-6 > .potential-legend {
+    position: static;
+    grid-area: 2 / 1;
+    gap: 4px 12px;
+    padding: 0 8px 6px;
+    font-size: 11px;
+  }
+  .motion-toolbar {
+    padding: 0;
+    gap: 6px;
+  }
+  .motion-toolbar .button,
+  .motion-toolbar .segmented button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .motion-caption {
+    font-size: 12px;
+  }
+  .motion-scene .formula {
+    font-size: 16px;
+  }
+}
+@media (max-height: 640px) {
+  .projector-stage {
+    padding-top: 8px;
+    gap: 6px;
+  }
+  .projector-stage h1 {
+    font-size: 24px;
+  }
+  .step-reading > p {
+    font-size: 20px;
+    line-height: 1.5;
+  }
+  .step-reading {
+    padding-bottom: 10px;
+  }
+  .projector-stage > .formula {
+    font-size: 16px;
+    padding: 2px;
+  }
+  .show-experiment .mini-scene,
+  .show-experiment .model-readings {
+    display: none;
+  }
+  .embedded-scene .atomic-reading {
+    display: none;
+  }
+  .show-experiment .experiment-settings .formula {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .show-experiment .parameter {
+    font-size: 12px;
+  }
+}
+
+.embedded-scene .topbar-reveal {
+  display: none !important;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 480px) {
+  .step-reading > p {
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  .projector-stage h1 {
+    font-size: 22px;
+  }
+  .step-reading .formula {
+    font-size: 18px;
+  }
+  .projector-stage > .formula {
+    font-size: 15px;
+  }
+}
+
+.host-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.host-status {
+  font-size: 14px;
+  color: #d7b879;
+}
+.assistant-box {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  width: min(460px, calc(100vw - 32px));
+  max-height: 80dvh;
+  overflow: auto;
+  background: #1b1e28;
+  border: 1px solid #53596e;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 12px 80px #0008;
+}
+.assistant-box p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.assistant-box textarea {
+  width: 100%;
+  background: #10131a;
+  border: 1px solid #53596e;
+  color: #eee;
+  padding: 12px;
+  font: inherit;
+  resize: vertical;
+}
+.assistant-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-box form .button {
+  margin-top: 10px;
+}
+
+/* v3: illustrations and experiments use the same instrument surface. */
+.platform {
+  --instrument-bg: #151923;
+  --instrument-border: #32394a;
+  --instrument-ink: #e7eaf3;
+}
+.physics-drawing {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: block;
+  color: var(--instrument-ink);
+  overflow: hidden;
+}
+.physics-drawing text {
+  font-family: "IBM Plex Sans Variable", sans-serif;
+  font-size: 17px;
+}
+.physics-drawing .energy-diagram text {
+  font-size: 26px;
+}
+.physics-drawing text.science-muted {
+  fill: #a7b2c8;
+  font-size: 15px;
+}
+.science-axis {
+  stroke: #536078;
+  fill: none;
+  stroke-width: 1.3;
+}
+.science-wire {
+  stroke: #aeb9cd;
+  stroke-width: 3;
+  fill: none;
+}
+.lesson-figure {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--instrument-border);
+  border-radius: 12px;
+  background: var(--instrument-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.lesson-figure > .physics-drawing {
+  flex: 1;
+  min-height: 150px;
+}
+.figure-caption {
+  padding: 12px 16px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid #293140;
+}
+.figure-caption p {
+  margin: 0 !important;
+  color: #b8c3d7;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+}
+.figure-caption .button {
+  flex-shrink: 0;
+}
+.lesson-prose {
+  max-width: none;
+}
+.lesson-prose .illustrated-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 1.05fr);
+  gap: 32px;
+  padding: 24px 0;
+  align-items: center;
+}
+.illustrated-section .lesson-figure {
+  height: 300px;
+}
+.concept-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+  gap: 28px;
+  align-items: stretch;
+  padding-bottom: 16px;
+}
+.concept-copy {
+  align-self: center;
+  min-width: 0;
+}
+.concept-copy > p {
+  font-size: clamp(18px, 1.8vw, 27px);
+  line-height: 1.5;
+  margin: 0 0 20px;
+}
+.concept-copy .formula {
+  font-size: clamp(16px, 1.9vw, 24px);
+  padding: 16px 0;
+  border: 0;
+  background: none;
+  margin: 0;
+}
+.concept-tabs,
+.workshop-mobile-tabs {
+  display: none;
+}
+.sandbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 30px;
+}
+.sandbox-card {
+  border: 1px solid var(--instrument-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--instrument-bg);
+  padding: 0 24px 22px;
+  transition: border-color 0.2s;
+}
+.sandbox-card:hover {
+  border-color: #a99bdd;
+}
+.sandbox-preview {
+  height: 200px;
+  margin: 0 -24px 20px;
+  border-bottom: 1px solid #293140;
+  background: #111620;
+}
+.sandbox-card h2 {
+  font-size: 23px;
+  margin: 8px 0;
+}
+.sandbox-card p {
+  color: #aeb8cb;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.sandbox-open {
+  display: block;
+  color: #b5a5fa;
+  font-size: 14px;
+  margin-top: 20px;
+}
+.workshop {
+  border: 1px solid var(--instrument-border);
+  border-radius: 12px;
+  background: var(--instrument-bg);
+  padding: 20px;
+  margin-top: 26px;
+}
+.workshop-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.workshop-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 22px;
+  min-height: 0;
+}
+.workshop-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.workshop-stage > .physics-drawing {
+  min-height: 220px;
+  flex: 1;
+}
+.workshop-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  padding: 16px 0;
+  border-top: 1px solid #303849;
+}
+.workshop-readings > span {
+  color: #a9b6ca;
+  font-size: 14px;
+}
+.workshop-readings strong {
+  display: block;
+  color: #e7eaf3;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 18px;
+  margin-top: 6px;
+}
+.workshop-settings {
+  border-left: 1px solid #303849;
+  padding-left: 22px;
+  min-width: 0;
+}
+.workshop-settings .parameter {
+  margin-bottom: 20px;
+}
+.workshop-settings .formula {
+  font-size: 16px;
+  background: none;
+  border: 0;
+  padding: 8px 0;
+}
+.workshop-question {
+  padding: 22px 0;
+  border-top: 1px solid #303849;
+}
+.workshop-question h3 {
+  margin: 12px 0 16px;
+  font-size: 20px;
+}
+.workshop .button[aria-pressed="true"],
+.concept-tabs .button[aria-pressed="true"] {
+  background: #352e4c;
+  border-color: #b5a5fa;
+}
+.workshop-limits {
+  color: #b7c1d4;
+  line-height: 1.6;
+  font-size: 15px;
+  margin-bottom: 20px;
+}
+.workshop-limits summary {
+  cursor: pointer;
+}
+.workshop-hint {
+  font-size: 14px;
+  color: #afbad0;
+  line-height: 1.5;
+}
+.workshop-present {
+  margin: 0 0 12px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+}
+.workshop-present .workshop-body {
+  flex: 1;
+}
+.workshop-present .workshop-stage > .physics-drawing {
+  min-height: 0;
+}
+.workshop-present .workshop-readings {
+  gap: 20px;
+  padding: 8px 0;
+}
+.workshop-present .workshop-readings strong {
+  font-size: 16px;
+  margin: 0;
+}
+/* Fix the cut graph: the old align-self:start prevented the flex column from shrinking. */
+.show-experiment .experiment-visual {
+  align-self: stretch;
+  height: 100%;
+  overflow: hidden;
+}
+.show-experiment .plot-wrap {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.show-experiment .plot-wrap svg {
+  display: block;
+  height: 100%;
+  max-height: 100%;
+  width: 100%;
+  min-height: 0;
+}
+.show-experiment .mini-scene {
+  margin: 0;
+  height: 50px;
+}
+.show-experiment .experiment-panel {
+  background: var(--instrument-bg);
+  border-color: var(--instrument-border);
+}
+.show-experiment .model-readings {
+  display: none;
+}
+.scene-player .embedded-scene {
+  --background: #151923;
+  --surface: #1d2330;
+  --text: #e7eaf3;
+  --muted: #aeb9cd;
+  background: var(--instrument-bg);
+  border: 1px solid var(--instrument-border);
+  box-shadow: none;
+}
+.embedded-scene .lecture-footer {
+  border: 0;
+  background: transparent;
+}
+.embedded-scene .transport-controls {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  gap: 8px;
+}
+.embedded-scene .icon-button {
+  background: #232a39;
+  border: 1px solid #48536a;
+  border-radius: 7px;
+  color: #e7eaf3;
+  width: 40px;
+  height: 36px;
+}
+.embedded-scene .glass-surface,
+.embedded-scene .glass-slider,
+.embedded-scene .atomic-controls,
+.embedded-scene .polar-controls {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  background: #1e2533 !important;
+  border: 1px solid #354158;
+  border-radius: 8px;
+}
+.embedded-scene input[type="range"] {
+  accent-color: #b5a5fa;
+}
+.embedded-scene select,
+.embedded-scene button {
+  font-family: "IBM Plex Sans Variable", sans-serif;
+}
+@media (max-width: 1000px) {
+  .lesson-prose .illustrated-section {
+    grid-template-columns: 1fr;
+  }
+  .illustrated-section .lesson-figure {
+    height: 280px;
+  }
+  .concept-layout {
+    gap: 18px;
+    grid-template-columns: minmax(0, 1.2fr) minmax(230px, 1fr);
+  }
+  .workshop-body {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+}
+@media (max-width: 700px) {
+  .sandbox-grid {
+    grid-template-columns: 1fr;
+  }
+  .sandbox-preview {
+    height: 180px;
+  }
+  .workshop-body {
+    grid-template-columns: 1fr;
+  }
+  .workshop-settings {
+    border-left: 0;
+    border-top: 1px solid #303849;
+    padding: 18px 0 0;
+  }
+  .workshop {
+    padding: 14px;
+  }
+  .workshop-stage > .physics-drawing {
+    min-height: 170px;
+  }
+  .concept-tabs {
+    display: flex;
+    gap: 8px;
+  }
+  .concept-tabs .button {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  .concept-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 8px;
+  }
+  .concept-layout .lesson-figure {
+    flex: 1;
+  }
+  .concept-copy {
+    display: none;
+  }
+  .concept-layout.show-copy .lesson-figure {
+    display: none;
+  }
+  .concept-layout.show-copy .concept-copy {
+    display: block;
+    align-self: stretch;
+    margin: auto 0;
+  }
+  .concept-copy > p {
+    font-size: 18px;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+  .concept-copy .formula {
+    font-size: 17px;
+    padding: 6px 0;
+  }
+  .figure-caption {
+    padding: 8px;
+    gap: 5px;
+  }
+  .figure-caption p {
+    font-size: 13px !important;
+  }
+  .figure-caption .button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .lesson-figure > .physics-drawing {
+    min-height: 0;
+  }
+  .workshop-present {
+    padding: 8px;
+    margin-bottom: 6px;
+  }
+  .workshop-present .workshop-mobile-tabs {
+    display: flex;
+    gap: 5px;
+    margin-left: auto;
+  }
+  .workshop-present .workshop-toolbar {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .workshop-present .workshop-toolbar .button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .workshop-present .workshop-body {
+    display: flex;
+    flex: 1;
+  }
+  .workshop-present .workshop-stage {
+    width: 100%;
+    flex: 1;
+  }
+  .workshop-present .workshop-settings {
+    display: none;
+  }
+  .workshop-present.mobile-settings .workshop-stage {
+    display: none;
+  }
+  .workshop-present.mobile-settings .workshop-settings {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0;
+  }
+  .workshop-present .workshop-hint {
+    display: none;
+  }
+  .workshop-present .workshop-readings {
+    gap: 8px;
+  }
+  .workshop-present .workshop-readings > span {
+    font-size: 12px;
+  }
+  .workshop-present .workshop-readings strong {
+    font-size: 14px;
+  }
+}
+@media (max-height: 600px) and (min-width: 701px) {
+  .projector {
+    grid-template-rows: 44px minmax(0, 1fr) 48px 18px;
+  }
+  .projector-stage {
+    padding-top: 8px;
+    gap: 6px;
+  }
+  .projector-stage h1 {
+    font-size: 26px;
+  }
+  .concept-copy > p {
+    font-size: 18px;
+  }
+  .figure-caption p {
+    font-size: 12px !important;
+  }
+  .workshop-present .workshop-settings .parameter {
+    margin-bottom: 8px;
+  }
+  .workshop-present .workshop-hint {
+    display: none;
+  }
+  .workshop-present .workshop-readings {
+    display: none;
+  }
+  .workshop-toolbar {
+    margin-bottom: 6px;
+  }
+}
+
+@media (max-width: 700px) {
+  .concept-copy > p {
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .concept-copy .formula {
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .workshop-present.mobile-settings .parameter {
+    margin: 0 0 8px;
+  }
+  .workshop-present.mobile-settings .formula {
+    margin: 6px 0 0;
+    padding: 6px;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+}
+
+/* The integrated player shares one surface for the visualization and its controls. */
+.scene-player .embedded-scene:is(.polarization, .atomic-lecture) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.embedded-scene :is(.polar-content, .atomic-content) {
+  position: relative;
+  inset: auto;
+  min-height: 0;
+  gap: 0;
+  padding: 0;
+}
+.embedded-scene :is(.polar-visual, .atomic-visual) {
+  overflow: hidden;
+}
+.embedded-scene :is(.polar-interaction, .atomic-interaction) {
+  min-width: 0;
+}
+.scene-player .embedded-scene :is(.polar-controls, .atomic-controls) {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--instrument-border);
+  border-radius: 0;
+  background: transparent !important;
+  padding: 10px 14px;
+}
+.embedded-scene :is(.polar-controls, .atomic-controls):empty {
+  display: none;
+}
+.scene-player
+  .embedded-scene:is(.polarization, .atomic-lecture)
+  .lecture-footer {
+  position: relative;
+  inset: auto;
+  height: auto;
+  padding: 4px 10px 8px;
+}
+.embedded-scene .playback-controls {
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+}
+.embedded-scene .playback-controls .icon-button {
+  background: #20222c;
+  color: #e7eaf3;
+}
+.embedded-scene .playback-controls .icon-button:hover {
+  background: #333243;
+}
+@media (max-width: 600px) {
+  .scene-player .embedded-scene :is(.polar-controls, .atomic-controls) {
+    flex-direction: row;
+    padding: 7px 8px;
+  }
+  .embedded-scene :is(.polar-slider, .atomic-range) {
+    flex: 1 1 120px;
+    min-width: 0;
+    max-width: 200px;
+  }
+}

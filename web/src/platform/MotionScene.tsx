@@ -1,0 +1,353 @@
+import { useEffect, useRef, useState } from "react";
+import { MathBlock } from "./MathBlock";
+export function MotionScene({
+  kind,
+}: {
+  kind: "lorentz" | "flux" | "wave" | "beats";
+}) {
+  const [time, setTime] = useState(0),
+    [running, setRunning] = useState(
+      () => !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
+  const [parameter, setParameter] = useState(kind === "beats" ? 1.1 : 1),
+    [angle, setAngle] = useState(0.5),
+    [view, setView] = useState<"3d" | "2d">("3d");
+  const drag = useRef<number | null>(null);
+  useEffect(() => {
+    if (!running) return;
+    let raf = 0,
+      prev = performance.now();
+    const tick = (now: number) => {
+      setTime((t) => t + Math.max(0, Math.min(0.05, (now - prev) / 1000)));
+      prev = now;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [running]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLButtonElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.ctrlKey ||
+        e.metaKey
+      )
+        return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        setRunning((r) => !r);
+      }
+      if (e.code === "KeyR") setTime(0);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const project = (x: number, y: number, z: number): [number, number] =>
+    view === "2d"
+      ? [360 + x * 80, 190 - y * 80]
+      : [
+          360 + (x * Math.cos(angle) - z * Math.sin(angle)) * 70,
+          205 - y * 70 + (x * Math.sin(angle) + z * Math.cos(angle)) * 25,
+        ];
+  const path = (points: number[][]) =>
+    points
+      .map((p, i) => `${i ? "L" : "M"}${project(p[0], p[1], p[2]).join(",")}`)
+      .join(" ");
+  const vector = (a: number[], b: number[], color: string, label?: string) => {
+    const p = project(...(a as [number, number, number])),
+      q = project(...(b as [number, number, number]));
+    return (
+      <g>
+        <path
+          d={`M${p} L${q}`}
+          stroke={color}
+          strokeWidth="3"
+          markerEnd="url(#motion-arrow)"
+        />
+        {label && (
+          <text x={q[0] + 8} y={q[1] - 7} fill={color}>
+            {label}
+          </text>
+        )}
+      </g>
+    );
+  };
+  const phase = time * 0.8,
+    loopAngle = phase;
+  const loop = Array.from({ length: 65 }, (_, i) => {
+    const a = (i / 64) * 2 * Math.PI;
+    return [
+      Math.cos(a) * 1.4 * Math.cos(loopAngle),
+      Math.sin(a) * 1.4,
+      Math.cos(a) * 1.4 * Math.sin(loopAngle),
+    ];
+  });
+  // Repeat the flight through the visible volume; the head and vectors share a clock.
+  const flightTime = time % 10;
+  const trajectory = Array.from({ length: 160 }, (_, i) => {
+    const t = (i / 159) * flightTime,
+      a = parameter * t * 2;
+    return [
+      parameter * Math.sin(a),
+      parameter * (Math.cos(a) - 1),
+      t * 0.35 - 1.8,
+    ];
+  });
+  const position = trajectory.at(-1)!;
+  const caption = {
+    lorentz:
+      "Однородное B направлено вдоль оси z. Магнитная сила поворачивает поперечную скорость; продольная скорость постоянна. Масштабы условные.",
+    flux: "Угол отсчитывается между нормалью к рамке и B. Цвет меняется со знаком потока. Вращение рамки требует внешнего привода.",
+    wave: "Красный — E, голубой — B; масштабы нормированы отдельно. Это значения полей, а не траектория луча. Свет распространяется вдоль x.",
+    beats:
+      "Две волны одинаковой амплитуды, но близких частот. Нижняя линия — их сумма; время и частоты в условных единицах.",
+  }[kind];
+  return (
+    <div className="motion-scene">
+      <div className="motion-toolbar">
+        <button className="button" onClick={() => setRunning((v) => !v)}>
+          {running ? "Пауза" : "Запустить"}
+        </button>
+        <button className="button" onClick={() => setTime(0)}>
+          С начала
+        </button>
+        {kind !== "beats" && (
+          <div className="segmented">
+            {(["3d", "2d"] as const).map((v) => (
+              <button
+                key={v}
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+              >
+                {v.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        )}
+        {kind === "lorentz" && (
+          <button
+            className="button"
+            onClick={() => {
+              setParameter((p) => -p);
+              setTime(0);
+            }}
+          >
+            Заряд: {parameter > 0 ? "+q" : "−q"}
+          </button>
+        )}
+        {kind === "beats" && (
+          <label>
+            Вторая частота: {parameter.toFixed(2)}
+            <input
+              aria-label="Вторая частота"
+              type="range"
+              min="1"
+              max="1.4"
+              step=".01"
+              value={parameter}
+              onChange={(e) => setParameter(+e.target.value)}
+            />
+          </label>
+        )}
+      </div>
+      <svg
+        className="motion-visual"
+        viewBox="0 0 720 400"
+        role="img"
+        aria-label={caption}
+        onPointerDown={(e) => {
+          drag.current = e.clientX;
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          if (drag.current !== null) {
+            setAngle((a) => a + (e.clientX - drag.current!) * 0.008);
+            drag.current = e.clientX;
+          }
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+      >
+        <defs>
+          <marker
+            id="motion-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="5"
+            markerHeight="5"
+            orient="auto-start-reverse"
+          >
+            <path d="M0 0L10 5L0 10z" fill="context-stroke" />
+          </marker>
+        </defs>
+        {kind !== "beats" && (
+          <>
+            {vector([-3, 0, 0], [3.4, 0, 0], "#697081", "x")}
+            {vector([0, -2, 0], [0, 2, 0], "#697081", "y")}
+            {view === "3d" && vector([0, 0, -2.5], [0, 0, 2.8], "#697081", "z")}
+          </>
+        )}
+        {kind === "lorentz" && (
+          <>
+            <path
+              d={path(trajectory)}
+              fill="none"
+              stroke="#bba9ff"
+              strokeWidth="3"
+            />
+            {vector([2, -1, -2], [2, -1, 2], "#7ed1c3", "B")}
+            {vector(
+              position,
+              [
+                position[0] -
+                  parameter * 0.7 * Math.sin(parameter * flightTime * 2),
+                position[1] -
+                  parameter * 0.7 * Math.cos(parameter * flightTime * 2),
+                position[2],
+              ],
+              "#edb878",
+              "F",
+            )}
+            {vector(
+              position,
+              [
+                position[0] + 0.7 * Math.cos(parameter * flightTime * 2),
+                position[1] - 0.7 * Math.sin(parameter * flightTime * 2),
+                position[2] + 0.12,
+              ],
+              "#91bcff",
+              "v",
+            )}
+            <circle
+              cx={project(...(position as [number, number, number]))[0]}
+              cy={project(...(position as [number, number, number]))[1]}
+              r="7"
+              fill="#eee8ff"
+            />
+          </>
+        )}
+        {kind === "flux" && (
+          <>
+            {[-1, 0, 1].map((y) => (
+              <g key={y}>
+                {vector(
+                  [2.5, y, 1.5],
+                  [-2.5, y, 1.5],
+                  "#5e8d98",
+                  y === 1 ? "B" : undefined,
+                )}
+              </g>
+            ))}
+            <path
+              d={path(loop)}
+              fill={Math.sin(loopAngle) > 0 ? "#9c86ff28" : "#66d2c328"}
+              stroke="#c5b6ff"
+              strokeWidth="4"
+            />
+            {vector(
+              [0, 0, 0],
+              [-Math.sin(loopAngle) * 1.8, 0, Math.cos(loopAngle) * 1.8],
+              "#efb67c",
+              "n",
+            )}
+            <text x="25" y="365" fill="#ddd">
+              Φ / (BS) = {Math.sin(loopAngle).toFixed(2)}
+            </text>
+          </>
+        )}
+        {kind === "wave" && (
+          <>
+            {[0, 1].map((axis) => (
+              <g key={axis}>
+                <path
+                  d={path(
+                    Array.from({ length: 151 }, (_, i) => {
+                      const x = -3 + i / 25,
+                        a = Math.cos(x * 3 - time * 2);
+                      return axis === 0 ? [x, a, 0] : [x, 0, a];
+                    }),
+                  )}
+                  fill="none"
+                  stroke={axis === 0 ? "#eb929d" : "#78cdd5"}
+                  strokeWidth="3"
+                />
+                {Array.from({ length: 25 }, (_, i) => {
+                  const x = -3 + i / 4,
+                    a = Math.cos(x * 3 - time * 2);
+                  return (
+                    <g key={i}>
+                      {vector(
+                        [x, 0, 0],
+                        axis === 0 ? [x, a, 0] : [x, 0, a],
+                        axis === 0 ? "#eb929d80" : "#78cdd580",
+                      )}
+                    </g>
+                  );
+                })}
+              </g>
+            ))}
+            <text x="30" y="365" fill="#eb929d">
+              Eᵧ
+            </text>
+            <text x="80" y="365" fill="#78cdd5">
+              Bz
+            </text>
+            <text x="150" y="365" fill="#aaa">
+              Перетащите для поворота
+            </text>
+          </>
+        )}
+        {kind === "beats" &&
+          [0, 1, 2].map((row) => (
+            <g key={row}>
+              <path d={`M30 ${80 + row * 110}H690`} stroke="#444" />
+              <path
+                d={Array.from({ length: 660 }, (_, i) => {
+                  const t = i / 40 - time,
+                    y =
+                      row === 0
+                        ? Math.sin(t * 2 * Math.PI)
+                        : row === 1
+                          ? Math.sin(parameter * t * 2 * Math.PI)
+                          : (Math.sin(t * 2 * Math.PI) +
+                              Math.sin(parameter * t * 2 * Math.PI)) /
+                            2;
+                  return `${i ? "L" : "M"}${30 + i},${80 + row * 110 - y * 38}`;
+                }).join(" ")}
+                stroke={["#eb929d", "#78cdd5", "#bba9ff"][row]}
+                strokeWidth="2"
+                fill="none"
+              />
+              <text x="30" y={30 + row * 110} fill="#ddd">
+                {
+                  [
+                    "f₁ = 1",
+                    `f₂ = ${parameter.toFixed(2)}`,
+                    "Сумма (масштаб по вертикали ×½)",
+                  ][row]
+                }
+              </text>
+            </g>
+          ))}
+      </svg>
+      <MathBlock
+        value={
+          {
+            lorentz: String.raw`\mathbf F_B=q\mathbf v\times\mathbf B;\quad\mathbf F_B\cdot\mathbf v=0`,
+            flux: String.raw`\Phi=BS\cos\theta`,
+            wave: String.raw`\mathbf E\perp\mathbf B;\quad\mathbf S=\frac{\mathbf E\times\mathbf B}{\mu_0}`,
+            beats: String.raw`f_{\mathrm{beat}}=|f_2-f_1|`,
+          }[kind]
+        }
+      />
+      <p className="motion-caption">{caption}</p>
+    </div>
+  );
+}

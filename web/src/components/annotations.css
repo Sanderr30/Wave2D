@@ -1,0 +1,48 @@
+.scene-annotations { position: absolute; top: 115px; left: 7%; right: 7%; pointer-events: none; }
+.scene-kicker { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; color: #aaaaaa; font-size: 10px; font-weight: 550; letter-spacing: 2px; }
+.scene-kicker > span { color: #bfbfbf; font-size: 10px; letter-spacing: 1px; padding: 5px 7px; background: #bdbdbd0b; border: 1px solid #bdbdbd22; border-radius: 5px; }
+.scene-annotations h1 { font-size: clamp(26px, 3.1vw, 46px); font-weight: 450; letter-spacing: -1.5px; line-height: 1.14; margin: 0 0 14px; color: #efefef; max-width: 850px; animation: title-reveal .35s ease-out; }
+.state-equation { font-family: Georgia, 'Times New Roman', serif; font-size: 20px; color: #a7a7a7; letter-spacing: -.3px; }
+.schrodinger-equation { position: absolute; top: 8px; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: Georgia, serif; font-size: 24px; color: #cecece; padding: 16px 20px; border-left: 1px solid #bdbdbd22; }
+.scene-3 h1 { max-width: 55%; font-size: clamp(25px, 2.7vw, 39px); }
+.fraction { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; font-size: .83em; line-height: 1.08; }
+.fraction span:first-child { border-bottom: 1px solid #a3a3a3; padding: 0 3px 4px; }
+.equals { margin: 0 4px; }
+.visual-caption { position: absolute; bottom: 175px; width: 100%; display: flex; justify-content: center; align-items: center; gap: 9px; font-size: 12px; color: #9d9d9d; pointer-events: none; }
+.scene-1 .visual-caption, .scene-3 .visual-caption { bottom: 135px; }
+.legend-key { width: 18px; height: 2px; display: inline-block; }
+.legend-bin { width: 12px; height: 9px; background: #cacaca52; display: inline-block; border: 1px solid #cacaca40; }
+.legend-key.blue { background: #aaaaaa; }
+.legend-key.cyan { background: #cacaca; margin-left: 14px; }
+.legend-key:first-child { margin-left: 0; }
+.evolution-hint { position: absolute; bottom: 104px; left: 0; right: 0; margin: 0; color: #8b8b8b; font-size: 11px; text-align: center; pointer-events: none; }
+.potential-legend { bottom: 205px; font-size: 11px; flex-wrap: wrap; padding: 0 20px; }
+.potential-legend-item { display: inline-flex; align-items: center; gap: 9px; }
+.legend-bin.potential { background: #c5c5c5b8; border-color: #c5c5c580; }
+@keyframes title-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 900px) { .schrodinger-equation { top: 85px; padding: 0; border: 0; font-size: 20px; } .scene-3 h1 { max-width: 100%; } }
+@media (max-width: 600px) {
+  .scene-annotations { top: 88px; left: 24px; right: 24px; }
+  .scene-kicker { font-size: 8px; letter-spacing: 1.4px; margin-bottom: 12px; }
+  .scene-annotations h1 { font-size: 28px; letter-spacing: -.9px; }
+  .state-equation { font-size: 17px; }
+  .schrodinger-equation { position: static; justify-content: flex-start; font-size: 20px; gap: 7px; margin-top: 12px; }
+  .scene-3 .state-equation { display: none; }
+  .visual-caption { bottom: 230px; font-size: 10px; padding: 0 16px; }
+  .scene-1 .visual-caption { bottom: 160px; }
+  .scene-3 .visual-caption { bottom: 151px; }
+  .evolution-hint { bottom: 122px; padding: 0 20px; font-size: 9px; }
+  .potential-legend { bottom: 246px; font-size: 9px; }
+}
+@media (max-height: 500px) and (min-width: 601px) {
+  .scene-annotations { top: 70px; }
+  .scene-kicker { margin-bottom: 6px; font-size: 8px; }
+  .scene-annotations h1, .scene-3 h1 { font-size: 25px; margin-bottom: 6px; }
+  .state-equation { font-size: 16px; }
+  .schrodinger-equation { top: 0; font-size: 20px; }
+  .visual-caption, .scene-1 .visual-caption, .scene-3 .visual-caption { bottom: 132px; font-size: 10px; }
+  .evolution-hint { bottom: 112px; font-size: 10px; }
+  .potential-legend { bottom: 155px; }
+}
+
+.legend-key.blue { background: #93b5d0; }.legend-key.cyan { background: #90bdb2; }.legend-bin { background: #90bdb252; border-color: #90bdb240; }.legend-bin.potential { background: #c4b18bb8; border-color: #c4b18b80; }

@@ -1,0 +1,337 @@
+import { useEffect, useId, useMemo, useState } from "react";
+import type { Experiment, Parameters, Point } from "./models";
+export const number = (v: number) =>
+  Math.abs(v) > 0 && Math.abs(v) < 0.001
+    ? v.toExponential(2)
+    : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(v);
+export function Plot({
+  data,
+  comparison,
+  experiment: e,
+  cursor = 0,
+  onSelect,
+}: {
+  data: Point[];
+  comparison?: Point[];
+  experiment: Experiment;
+  cursor?: number;
+  onSelect?: (cursor: number) => void;
+}) {
+  const id = useId();
+  const [small, setSmall] = useState(
+    () => window.matchMedia?.("(max-width: 650px)").matches ?? false,
+  );
+  useEffect(() => {
+    const media = window.matchMedia?.("(max-width: 650px)");
+    if (!media) return;
+    const change = () => setSmall(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  const width = small ? 360 : 700;
+  const xTicks = small ? 3 : 5;
+  const { minX, maxX, low, high, x, y, curve, savedCurve } = useMemo(() => {
+    const all = [...data, ...(comparison ?? [])],
+      xs = all.map((p) => p[0]),
+      ys = all.map((p) => p[1]);
+    const minX = Math.min(...xs),
+      maxX = Math.max(...xs),
+      low = Math.min(0, ...ys),
+      high = Math.max(0, ...ys),
+      span = high - low || 1;
+    const minY = low - span * 0.07,
+      maxY = high + span * 0.12;
+    const x = (v: number) =>
+        65 + ((v - minX) / (maxX - minX || 1)) * (width - 110),
+      y = (v: number) => 280 - ((v - minY) / (maxY - minY)) * 245;
+    const path = (points: Point[]) =>
+      points
+        .map(
+          ([a, b], i) =>
+            `${i ? "L" : "M"}${x(a).toFixed(2)},${y(b).toFixed(2)}`,
+        )
+        .join(" ");
+    return {
+      minX,
+      maxX,
+      low,
+      high,
+      x,
+      y,
+      path,
+      curve: path(data),
+      savedCurve: comparison ? path(comparison) : "",
+    };
+  }, [data, comparison, width]);
+  const selected =
+    data[Math.min(data.length - 1, Math.round(cursor * (data.length - 1)))];
+  return (
+    <div className={`plot-wrap ${small ? "plot-compact" : ""}`}>
+      <svg
+        viewBox={`0 0 ${width} 340`}
+        onPointerDown={
+          onSelect
+            ? (event) => {
+                const svg = event.currentTarget,
+                  matrix = svg.getScreenCTM();
+                if (!matrix) return;
+                const p = svg.createSVGPoint();
+                p.x = event.clientX;
+                p.y = event.clientY;
+                const local = p.matrixTransform(matrix.inverse());
+                const selectedX =
+                  minX +
+                  Math.max(0, Math.min(1, (local.x - 65) / (width - 110))) *
+                    (maxX - minX);
+                let closest = 0;
+                for (let i = 1; i < data.length; i++)
+                  if (
+                    Math.abs(data[i][0] - selectedX) <
+                    Math.abs(data[closest][0] - selectedX)
+                  )
+                    closest = i;
+                onSelect(closest / Math.max(1, data.length - 1));
+              }
+            : undefined
+        }
+        style={onSelect ? { cursor: "crosshair" } : undefined}
+        role="img"
+        aria-label={`${e.title}. ${e.yLabel} в зависимости от ${e.xLabel.toLowerCase()}.`}
+      >
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#a59aff" stopOpacity=".23" />
+            <stop offset="1" stopColor="#a59aff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[0, 1, 2, 3, 4].map((i) => {
+          const v = low + ((high - low || 1) * i) / 4;
+          return (
+            <g key={i}>
+              <line
+                x1="65"
+                x2={width - 45}
+                y1={y(v)}
+                y2={y(v)}
+                className="plot-gridline"
+              />
+              <text x="52" y={y(v) + 4} textAnchor="end">
+                {number(v)}
+              </text>
+            </g>
+          );
+        })}
+        {Array.from({ length: xTicks + 1 }, (_, i) => i).map((i) => {
+          const v = minX + ((maxX - minX) * i) / xTicks;
+          return (
+            <g key={i}>
+              <line
+                x1={x(v)}
+                x2={x(v)}
+                y1="35"
+                y2="280"
+                className="plot-gridline"
+              />
+              <text x={x(v)} y="303" textAnchor="middle">
+                {number(v)}
+              </text>
+            </g>
+          );
+        })}
+        <text x={small ? 10 : 65} y="18" className="axis-label">
+          {e.yLabel}, {e.yUnit}
+        </text>
+        <text x={width / 2} y="333" textAnchor="middle" className="axis-label">
+          {e.xLabel}, {e.xUnit}
+        </text>
+        {e.id !== "spectrum" && (
+          <path
+            d={`${curve} L${x(data.at(-1)![0])},${y(0)} L${x(data[0][0])},${y(0)} Z`}
+            fill={`url(#${id})`}
+          />
+        )}
+        <path
+          d={curve}
+          fill="none"
+          stroke="#aaa0ff"
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          strokeDasharray={e.id === "spectrum" ? "4 5" : undefined}
+        />
+        {e.id === "spectrum" &&
+          data.map(([a, b]) => (
+            <circle key={a} cx={x(a)} cy={y(b)} r="5" fill="#aaa0ff" />
+          ))}
+        {comparison && (
+          <path
+            data-series="saved"
+            d={savedCurve}
+            fill="none"
+            stroke="#69ceb1"
+            strokeWidth="2"
+            strokeDasharray="5 5"
+          />
+        )}
+        <line
+          x1={x(selected[0])}
+          x2={x(selected[0])}
+          y1="35"
+          y2="280"
+          stroke="#b4afcc"
+          opacity=".4"
+          strokeDasharray="3 4"
+        />
+        <circle
+          cx={x(selected[0])}
+          cy={y(selected[1])}
+          r="5"
+          fill="#e6e2ff"
+          stroke="#8f7cf8"
+          strokeWidth="3"
+        />
+      </svg>
+    </div>
+  );
+}
+export function MiniScene({
+  experiment: e,
+  parameters: p,
+  point,
+}: {
+  experiment: Experiment;
+  parameters: Parameters;
+  point: Point;
+}) {
+  if (e.id === "malus")
+    return (
+      <svg
+        viewBox="0 0 500 170"
+        className="mini-scene"
+        role="img"
+        aria-label="Оси поляризатора и анализатора"
+      >
+        <line
+          x1="45"
+          y1="85"
+          x2="455"
+          y2="85"
+          stroke="#333341"
+          strokeDasharray="5 5"
+        />
+        <ellipse
+          cx="150"
+          cy="85"
+          rx="33"
+          ry="64"
+          fill="#aaa0ff0c"
+          stroke="#aaa0ff"
+        />
+        <ellipse
+          cx="350"
+          cy="85"
+          rx="33"
+          ry="64"
+          fill="#69ceb10c"
+          stroke="#69ceb1"
+        />
+        <line
+          x1="150"
+          y1="33"
+          x2="150"
+          y2="137"
+          stroke="#aaa0ff"
+          strokeWidth="3"
+          opacity={p.degree}
+        />
+        {[0, 45, 90, 135].map((angle) => (
+          <line
+            key={angle}
+            x1={150 - 24 * Math.sin((angle * Math.PI) / 180)}
+            x2={150 + 24 * Math.sin((angle * Math.PI) / 180)}
+            y1={85 - 52 * Math.cos((angle * Math.PI) / 180)}
+            y2={85 + 52 * Math.cos((angle * Math.PI) / 180)}
+            stroke="#a9a0b7"
+            opacity={(1 - p.degree) * 0.6}
+          />
+        ))}
+        <g transform={`translate(350 85) rotate(${point[0]})`}>
+          <line y1="-52" y2="52" stroke="#69ceb1" strokeWidth="3" />
+        </g>
+        <path d="M183 85 H315" stroke="#b5aaff" strokeWidth="6" />
+        <path
+          d="M385 85 H460"
+          stroke="#69ceb1"
+          strokeWidth="6"
+          opacity={point[1]}
+        />
+        <text x="150" y="164" textAnchor="middle">
+          Вход
+        </text>
+        <text x="350" y="164" textAnchor="middle">
+          Анализатор · {number(point[0])}°
+        </text>
+      </svg>
+    );
+  if (e.id === "oscillator") {
+    const x = 260 + point[1] * 75;
+    return (
+      <svg
+        viewBox="0 0 500 120"
+        className="mini-scene"
+        role="img"
+        aria-label="Пружинный осциллятор"
+      >
+        <path d="M45 15 V95 M45 60 H70" stroke="#737387" fill="none" />
+        <path
+          d={Array.from(
+            { length: 18 },
+            (_, i) =>
+              `${i ? "L" : "M"}${70 + ((x - 90) * i) / 17},${i === 0 || i === 17 ? 60 : i % 2 ? 40 : 80}`,
+          ).join(" ")}
+          stroke="#a99cff"
+          strokeWidth="2"
+          fill="none"
+        />
+        <rect
+          x={x - 18}
+          y="38"
+          width="44"
+          height="44"
+          rx="6"
+          fill="#252333"
+          stroke="#ada0ff"
+        />
+        <text x="460" y="110" textAnchor="end">
+          t = {number(point[0])} с · m = {p.mass} кг
+        </text>
+      </svg>
+    );
+  }
+  if (["interference", "diffraction", "rings", "film"].includes(e.id))
+    return (
+      <svg
+        viewBox="0 0 500 75"
+        className="mini-scene"
+        role="img"
+        aria-label="Распределение интенсивности на экране"
+      >
+        {Array.from({ length: 300 }, (_, i) => {
+          const [a, b] = e.domain(p),
+            xx = a + ((b - a) * i) / 299,
+            intensity = Math.max(0, e.value(xx, p));
+          return (
+            <rect
+              key={i}
+              x={(i * 500) / 300}
+              y="0"
+              width="2"
+              height="65"
+              fill="#aaa0ff"
+              opacity={Math.sqrt(intensity)}
+            />
+          );
+        })}
+      </svg>
+    );
+  return null;
+}

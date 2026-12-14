@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+*.zip
+.DS_Store
+.env
+.env.*
+**/test-results
+**/playwright-report
+**/.env
+**/.env.*
+**/.venv
+**/.wave2d
+**/__pycache__
+**/.pytest_cache
+bin/

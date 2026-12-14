@@ -1,0 +1,50 @@
+@media (max-width: 600px) {
+  .polar-content {
+    top: 62px;
+    bottom: 110px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 25px 18px 24px;
+  }
+  .polarization .scene-annotations {
+    position: static;
+  }
+  .polar-visual {
+    position: relative;
+    inset: auto;
+    flex: 0 0 240px;
+    min-height: 240px;
+    width: 100%;
+  }
+  .polar-interaction {
+    position: static;
+    padding: 0;
+    width: 100%;
+    gap: 16px;
+  }
+  .polar-controls {
+    width: 100%;
+    padding: 16px;
+    flex-direction: column;
+  }
+  .polar-slider {
+    width: 100%;
+    font-size: 14px;
+  }
+  .polar-note,
+  .atomic-note {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .polar-controls .segmented {
+    flex-wrap: wrap;
+  }
+  .polar-reading {
+    font-size: 13px;
+    width: 100%;
+    border: 0;
+    padding: 0;
+  }
+}

@@ -1,0 +1,25 @@
+services:
+  wave2d:
+    build:
+      context: .
+      target: web
+    ports:
+      - "${WAVE2D_BIND:-127.0.0.1}:${WAVE2D_PORT:-8080}:80"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+  classroom:
+    build:
+      context: .
+      target: classroom
+    environment:
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
+      CLASSROOM_ALLOWED_ORIGINS: "${CLASSROOM_ALLOWED_ORIGINS:-}"
+      CLASSROOM_TRUSTED_PROXIES: "${CLASSROOM_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 128m
+    pids_limit: 64

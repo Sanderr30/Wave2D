@@ -1,0 +1,169 @@
+import { expect, test } from "@playwright/test";
+
+test("roadmap opens the original lecture outline without a direct presentation download", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/#program");
+  await expect(page.locator(".roadmap-lesson")).toHaveCount(16);
+  await page.locator('a[href="#materials/1"]').click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Поляризация света и фазовые пластинки",
+    }),
+  ).toBeVisible();
+  await expect(page.locator('main a[href$=".pdf"]')).toHaveCount(0);
+  await page.locator(".source-figure summary").click();
+  await expect(page.locator(".source-figure img")).toBeVisible();
+  const old = await request.get("/sources/lecture-01.pdf");
+  expect(old.headers()["content-type"]).not.toContain("application/pdf");
+});
+
+test("home and main navigation no longer have a standalone room section", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Интерактивная физика" }),
+  ).toBeVisible();
+  await expect(page.locator('a[href="#classroom"]')).toHaveCount(0);
+  await expect(page.locator(".course-home-tools").getByRole("link", {
+    name: /ИИ-справочник/,
+  })).toHaveAttribute("href", "#reference");
+  await page
+    .getByRole("link", { name: "Программа курса", exact: true })
+    .click();
+  await expect(page).toHaveURL(/#program$/);
+});
+
+test("self-check grades a complete attempt and resets both explanations and choices", async ({
+  page,
+}) => {
+  await page.goto("/#practice/polarizers");
+  const submit = page.getByRole("button", { name: "Проверить ответы" });
+  await expect(submit).toBeDisabled();
+  await page.locator('input[name="predict"][value="0"]').check();
+  await page.locator('input[name="first"][value="0"]').check();
+  await page.locator('input[name="aligned"][value="2"]').check();
+  await submit.click();
+  await expect(page.getByText("Верно 2 из 3")).toBeVisible();
+  await expect(page.locator(".quiz-explanation")).toHaveCount(3);
+  await page.getByRole("button", { name: "Пройти ещё раз" }).click();
+  await expect(page.locator("input:checked")).toHaveCount(0);
+  await expect(submit).toBeDisabled();
+});
+
+test("polarizer link restores a removed filter and the actual output changes when the filter is inserted", async ({
+  page,
+}) => {
+  const settings = encodeURIComponent(
+    JSON.stringify({ analyzer: 90, middle: 45, $inserted: false }),
+  );
+  await page.goto("/#sandbox/polarizers?settings=" + settings);
+  await expect(page.locator(".workshop-readings")).toContainText("0 I₀");
+  await page.getByRole("button", { name: "Вставить средний фильтр" }).click();
+  await expect(page.locator(".workshop-readings")).toContainText("0,125 I₀");
+});
+
+test("the graph cursor changes what the assistant receives, while unconfigured submission stays disabled", async ({
+  page,
+}) => {
+  await page.goto("/#lab/malus");
+  await page
+    .getByRole("slider", { name: "Положение маркера" })
+    .press("ArrowRight");
+  await page.getByRole("button", { name: "Объяснить график с ИИ" }).click();
+  await page.locator(".context-preview > summary").click();
+  await expect(
+    page.getByText(/Выбранная точка: Угол анализатора = 0\.18750/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Отправить вопрос" }),
+  ).toBeDisabled();
+});
+
+test("legacy scene links open the integrated lecture player", async ({
+  page,
+}) => {
+  await page.goto("/#polarization/pulse");
+  await expect(page).toHaveURL(/#show\/8\/\d+$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Конечный импульс" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Этап лекции" }),
+  ).toBeVisible();
+});
+
+test("potential editor keeps playback and simulation settings separate", async ({ page }) => {
+  await page.goto("/#show/15/3");
+  const scene = page.locator(".embedded-quantum");
+  const playback = scene.locator(".playback-controls");
+  const settings = scene.locator(".simulation-controls");
+  await expect(settings.getByRole("spinbutton", { name: "Конечное t" })).toBeVisible();
+
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const [frame, play, options] = await Promise.all([
+      scene.boundingBox(),
+      playback.boundingBox(),
+      settings.boundingBox(),
+    ]);
+    expect(frame && play && options).toBeTruthy();
+    expect(
+      play!.x + play!.width <= options!.x ||
+      play!.y + play!.height <= options!.y,
+    ).toBe(true);
+    expect(options!.x + options!.width).toBeLessThanOrEqual(frame!.x + frame!.width);
+    expect(options!.y + options!.height).toBeLessThanOrEqual(frame!.y + frame!.height);
+    if (width === 320) {
+      const [plot, legend] = await Promise.all([
+        scene.locator(".stage").boundingBox(),
+        scene.locator(".potential-legend").boundingBox(),
+      ]);
+      expect(plot!.y + plot!.height).toBeLessThanOrEqual(legend!.y);
+    }
+  }
+});
+
+test("importing a running wave freezes the animation at the saved moment", async ({
+  page,
+}) => {
+  await page.goto("/#lab/wave");
+  await page.getByRole("button", { name: "Изменять время" }).click();
+  await expect(
+    page.getByRole("button", { name: "Остановить эволюцию" }),
+  ).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "wave.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        experiment: "wave",
+        title: "Saved moment",
+        parameters: { time: 0.4, frequency: 2, amplitude: 1, speed: 3 },
+      }),
+    ),
+  });
+  await expect(page.getByText("Параметры восстановлены.")).toBeVisible();
+  await expect(
+    page.getByRole("slider", { name: "Момент времени" }),
+  ).toHaveValue("0.4");
+  await expect(
+    page.getByRole("button", { name: "Изменять время" }),
+  ).toBeVisible();
+});
+
+test("a real Worker advances the quantum packet and keeps its time when switching views", async ({
+  page,
+}) => {
+  await page.goto("/#sandbox/quantum");
+  const clock = page.locator(".quantum-lab .model-chip");
+  await expect(clock).toHaveText("t = 0");
+  await page.getByRole("button", { name: "Один шаг" }).click();
+  await expect(clock).toHaveText("t = 0,006");
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await page.getByRole("button", { name: "Оба вида", exact: true }).click();
+  await expect(clock).toHaveText("t = 0,006");
+});

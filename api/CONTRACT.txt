@@ -1,0 +1,25 @@
+CLASSROOM API v1 — /api/classroom
+
+Anonymous classroom polls, not an exam or identity system. Rooms live in memory for 2 hours and disappear when the service restarts. Limit: 50 rooms, 250 participants per room. No database. The instructor deploys this service behind the course site. The public catalog contains practice answers; this is not a hidden exam bank.
+
+GET /status -> 200 {version:1, available:true}
+POST /rooms {modelId, parameters, questionId, requestId?} -> 201 {code, teacherToken, room}
+POST /rooms/:code/join {clientId} -> 201 {participantToken, room}
+GET /rooms/:code -> 200 public room; optional Bearer teacher/participant token adds permitted fields
+POST /rooms/:code/answer {round, choice} with participant Bearer token -> 200 room
+POST /rooms/:code/action {round, action:"reveal"|"next", questionId?, parameters?} with teacher Bearer token -> 200 room
+
+Room: {version:1,sequence,code,modelId,parameters,round,phase:"open"|"revealed",question:{id,prompt,options},participants,answered,expiresAt}. Teacher sees counts immediately; participants see counts, correct choice and explanation only after reveal. A participant gets ownChoice. No individual participant identifiers or teacher token appear in room views.
+
+requestId and clientId: unguessable client-generated UUIDs, accepted characters letters/digits/hyphen, length 20–80. Retry the same creation with the same requestId and payload to retrieve the same room/token; changed payload with the same key -> 409. Rejoining with the same clientId restores the same participant token and answer. Creation keys expire with the room. The UI generates a new creation key when its conditions change. Creation is limited to 10 attempts per IP/minute, including retries and invalid attempts.
+
+sequence increases on mutation. Clients ignore older sequence snapshots within the same room, preventing delayed polls from rolling back state. A new round increments round and clears all answers, preserving participants. An old-round answer or command returns 409 and does not modify the current round. Repeated answers replace the same participant's answer, never increase participant count. Reveal is idempotent. Closed voting returns 409. Invalid role tokens on writes return 403; an unauthenticated read is a public observer view.
+
+Unknown/expired rooms -> 404. Invalid model/question/choice/parameter/JSON -> 400. Parameters are numeric, finite, within the catalog's min/max and discrete step; absent keys take catalog defaults. Capacity/rate limits -> 429. Body above 16 KiB -> 413. Wrong Content-Type -> 415. POST requests require application/json. Requests with Origin must match the public host or an exact origin in CLASSROOM_ALLOWED_ORIGINS (comma-separated). Allowed explicit origins receive CORS headers on reads, writes and errors. OPTIONS preflight accepts GET/POST and Accept, Content-Type, Authorization. No credentials or wildcard origins. The browser can set WAVE2D_CONFIG.classroomApiBase to the full API prefix. Responses are no-store. Random access tokens never appear in share links. Nginx preserves the public Host header and sets X-Real-IP. Go uses X-Real-IP only when the direct peer matches CLASSROOM_TRUSTED_PROXIES. Use HTTPS for cross-origin APIs called from an HTTPS frontend.
+
+Teacher tokens are stored in sessionStorage; participant tokens and a random browser identity are held in localStorage for refresh/reconnect. Multiple student tabs share one participant identity. Another browser can join again; this is not protection against deliberate repeat voting. When storage is blocked, the open component retains credentials in memory, but reload may lose them. The UI uses 2.5 s polling with one request at a time, an 8 s timeout and immediate refresh on return to the tab. It retains the last view during disconnect. Public links include only the room code.
+
+The experiment's parameters and question are shared, not an animation clock or live quantum wavefunction. Animations run independently. Numerical questions carry their own explicit conditions, which may differ from demonstration parameters. New parameter values apply only with a new round. The room does not save historical answers, issue grades, authenticate a lecturer through an institution, or synchronize with an external LMS.
+
+Local regression: cd api && go test -race ./...
+The HTTP suite covers retry-safe creation/join, vote replacement, role separation, reveal/new-round races, 60 simultaneous browser identities, invalid input, expiration/caps, cross-origin writes, content type and payload limits. This does not establish performance for a real class of 250 phones or a distributed multi-server deployment.

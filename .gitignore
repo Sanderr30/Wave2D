@@ -1,0 +1,8 @@
+web/node_modules/
+web/dist/
+web/*.tsbuildinfo
+.DS_Store
+*.log
+.env
+.env.*
+/bin/wave2d
