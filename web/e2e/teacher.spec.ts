@@ -311,6 +311,26 @@ test("a coherent packet moves independently of the marker without overwriting th
   await expect(btn(page, "Проверить движение")).toBeVisible();
 });
 
+// Chromium can report an intersection ratio of 0.9999994 for a fully visible
+// transformed control. Check its actual edges and what would receive a click.
+function entireControlIsReachable(el: Element) {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  for (const selector of [".slide-paper", ".display-bounds", ".editor-stage"]) {
+    const area = el.closest(selector)!.getBoundingClientRect();
+    if (r.left < area.left || r.right > area.right ||
+        r.top < area.top || r.bottom > area.bottom) return false;
+  }
+  const x = (r.left + r.right) / 2;
+  const y = (r.top + r.bottom) / 2;
+  return [
+    [r.left + 1, y],
+    [r.right - 1, y],
+    [x, r.top + 1],
+    [x, r.bottom - 1],
+  ].every(([px, py]) => el.contains(document.elementFromPoint(px, py)));
+}
+
 test("important editor controls and the canvas fit small projectors, laptops and phones", async ({
   page,
 }) => {
@@ -350,10 +370,11 @@ test("important editor controls and the canvas fit small projectors, laptops and
         await expect(btn(page, action)).toBeInViewport({ ratio: 0.9 });
       await page.keyboard.press("Escape");
       if (width >= 1024) {
-        await expect(btn(page, "Пуск")).toBeInViewport({ ratio: 1 });
-        await expect(btn(page, "Сбросить параметры")).toBeInViewport({
-          ratio: 1,
-        });
+        for (const name of ["Пуск", "Сбросить параметры"]) {
+          await expect
+            .poll(() => btn(page, name).evaluate(entireControlIsReachable))
+            .toBe(true);
+        }
       }
       const overflow = await page.evaluate(() =>
         [
