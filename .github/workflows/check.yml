@@ -57,6 +57,8 @@ jobs:
           node-version: 24
       - run: docker compose -f compose.yaml -f compose.site.yaml -f compose.lessons.yaml config -q
       - run: WAVE2D_DOMAIN=localhost docker compose -f compose.yaml -f compose.demo.yaml config -q
+      - name: Simulate a private checkout with umask 077
+        run: chmod -R go-rwx web/public
       - run: docker compose up -d --wait --wait-timeout 120 --build
       - run: node integration/smoke.mjs
       - run: node integration/classroom-check.mjs
