@@ -101,7 +101,8 @@ export async function slidesAPI<T>(
   try {
     const response = await fetch("./api/slides/" + path, {
       method,
-      credentials: "omit",
+      credentials:
+        path === "rooms" || path.endsWith("/rooms") ? "same-origin" : "omit",
       redirect: "error",
       cache: "no-store",
       headers: {

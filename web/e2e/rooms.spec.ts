@@ -30,15 +30,6 @@ async function joinAsStudent(
   return { page, context };
 }
 
-async function measure(page: Page, target: string) {
-  await page
-    .getByRole("button", { name: "Выставить " + target, exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Записать показание", exact: true })
-    .click();
-}
-
 async function selectAndSend(page: Page) {
   await page.getByRole("radio", { name: "0 и 0,125 I₀", exact: true }).check();
   await page.getByRole("button", { name: "Отправить ответ" }).click();
@@ -130,9 +121,20 @@ test("teacher starts a room inside the lecture, gets a public QR and reopens the
     dialog.getByRole("link", { name: "Ссылка для участников" }),
   ).toHaveAttribute("href", address);
   await expect(dialog.getByText("Ответы группы")).toBeVisible();
+  const endpoint = "**/api/classroom/rooms/" + address.split("/").at(-1);
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 503, json: { error: "Нет связи" } }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Вернуться к заданию" }).click();
+  await page.unroute(endpoint);
+  await page.getByRole("button", { name: "Вернуться к QR" }).click();
+  await expect(
+    dialog.getByRole("link", { name: "Ссылка для участников" }),
+  ).toHaveAttribute("href", address);
 });
 
-test("mobile student must record both physical measurements before voting and can resume the sent answer", async ({
+test("mobile student can answer immediately without measurements and resume the sent answer", async ({
   page,
   browser,
 }) => {
@@ -143,14 +145,10 @@ test("mobile student must record both physical measurements before voting and ca
       name: "Отправить ответ",
     });
     await expect(submit).toBeDisabled();
-    await measure(student.page, "0 °");
-    await expect(submit).toBeDisabled();
-    await measure(student.page, "45 °");
-    const table = student.page.getByRole("table");
-    await expect(table.getByRole("row", { name: "0 ° 0 I₀" })).toBeVisible();
     await expect(
-      table.getByRole("row", { name: "45 ° 0,125 I₀" }),
-    ).toBeVisible();
+      student.page.locator(".room-investigation, .room-measurements,table"),
+    ).toHaveCount(0);
+    await expect(student.page.getByRole("radio").first()).toBeEnabled();
     expect(
       await student.page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(320);
@@ -162,6 +160,20 @@ test("mobile student must record both physical measurements before voting and ca
     ).toBeChecked();
     await expect(
       student.page.getByRole("button", { name: "Изменить ответ" }),
+    ).toHaveCount(0);
+    await expect(
+      student.page.getByText("Ответ принят.", { exact: true }),
+    ).toBeInViewport();
+    await student.page.getByRole("radio").nth(1).check();
+    await expect(
+      student.page.getByText("Сейчас учтён вариант A."),
+    ).toBeInViewport();
+    await expect(
+      student.page.getByRole("button", { name: "Изменить ответ" }),
+    ).toBeEnabled();
+    await student.page.getByRole("radio").first().check();
+    await expect(
+      student.page.getByText("Ответ принят.", { exact: true }),
     ).toBeVisible();
   } finally {
     await student.context.close();
@@ -175,8 +187,6 @@ test("student can replace a response once, reveal is shared, and next round clea
   const { address, dialog } = await startRoom(page);
   const student = await joinAsStudent(browser, address);
   try {
-    await measure(student.page, "0 °");
-    await measure(student.page, "45 °");
     await selectAndSend(student.page);
     await student.page
       .getByRole("radio", { name: "0,125 I₀ и 0", exact: true })
@@ -184,7 +194,7 @@ test("student can replace a response once, reveal is shared, and next round clea
     await student.page.getByRole("button", { name: "Изменить ответ" }).click();
     await expect(
       dialog
-        .locator(".quiz-choice")
+        .locator(".room-option")
         .filter({ hasText: "0,125 I₀ и 0" })
         .locator(".vote-count"),
     ).toHaveText("1");
@@ -201,11 +211,9 @@ test("student can replace a response once, reveal is shared, and next round clea
       .getByRole("button", { name: "Начать следующий вопрос" })
       .click();
     await expect(
-      student.page.getByText(/Сравните прошедший свет при 30° и 60°/),
+      student.page.getByText(/При каком угле среднего поляризатора/),
     ).toBeVisible();
-    await expect(
-      student.page.getByRole("table").getByRole("row", { name: "30 ° —" }),
-    ).toBeVisible();
+    await expect(student.page.getByRole("radio").first()).toBeEnabled();
     await expect(student.page.locator("input:checked")).toHaveCount(0);
     await expect(
       student.page.getByRole("button", { name: "Отправить ответ" }),
@@ -229,9 +237,7 @@ test("network interruption keeps the task visible and polling resumes on reconne
     await expect(
       student.page.getByText(/Не удалось связаться с сервисом голосования/),
     ).toBeVisible();
-    await expect(
-      student.page.getByRole("region", { name: "Установка для измерений" }),
-    ).toBeVisible();
+    await expect(student.page.locator(".room-prompt")).toBeVisible();
     await dialog
       .getByRole("button", { name: "Закрыть голосование и показать ответ" })
       .click();
@@ -265,8 +271,6 @@ test("permitted cross-origin configuration supports creation, reading and sendin
     await student
       .getByRole("button", { name: "Участвовать", exact: true })
       .click();
-    await measure(student, "0 °");
-    await measure(student, "45 °");
     const answer = student.waitForResponse(
       (r) =>
         r.url().includes(":14418/api/classroom/rooms/") &&
@@ -333,18 +337,14 @@ test("a missing room explains the problem and offers a way back to the course", 
   await expect(page.getByRole("status")).toContainText("Комната не найдена");
 });
 
-test("induction task samples a partially overlapping frame and shows the expected signed EMF", async ({
+test("induction vote can be revealed and a new room leaves the previous class intact", async ({
   page,
   browser,
 }) => {
   const { address, dialog } = await startRoom(page, 3);
   const student = await joinAsStudent(browser, address);
   try {
-    await measure(student.page, "0,3 Тл");
-    await measure(student.page, "0,6 Тл");
-    const table = student.page.getByRole("table");
-    await expect(table).toContainText("-0,75 В");
-    await expect(table).toContainText("-1,5 В");
+    await expect(student.page.locator(".room-prompt")).toContainText("ЭДС");
     await student.page
       .getByRole("radio", { name: "Модуль удваивается, знак прежний" })
       .check();
@@ -370,7 +370,7 @@ test("induction task samples a partially overlapping frame and shows the expecte
   }
 });
 
-test("two students share the room but neither can change the other student's local measurements", async ({
+test("two students share the room without seeing each other's unsubmitted or private choices", async ({
   page,
   browser,
 }) => {
@@ -378,16 +378,19 @@ test("two students share the room but neither can change the other student's loc
   const a = await joinAsStudent(browser, address);
   const b = await joinAsStudent(browser, address);
   try {
-    await measure(a.page, "0 °");
-    await measure(a.page, "45 °");
-    await expect(
-      b.page.getByRole("table").getByRole("row", { name: "0 ° —" }),
-    ).toBeVisible();
+    await expect(b.page.getByRole("radio").first()).toBeEnabled();
     await expect(
       b.page.getByRole("button", { name: "Отправить ответ" }),
     ).toBeDisabled();
     await selectAndSend(a.page);
     await expect(dialog.getByText("Участников: 2 · Ответов: 1")).toBeVisible();
+    await expect(b.page.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(b.page.locator(".vote-count")).toHaveCount(0);
+    await b.page.getByRole("radio").last().check();
+    await b.page.getByRole("button", { name: "Отправить ответ" }).click();
+    await expect(dialog.locator(".vote-count")).toHaveText(["1", "0", "1"]);
+    await expect(a.page.getByRole("radio").first()).toBeChecked();
+    await expect(b.page.getByRole("radio").last()).toBeChecked();
   } finally {
     await Promise.all([a.context.close(), b.context.close()]);
   }

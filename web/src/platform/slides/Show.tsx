@@ -11,14 +11,12 @@ import {
   type ReactNode,
 } from "react";
 import { Classroom } from "../Classroom";
-import { saveRoomToken } from "../classroomClient";
-import { uniqueId } from "../id";
+import { saveRoomToken, pendingRoom } from "../classroomClient";
 import { Screen } from "./Fit";
 import { Canvas } from "./Canvas";
 import { type Deck, type Version, readDeck, validId } from "./deck";
 import { slidesAPI } from "./storage";
 import { Icon, Modal } from "./Visuals";
-import { Access } from "./Dialogs";
 
 import {
   useAttempt,
@@ -66,12 +64,16 @@ export type LaunchPoll = (
   options: PollOptions,
 ) => Promise<{ code: string; teacherToken: string; storageKey: string }>;
 
-export function roomKey(id: string, revision: number) {
-  return profileKey("wave2d.poll." + id + "." + revision);
+type PollSource = Source & { mutation?: string; dirty?: boolean };
+export function roomKey({ id, revision, dirty, mutation }: PollSource) {
+  // Unsaved edits share the previous server revision. A room always uses
+  // the exact question snapshot that was sent when it opened.
+  const suffix = mutation && (dirty || !revision) ? "." + mutation : "";
+  return profileKey("wave2d.poll." + id + "." + revision + suffix);
 }
-function savedRoom(d?: Source) {
+export function savedRoom(d?: PollSource) {
   try {
-    return d ? sessionStorage.getItem(roomKey(d.id, d.revision)) || "" : "";
+    return d ? sessionStorage.getItem(roomKey(d)) || "" : "";
   } catch {
     return "";
   }
@@ -140,7 +142,7 @@ export function ProjectionFallback({
       </header>
       <div className="projection-fallback">
         {code ? (
-          <Classroom code={code} lecture onReset={exit} />
+          <Classroom code={code} lecture onReset={exit} onReturn={exit} />
         ) : (
           <p role="status">
             При обновлении страницы изменилась версия лекции. Вернитесь в
@@ -166,7 +168,6 @@ export function Show({
   close,
   source,
   launch,
-  connect,
 }: {
   deck: Deck;
   initial?: number;
@@ -183,9 +184,8 @@ export function Show({
   session?: string;
   modeChoice?: boolean;
   close: () => void;
-  source?: Source;
+  source?: PollSource;
   launch?: LaunchPoll;
-  connect?: (key: string) => void;
 }) {
   const [toolbar, setToolbar] = useState<HTMLSpanElement | null>(null);
   const attempt = useAttempt(deck, launch ? undefined : source, session);
@@ -211,12 +211,23 @@ export function Show({
   );
   const [voting, setVoting] = useState<number>();
 
-  const [ticketed, restrict] = useState(initialPoll === "tickets");
+  const [ticketed, restrict] = useState(() => {
+    if (room) {
+      try {
+        return (
+          sessionStorage.getItem(profileKey("wave2d.private." + room)) === "yes"
+        );
+      } catch {
+        /* use initial option */
+      }
+    }
+    return initialPoll === "tickets";
+  });
   const [count, changeCount] = useState("30");
   const [busy, wait] = useState(false);
   const [error, setError] = useState("");
-  const retry = useRef<{ signature: string; id: string } | null>(null);
-  const storage = useRef(source ? roomKey(source.id, source.revision) : "");
+
+  const storage = useRef(source ? roomKey(source) : "");
   const s = deck.slides[index];
   const atEnd = index === deck.slides.length - 1;
   const needsFinish =
@@ -286,14 +297,14 @@ export function Show({
     wait(true);
     setError("");
     const tickets = ticketed ? Number(count) : 0;
-    const signature = s.id + "/" + tickets;
-    if (retry.current?.signature !== signature)
-      retry.current = { signature, id: uniqueId() };
+    const request = pendingRoom(
+      [storage.current, source?.mutation, s.id, tickets].join("/"),
+    );
     try {
       const result = await launch({
         tickets,
         slideId: s.id,
-        requestId: retry.current.id,
+        requestId: request.id,
       });
       saveRoomToken(result.code, result.teacherToken, true, true);
       attempt.retry();
@@ -301,10 +312,14 @@ export function Show({
       storage.current = result.storageKey;
       try {
         sessionStorage.setItem(storage.current, result.code);
+        sessionStorage.setItem(
+          profileKey("wave2d.private." + result.code),
+          tickets ? "yes" : "no",
+        );
       } catch {
         /* room stays in memory */
       }
-      retry.current = null;
+      request.done();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -314,10 +329,10 @@ export function Show({
   // Only an explicit QR click starts an open vote. A projector reload can
   // reconnect to a room, but must never create a new one.
   useEffect(() => {
-    if (!poll || room || connect || !autoStart.current) return;
+    if (!poll || room || !autoStart.current) return;
     autoStart.current = false;
     void start();
-  }, [poll, room, connect]);
+  }, [poll, room]);
   return (
     <div className="slide-show" ref={stage}>
       <header className="studio-bar">
@@ -481,91 +496,103 @@ export function Show({
           {error && !poll && <span role="alert">{error}</span>}
         </footer>
       )}
-      {poll && connect && !room ? (
-        <Access close={() => toggle(false)} enter={connect} />
-      ) : (
-        poll && (
-          <Modal
-            title={
-              room
-                ? "Голосование"
-                : ticketed
-                  ? "Вход по личным кодам"
-                  : "Голосование по QR"
+      {poll && (
+        <Modal
+          title={
+            room
+              ? "Голосование"
+              : ticketed
+                ? "Вход по личным кодам"
+                : "Голосование по QR"
+          }
+          close={() => {
+            if (!busy) {
+              toggle(false);
+              setError("");
             }
-            close={() => {
-              if (!busy) {
-                toggle(false);
-                setError("");
+          }}
+          wide={!!room}
+        >
+          {room ? (
+            <Classroom
+              key={room}
+              code={room}
+              lecture
+              onReturn={() => toggle(false)}
+              onQuestion={(id, open) => {
+                const position = deck.slides.findIndex(
+                  (slide) => slide.id === id,
+                );
+                if (position >= 0) {
+                  move(position);
+                  setVoting(open ? position : undefined);
+                }
+              }}
+              onRestart={
+                s.kind === "question"
+                  ? () => {
+                      try {
+                        sessionStorage.removeItem(storage.current);
+                      } catch {
+                        /* local only */
+                      }
+                      autoStart.current = !ticketed;
+                      setRoom("");
+                      setVoting(undefined);
+                      setError("");
+                    }
+                  : undefined
               }
-            }}
-            wide={!!room}
-          >
-            {room ? (
-              <Classroom
-                key={room}
-                code={room}
-                lecture
-                onQuestion={(id, open) => {
-                  const position = deck.slides.findIndex(
-                    (slide) => slide.id === id,
-                  );
-                  if (position >= 0) {
-                    move(position);
-                    setVoting(open ? position : undefined);
-                  }
-                }}
-                onReset={() => {
-                  try {
-                    sessionStorage.removeItem(storage.current);
-                    if (launch && source)
-                      markProjection({
-                        id: source.id,
-                        revision: source.revision,
-                        slideId: s.id,
-                        room: "",
-                      });
-                  } catch {
-                    /* local only */
-                  }
-                  autoStart.current = false;
-                  setRoom("");
-                  setVoting(undefined);
-                  if (s.kind !== "question") toggle(false);
-                }}
-              />
-            ) : (
-              <form
-                className="poll-setup"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void start();
-                }}
-              >
-                <h3>
-                  <InlineMath text={s.title} />
-                </h3>
-                {ticketed && (
-                  <label>
-                    Сколько кодов выдать
-                    <input
-                      type="number"
-                      min="1"
-                      max="250"
-                      required
-                      value={count}
-                      onChange={(event) => changeCount(event.target.value)}
-                    />
-                  </label>
-                )}
-                {error && <p role="alert">{error}</p>}
-                <button className="studio-btn primary" disabled={busy}>
-                  {busy ? "Открываем…" : "Открыть голосование"}
-                </button>
-              </form>
-            )}
-          </Modal>
-        )
+              onReset={() => {
+                try {
+                  sessionStorage.removeItem(storage.current);
+                  if (launch && source)
+                    markProjection({
+                      id: source.id,
+                      revision: source.revision,
+                      slideId: s.id,
+                      room: "",
+                    });
+                } catch {
+                  /* local only */
+                }
+                autoStart.current = false;
+                setRoom("");
+                setVoting(undefined);
+                if (s.kind !== "question") toggle(false);
+              }}
+            />
+          ) : (
+            <form
+              className="poll-setup"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void start();
+              }}
+            >
+              <h3>
+                <InlineMath text={s.title} />
+              </h3>
+              {ticketed && (
+                <label>
+                  Сколько кодов выдать
+                  <input
+                    type="number"
+                    min="1"
+                    max="250"
+                    required
+                    value={count}
+                    onChange={(event) => changeCount(event.target.value)}
+                  />
+                </label>
+              )}
+              {error && <p role="alert">{error}</p>}
+              <button className="studio-btn primary" disabled={busy}>
+                {busy ? "Открываем…" : "Открыть голосование"}
+              </button>
+            </form>
+          )}
+        </Modal>
       )}
     </div>
   );

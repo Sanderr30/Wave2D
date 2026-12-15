@@ -9,9 +9,11 @@ import {
   type WorkshopId,
 } from "./workshops";
 import { investigations } from "./investigations";
-import { RoomInvestigation } from "./RoomInvestigation";
+import { resultsCSV, type RoomReport } from "./roomResults";
+import { Icon } from "./slides/Visuals";
 import {
   roomRequest,
+  pendingRoom,
   newerRoom,
   roomToken,
   saveRoomToken,
@@ -19,8 +21,6 @@ import {
   RoomError,
   type Room,
 } from "./classroomClient";
-import { uniqueId } from "./id";
-import { WorkshopScene } from "./WorkshopScene";
 import { InlineMath, MarkdownWithMath } from "./MarkdownWithMath";
 import { MathBlock } from "./MathBlock";
 import { download } from "./storage";
@@ -63,25 +63,28 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
           alt={`QR-код для входа в комнату ${code}`}
         />
       )}
-      <div>
-        <strong className="room-code">{code}</strong>
-        <p>Откройте задание с телефона.</p>
-        {["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && (
-          <p className="quiet-note">
-            Для входа с телефона откройте сайт по адресу компьютера в вашей
-            сети.
-          </p>
-        )}
-        <a href={address} target="_blank" rel="noreferrer">
-          Ссылка для участников
-        </a>
-        <CopyLink
-          address={address}
-          label="Адрес задания"
-          className="button"
-          showAddress
-        />
-      </div>
+      <a
+        className="room-code"
+        href={address}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Ссылка для участников"
+        title="Открыть ссылку для участников"
+      >
+        {code}
+      </a>
+      <CopyLink
+        address={address}
+        label="Адрес задания"
+        className="room-button copy-room"
+      />
+      {["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].includes(
+        location.hostname,
+      ) && (
+        <small>
+          Для входа с телефона откройте сайт по сетевому адресу компьютера.
+        </small>
+      )}
     </div>
   );
 }
@@ -112,9 +115,7 @@ export function AudienceTask({
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const request = useRef<{ signature: string; id: string } | undefined>(
-    undefined,
-  );
+  const [paused, pause] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -137,9 +138,7 @@ export function AudienceTask({
     setBusy(true);
     setError("");
     try {
-      const signature = `${model}/${question}`;
-      if (request.current?.signature !== signature)
-        request.current = { signature, id: uniqueId() };
+      const request = pendingRoom(roomKey);
       const result = await roomRequest<{ code: string; teacherToken: string }>(
         "/rooms",
         {
@@ -147,7 +146,7 @@ export function AudienceTask({
           body: {
             modelId: model,
             questionId: question,
-            requestId: request.current.id,
+            requestId: request.id,
             parameters: {
               ...workshopDefaults(workshopById(model)!),
               ...task.fixed,
@@ -157,7 +156,7 @@ export function AudienceTask({
       );
       if (signal.signal.aborted) return;
       saveRoomToken(result.code, result.teacherToken, true);
-      request.current = undefined;
+      request.done();
       saveCode(result.code);
     } catch (e) {
       if (!signal.signal.aborted) setError((e as Error).message);
@@ -167,10 +166,19 @@ export function AudienceTask({
     }
   };
 
-  if (code && !editing && !learner)
+  if (code && !paused && !editing && !learner)
     return (
       <div className="audience-live">
-        <Classroom key={code} code={code} onReset={() => saveCode("")} />
+        <Classroom
+          key={code}
+          code={code}
+          onReturn={() => pause(true)}
+          onReset={() => saveCode("")}
+          onRestart={() => {
+            saveCode("");
+            void create();
+          }}
+        />
       </div>
     );
   return (
@@ -186,7 +194,9 @@ export function AudienceTask({
         ))}
       </ol>
       {editing ? (
-        <span>QR · {task.reading}</span>
+        <span>
+          <Icon name="qr" /> Голосование
+        </span>
       ) : learner ? (
         <a className="studio-btn" href={withCourse("#sandbox/" + model)}>
           Открыть опыт
@@ -196,19 +206,10 @@ export function AudienceTask({
           type="button"
           className="studio-btn primary"
           disabled={busy}
-          onClick={() => void create()}
+          onClick={() => (code ? pause(false) : void create())}
         >
-          <svg
-            className="studio-icon"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 13v4h4v4M21 13v4M13 21h2" />
-          </svg>
-          {busy ? "Открываем…" : "Показать QR"}
+          <Icon name="qr" />
+          {busy ? "Открываем…" : code ? "Вернуться к QR" : "Показать QR"}
         </button>
       )}
       {error && (
@@ -222,13 +223,17 @@ export function AudienceTask({
 
 export function Classroom({
   code: rawCode,
+  onReturn,
   onReset,
+  onRestart,
   onQuestion,
   lecture = false,
 }: {
   code: string;
   lecture?: boolean;
+  onReturn?: () => void;
   onReset?: () => void;
+  onRestart?: () => void;
   onQuestion?: (id: string, open: boolean) => void;
 }) {
   const code = rawCode.toUpperCase();
@@ -236,6 +241,12 @@ export function Classroom({
   const [token, setToken] = useState(() => roomToken(code, lecture));
   const [connectionError, setConnectionError] = useState("");
   const [expired, setExpired] = useState(false);
+  const [attempt, retry] = useState(0);
+  const reconnect = () => {
+    setExpired(false);
+    setConnectionError("");
+    retry((current) => current + 1);
+  };
   const [online, setOnline] = useState(false);
   const tokenRef = useRef(token);
   const heading = useRef<HTMLDivElement>(null);
@@ -275,13 +286,18 @@ export function Classroom({
         });
         if (!controller.signal.aborted && tokenRef.current === token) {
           accept(next);
+          setExpired(false);
           setOnline(true);
           setConnectionError("");
         }
       } catch (e) {
         if (!controller.signal.aborted && tokenRef.current === token) {
           setOnline(false);
-          setConnectionError((e as Error).message);
+          setConnectionError(
+            e instanceof RoomError && (e.status === 0 || e.status >= 500)
+              ? "Не удалось связаться с сервисом голосования. Восстанавливаем соединение…"
+              : (e as Error).message,
+          );
           if (e instanceof RoomError && e.status === 404) {
             ended = true;
             setExpired(true);
@@ -295,22 +311,36 @@ export function Classroom({
     const timer = window.setInterval(() => void poll(), 2500);
     const visible = () => void poll();
     document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", visible);
     return () => {
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", visible);
     };
-  }, [code, token, lecture]);
+  }, [code, token, lecture, attempt]);
 
   if (expired || !room)
     return (
       <div className="room-pending">
         <p role="status">{connectionError || "Подключаемся к заданию…"}</p>
-        {onReset && (
-          <button className="button" onClick={onReset}>
-            Вернуться к заданию
-          </button>
-        )}
+        <div className="room-actions">
+          {connectionError && /^[A-F0-9]{6}$/.test(code) && (
+            <button className="room-button primary" onClick={reconnect}>
+              Повторить подключение
+            </button>
+          )}
+          {expired && onRestart && (
+            <button className="room-button" onClick={onRestart}>
+              Открыть новую комнату
+            </button>
+          )}
+          {connectionError && onReturn && (
+            <button className="room-button" onClick={onReturn}>
+              Вернуться к заданию
+            </button>
+          )}
+        </div>
         {!onReset && <a href="#program">Программа курса</a>}
       </div>
     );
@@ -322,70 +352,60 @@ export function Classroom({
     return (
       <div className="room-pending">
         <p role="status">В этой вкладке нет доступа к управлению комнатой.</p>
-        <button className="button" onClick={onReset}>
+        <button className="room-button" onClick={onReset}>
           Вернуться к заданию
         </button>
       </div>
     );
 
+  const host = room.role === "teacher";
+  const Title = onReset ? "h3" : "h1";
   return (
-    <>
+    <div className={"room-board " + (host ? "room-host" : "room-student")}>
       <div className="room-heading" ref={heading}>
-        <div>
-          {onReset ? (
-            <h3>{workshop?.title ?? room.title}</h3>
-          ) : (
-            <h1>{workshop?.title ?? room.title}</h1>
-          )}
-          <p>
-            Задание {room.round} ·{" "}
-            {room.phase === "open" ? "Приём ответов открыт" : "Разбор"}
-          </p>
-        </div>
+        <Title>{workshop?.title ?? room.title}</Title>
+        <span className={"room-state " + (!online ? "offline" : room.phase)}>
+          Задание {room.round} ·{" "}
+          {!online
+            ? "Нет связи"
+            : room.phase === "open"
+              ? "Приём ответов открыт"
+              : "Разбор"}
+        </span>
       </div>
       {connectionError && (
-        <p className="room-error" role="status">
+        <div className="room-error" role="status">
           {connectionError}
-        </p>
+          <button type="button" className="room-button" onClick={reconnect}>
+            Повторить подключение
+          </button>
+        </div>
       )}
-      {room.role === "teacher" && (
-        <Invitation key={code} code={code} lecture={lecture} />
-      )}
-      <Round
-        key={room.round}
-        lecture={lecture}
-        room={room}
-        workshop={workshop}
-        online={online}
-        token={token}
-        onChange={accept}
-        onReset={onReset}
-        onJoin={(next) => {
-          saveRoomToken(code, next, false, lecture);
-          tokenRef.current = next;
-          setToken(next);
-        }}
-      />
+      <div className="room-columns">
+        {host && <Invitation key={code} code={code} lecture={lecture} />}
+        <Round
+          key={room.round}
+          lecture={lecture}
+          room={room}
+          workshop={workshop}
+          online={online}
+          token={token}
+          onChange={accept}
+          onReset={onReset}
+          onJoin={(next) => {
+            saveRoomToken(code, next, false, lecture);
+            tokenRef.current = next;
+            setToken(next);
+          }}
+        />
+      </div>
       {!onReset && workshop && (
-        <a href={`#lecture/${workshop.lesson}`}>Вернуться к лекции</a>
+        <a className="room-return" href={`#lecture/${workshop.lesson}`}>
+          Вернуться к лекции
+        </a>
       )}
-    </>
+    </div>
   );
-}
-
-// Keep only the two recorded positions. Recompute the readings from the model.
-type Recorded = [boolean, boolean];
-function recordedInTab(room: Room): Recorded {
-  try {
-    const saved = JSON.parse(
-      sessionStorage.getItem("wave2d.readings." + room.code) ?? "null",
-    );
-    if (saved?.expiresAt === room.expiresAt && saved.round === room.round)
-      return [saved.points?.[0] === true, saved.points?.[1] === true];
-  } catch {
-    // A blocked or invalid store must not prevent a new measurement.
-  }
-  return [false, false];
 }
 
 function Round({
@@ -407,12 +427,11 @@ function Round({
   onJoin: (token: string) => void;
   onReset?: () => void;
 }) {
-  const { code, round, expiresAt } = room;
+  const { code } = room;
   const teacher = room.role === "teacher";
   const participant = room.role === "participant";
   const experiments = workshop ? investigations[workshop.id] : [];
   const tasks = workshop ? experiments : (room.questions ?? []);
-  const task = experiments.find((q) => q.id === room.question.id);
   const [ticket, setTicket] = useState("");
   const [nextQuestion, setNextQuestion] = useState(
     () =>
@@ -423,25 +442,24 @@ function Round({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<number | null>(null);
-  const [recorded, setRecorded] = useState(() => recordedInTab(room));
   const activeRequest = useRef<AbortController | null>(null);
-  const receipt = useRef<HTMLParagraphElement>(null);
+  const response = useRef<HTMLFormElement>(null);
   const result = useRef<HTMLDivElement>(null);
   const clientId = useRef<string | null>(null);
   const confirmed = room.ownChoice ?? null;
   const editing =
     room.phase === "open" && draft !== null && draft !== confirmed;
   const choice = editing ? draft : confirmed;
-  const measured = !task || recorded.every(Boolean) || confirmed !== null;
-  const canVote =
-    participant && room.phase === "open" && online && !busy && measured;
+  const open = room.phase === "open";
+  const observer = room.role === "observer";
+  const canVote = !teacher && open && online && !busy;
 
   useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => {
     if (room.phase === "revealed") {
       result.current?.scrollIntoView({ block: "nearest" });
     } else if (confirmed !== null) {
-      receipt.current?.scrollIntoView({ block: "nearest" });
+      response.current?.scrollIntoView({ block: "nearest" });
     }
   }, [room.phase, confirmed, editing]);
   // A poll can confirm a write even when the response was lost on the way back.
@@ -451,20 +469,6 @@ function Round({
       setError("");
     }
   }, [confirmed, draft]);
-
-  function record(index: number) {
-    const points: Recorded = [...recorded];
-    points[index] = true;
-    setRecorded(points);
-    try {
-      sessionStorage.setItem(
-        "wave2d.readings." + code,
-        JSON.stringify({ round, expiresAt, points }),
-      );
-    } catch {
-      // The current tab still has both readings in memory.
-    }
-  }
 
   const perform = async (action: (signal: AbortSignal) => Promise<void>) => {
     if (activeRequest.current) return;
@@ -481,27 +485,38 @@ function Round({
       activeRequest.current = null;
     }
   };
-  const join = () =>
-    perform(async (signal) => {
-      clientId.current ??= browserParticipantId(lecture ? code : undefined);
-      const result = await roomRequest<{
-        participantToken: string;
-        room: Room;
-      }>(`/rooms/${code}/join`, {
-        lecture,
-        signal,
-        body: { clientId: clientId.current, ticket: ticket.trim() },
-      });
-      if (signal.aborted) return;
-      onJoin(result.participantToken);
-      onChange(result.room);
+  const join = async (signal: AbortSignal) => {
+    clientId.current ??= browserParticipantId(lecture ? code : undefined);
+    const result = await roomRequest<{
+      participantToken: string;
+      room: Room;
+    }>(`/rooms/${code}/join`, {
+      lecture,
+      signal,
+      body: { clientId: clientId.current, ticket: ticket.trim() },
     });
+    if (signal.aborted) return;
+    onJoin(result.participantToken);
+    onChange(result.room);
+    return result;
+  };
 
   const submit = () =>
     perform(async (signal) => {
+      let seat = token;
+      if (observer) {
+        const joined = await join(signal);
+        if (
+          !joined ||
+          joined.room.round !== room.round ||
+          joined.room.phase !== "open"
+        )
+          return;
+        seat = joined.participantToken;
+      }
       const next = await roomRequest<Room>(`/rooms/${code}/answer`, {
         lecture,
-        token,
+        token: seat,
         signal,
         body: { round: room.round, choice },
       });
@@ -531,41 +546,22 @@ function Round({
       if (!signal.aborted) onChange(next);
     });
 
+  const exportResults = () =>
+    perform(async (signal) => {
+      const report = await roomRequest<RoomReport>(
+        "/rooms/" + code + "/results",
+        { lecture, signal, token },
+      );
+      if (!signal.aborted)
+        download(
+          "Wave2D-" + code + ".csv",
+          resultsCSV(report),
+          "text/csv;charset=utf-8",
+        );
+    });
+
   return (
-    <div
-      className={workshop ? "room-layout" : "room-layout room-question-only"}
-    >
-      {room.role === "observer" && (
-        <form
-          className="room-join"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void join();
-          }}
-        >
-          {room.ticketRequired && (
-            <label>
-              Личный код
-              <input
-                className="search-field"
-                required
-                autoComplete="off"
-                maxLength={24}
-                value={ticket}
-                onChange={(e) => setTicket(e.target.value)}
-              />
-            </label>
-          )}
-          <button className="button primary" disabled={busy || !online}>
-            Участвовать
-          </button>
-          {error && (
-            <p className="room-error" role="alert">
-              {error}
-            </p>
-          )}
-        </form>
-      )}
+    <div className="room-layout">
       <div className="room-prompt">
         <p>
           <InlineMath text={room.question.prompt} />
@@ -595,41 +591,210 @@ function Round({
           ),
         )}
       </div>
-      {teacher && workshop && onReset ? null : task && workshop ? (
-        <RoomInvestigation
-          task={task}
-          workshop={workshop}
-          parameters={room.parameters}
-          recorded={recorded}
-          onMeasure={record}
-        />
-      ) : workshop ? (
-        <WorkshopScene
-          id={workshop.id}
-          initial={room.parameters}
-          presentation
-        />
-      ) : null}
-      {room.role !== "observer" && (
-        <section className="room-vote" aria-label="Ответы">
-          <h2>{teacher ? "Ответы группы" : "Ваш ответ"}</h2>
-          {teacher && (
-            <p>
+      <section className="room-vote" aria-label="Ответы">
+        {teacher && (
+          <div className="room-summary">
+            <h2>Ответы группы</h2>
+            <span>
               Участников: {room.participants} · Ответов: {room.answered}
-            </p>
-          )}
-          {teacher && room.phase === "open" && (
-            <div className="button-row room-actions">
-              <button
-                className="button primary"
-                disabled={busy || !online}
-                onClick={() => void command("reveal")}
+            </span>
+          </div>
+        )}
+        <div className="room-options">
+          {room.question.options.map((option, i) => {
+            const correct = room.correct === i;
+            const count = room.counts?.[i];
+            const pct =
+              count && room.answered ? (count * 100) / room.answered : 0;
+            return (
+              <label
+                className={
+                  "room-option" +
+                  (choice === i ? " chosen" : "") +
+                  (correct ? " correct" : "") +
+                  (choice === i && !correct && !open ? " incorrect" : "")
+                }
+                key={i}
               >
-                Закрыть голосование и показать ответ
+                {count !== undefined && (
+                  <span
+                    className="response-bar"
+                    style={{ width: pct + "%" }}
+                    aria-hidden="true"
+                  />
+                )}
+                {!teacher && (
+                  <input
+                    type="radio"
+                    name={"room-choice-" + code}
+                    aria-label={option}
+                    checked={choice === i}
+                    disabled={!canVote}
+                    onChange={() => {
+                      setDraft(i === confirmed ? null : i);
+                      setError("");
+                    }}
+                  />
+                )}
+                <span aria-hidden="true" className="room-letter">
+                  {correct ? (
+                    <Icon name="check" />
+                  ) : (
+                    String.fromCharCode(65 + i)
+                  )}
+                </span>
+                <span>
+                  <InlineMath text={option} />
+                </span>
+                {count !== undefined && (
+                  <strong className="vote-count">{count}</strong>
+                )}
+              </label>
+            );
+          })}
+        </div>
+        {!teacher && open && (
+          <form
+            ref={response}
+            className="room-join"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (observer && choice === null)
+                void perform(async (signal) => {
+                  await join(signal);
+                });
+              else if (editing) void submit();
+            }}
+          >
+            {observer && room.ticketRequired && (
+              <label>
+                Личный код
+                <input
+                  className="search-field"
+                  required
+                  autoComplete="off"
+                  maxLength={24}
+                  value={ticket}
+                  onChange={(e) => setTicket(e.target.value)}
+                />
+              </label>
+            )}
+            {observer && room.identified && (
+              <small>Ведущий получит ваш номер ИСУ вместе с ответами.</small>
+            )}
+            {confirmed !== null && (
+              <p
+                role="status"
+                className={"room-receipt" + (editing ? " pending" : "")}
+              >
+                {editing ? (
+                  "Сейчас учтён вариант " +
+                  String.fromCharCode(65 + confirmed) +
+                  "."
+                ) : (
+                  <>
+                    <Icon name="check" />
+                    Ответ принят.
+                  </>
+                )}
+              </p>
+            )}
+            {(confirmed === null || editing) && (
+              <button
+                className="room-button primary"
+                disabled={!canVote || (participant && !editing)}
+              >
+                {confirmed !== null
+                  ? "Изменить ответ"
+                  : observer && choice === null
+                    ? "Участвовать"
+                    : "Отправить ответ"}
               </button>
-              {!!room.tickets?.length && (
+            )}
+          </form>
+        )}
+        {!open && (
+          <div
+            className="quiz-explanation room-explanation"
+            ref={teacher ? undefined : result}
+          >
+            <strong>
+              Верный ответ:{" "}
+              <InlineMath text={room.question.options[room.correct!]} />
+            </strong>
+            {participant && (
+              <p>
+                {confirmed === null ? (
+                  "Вы не отправили ответ."
+                ) : (
+                  <>
+                    {room.isCorrect ? "Верно. " : "Неверно. "}Ваш ответ:{" "}
+                    <InlineMath text={room.question.options[confirmed]} />
+                  </>
+                )}
+              </p>
+            )}
+            {room.explanation && (
+              <p>
+                <InlineMath text={room.explanation} />
+              </p>
+            )}
+          </div>
+        )}
+        {teacher && (
+          <div className="teacher-controls" ref={result}>
+            {!open && tasks.length > 1 && (
+              <label className="next-task">
+                <span>Следующее задание</span>
+                <select
+                  value={nextQuestion}
+                  onChange={(e) => setNextQuestion(e.target.value)}
+                  aria-label="Следующее задание"
+                >
+                  {tasks.map((q, i) => (
+                    <option value={q.id} key={q.id}>
+                      {i + 1}. {q.prompt}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="down" />
+              </label>
+            )}
+            <div className="room-actions">
+              {open ? (
                 <button
-                  className="button"
+                  className="room-button primary"
+                  disabled={busy || !online}
+                  onClick={() => void command("reveal")}
+                >
+                  Закрыть голосование и показать ответ
+                </button>
+              ) : (
+                <button
+                  className="room-button primary"
+                  disabled={busy || !online}
+                  onClick={() => void command("next")}
+                >
+                  {nextQuestion === room.question.id
+                    ? "Повторить задание"
+                    : "Начать следующий вопрос"}
+                  <Icon name="next" />
+                </button>
+              )}
+              {(!open || room.round > 1) && (
+                <button
+                  className="room-button"
+                  disabled={busy || !online}
+                  onClick={() => void exportResults()}
+                  title="Ответы по всем завершённым вопросам, CSV"
+                >
+                  <Icon name="download" />
+                  Скачать результаты
+                </button>
+              )}
+              {open && !!room.tickets?.length && (
+                <button
+                  className="room-button"
                   onClick={() =>
                     download(
                       "codes-" + code + ".txt",
@@ -638,126 +803,28 @@ function Round({
                     )
                   }
                 >
+                  <Icon name="download" />
                   Скачать личные коды
                 </button>
               )}
-            </div>
-          )}
-          {room.question.options.map((option, i) => (
-            <label className="quiz-choice" key={i}>
-              {participant && (
-                <input
-                  type="radio"
-                  name={`room-choice-${code}`}
-                  aria-label={option}
-                  checked={choice === i}
-                  disabled={!canVote}
-                  onChange={() => {
-                    setDraft(i === confirmed ? null : i);
-                    setError("");
-                  }}
-                />
-              )}
-              <span>
-                <InlineMath text={option} />
-              </span>
-              {room.counts && (
-                <strong className="vote-count">{room.counts[i]}</strong>
-              )}
-            </label>
-          ))}
-          {participant && room.phase === "open" && (
-            <>
-              {!measured && (
-                <p>Чтобы ответить, запишите два показания установки.</p>
-              )}
-              <button
-                className="button primary"
-                disabled={!canVote || !editing}
-                onClick={() => void submit()}
-              >
-                {room.ownChoice == null ? "Отправить ответ" : "Изменить ответ"}
-              </button>
-              {confirmed !== null && (
-                <p ref={receipt} role="status">
-                  {editing ? (
-                    <>
-                      Изменение не отправлено. Учтён ответ «
-                      <InlineMath text={room.question.options[confirmed]} />
-                      ».
-                    </>
-                  ) : (
-                    "Ответ принят."
-                  )}
-                </p>
-              )}
-            </>
-          )}
-          {room.phase === "revealed" && (
-            <div ref={result} className="quiz-explanation">
-              <strong>
-                Верный ответ:{" "}
-                <InlineMath text={room.question.options[room.correct!]} />
-              </strong>
-              {participant && (
-                <p>
-                  {confirmed === null ? (
-                    "Вы не отправили ответ."
-                  ) : (
-                    <>
-                      {room.isCorrect ? "Верно. " : "Неверно. "}Ваш ответ:{" "}
-                      <InlineMath text={room.question.options[confirmed]} />
-                    </>
-                  )}
-                </p>
-              )}
-              <p>
-                <InlineMath text={room.explanation} />
-              </p>
-            </div>
-          )}
-          {teacher && room.phase === "revealed" && (
-            <div className="teacher-controls">
-              {tasks.length > 1 && (
-                <label>
-                  Следующее задание
-                  <select
-                    value={nextQuestion}
-                    onChange={(e) => setNextQuestion(e.target.value)}
-                  >
-                    {tasks.map((q) => (
-                      <option value={q.id} key={q.id}>
-                        {q.prompt}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <div className="button-row">
+              {!open && onReset && (
                 <button
-                  className="button"
-                  disabled={busy || !online}
-                  onClick={() => void command("next")}
+                  className="room-button room-action-quiet"
+                  onClick={onReset}
+                  disabled={busy}
                 >
-                  {nextQuestion === room.question.id
-                    ? "Повторить задание"
-                    : "Начать следующий вопрос"}
+                  Новая комната
                 </button>
-                {onReset && (
-                  <button className="button" disabled={busy} onClick={onReset}>
-                    Новая комната
-                  </button>
-                )}
-              </div>
+              )}
             </div>
-          )}
-          {error && (!participant || editing) && (
-            <p className="room-error" role="alert">
-              {error}
-            </p>
-          )}
-        </section>
-      )}
+          </div>
+        )}
+        {error && (
+          <p className="room-error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
     </div>
   );
 }

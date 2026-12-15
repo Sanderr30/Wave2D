@@ -788,47 +788,6 @@
   display: inline-flex;
   padding: 8px 12px;
 }
-.room-start label,
-.teacher-controls label {
-  display: block;
-  margin: 12px 0;
-}
-.room-start select,
-.teacher-controls select {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  margin-top: 8px;
-  padding: 10px;
-  border: 1px solid #465064;
-  border-radius: 7px;
-  background: #10131b;
-  color: inherit;
-  font: inherit;
-  text-overflow: ellipsis;
-}
-.room-heading h3,
-.room-heading h1 {
-  margin: 0 0 8px;
-}
-.room-invitation {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 18px;
-  align-items: center;
-  padding: 16px;
-  margin: 16px 0 24px;
-  background: #1a1d29;
-  border-radius: 12px;
-}
-.room-invitation img {
-  display: block;
-  border-radius: 4px;
-  max-width: 100%;
-  height: auto;
-}
 .copy-link-field {
   flex: 1 0 100%;
   min-width: 0;
@@ -843,119 +802,12 @@
   width: 100%;
   margin: 8px 0;
 }
-.room-code {
-  font: 26px monospace;
-  letter-spacing: 0.12em;
-  color: #c7b8fa;
-}
-.room-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  margin: 20px 0;
-}
-.room-prompt {
-  grid-column: 1 / -1;
-  font-size: clamp(18px, 2.4vw, 25px);
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.room-join {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: end;
-  grid-column: 1 / -1;
-}
-.room-join label { display: grid; gap: 6px; min-width: 0; }
-.room-join input { max-width: 100%; }
-.room-actions { margin: 12px 0; }
-.room-layout.room-question-only { grid-template-columns: minmax(0, 1fr); }
-.room-heading, .room-vote .quiz-choice, .room-vote, .room-measurements {
-  overflow-wrap: anywhere;
-}
-.room-simulation .room-measurements th { min-width: 0; }
-.room-vote [role="status"] { margin-top: 8px; scroll-margin-block: 16px; }
-.room-vote .quiz-explanation { scroll-margin-block: 16px; }
-.room-vote .quiz-choice:has(input:checked):not(.is-correct, .is-incorrect) { border-color: var(--accent); }
-.room-vote .quiz-choice:not(:has(input)) { cursor: auto; }
-.room-vote,
-.room-simulation {
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid #303746;
-  border-radius: 12px;
-  background: #151821;
-}
-.room-procedure p {
-  margin: 6px 0;
-}
-.room-simulation .physics-drawing {
-  height: clamp(140px, 20vw, 230px);
-}
-.room-investigation .parameter {
-  margin: 12px 0;
-}
-.room-vote h2 {
-  font-size: 21px;
-  margin: 0 0 12px;
-}
-.room-vote .quiz-choice span {
-  flex: 1;
-}
-.vote-count {
-  color: #d3c6ff;
-  font-size: 20px;
-}
-.teacher-controls {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #303746;
-}
-.room-error {
-  border-left: 3px solid #c89b78;
-  padding: 10px 16px;
-  color: #e4b8a4;
-}
-.room-parameters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(114px, 100%), 1fr));
-  gap: 10px 12px;
-  overflow-wrap: anywhere;
-  font-variant-numeric: tabular-nums;
-  font-size: 14px;
-}
-.room-parameters dt {
-  color: #b8c0d0;
-}
-.room-parameters dd {
-  margin: 4px 0 0;
-}
-.room-measurements {
-  border-collapse: collapse;
-  width: 100%;
-  margin-top: 14px;
-  text-align: left;
-}
-.room-measurements th,
-.room-measurements td {
-  border-bottom: 1px solid #303746;
-  padding: 6px;
-}
 @media (max-width: 740px) {
-  .room-layout {
-    grid-template-columns: 1fr;
-  }
   .lecture-poll-dialog {
     padding: 16px;
   }
 }
 @media (max-width: 480px) {
-  .room-invitation {
-    grid-template-columns: 1fr;
-  }
   .projector-header:has(.lecture-poll-dialog) {
     gap: 6px;
   }

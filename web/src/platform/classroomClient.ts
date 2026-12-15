@@ -24,6 +24,7 @@ export type Room = {
   title?: string;
   questions?: { id: string; prompt: string }[];
   ticketRequired?: boolean;
+  identified?: boolean;
   tickets?: string[];
   isCorrect?: boolean;
   participants: number;
@@ -79,7 +80,7 @@ export async function roomRequest<T>(
   try {
     const url = base.href.replace(/\/$/, "") + path;
     const options: RequestInit = {
-      credentials: "omit",
+      credentials: "same-origin",
       redirect: "error",
       method: body === undefined ? "GET" : "POST",
       headers: {
@@ -106,8 +107,8 @@ export async function roomRequest<T>(
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data !== "object")
       throw new RoomError(
-        res.ok ? 503 : res.status,
-        data?.error ?? "Сервис голосования не ответил в формате API.",
+        res.ok || !data?.error ? 503 : res.status,
+        data?.error ?? "Сервер голосования временно недоступен.",
       );
     return data;
   } catch (e) {
@@ -130,9 +131,11 @@ export function newerRoom(previous: Room | null, next: Room) {
     : previous;
 }
 export function browserParticipantId(lectureCode?: string) {
-  const name = lectureCode
-    ? "wave2d.classroom.lecture." + lectureCode
-    : "wave2d.classroom.client";
+  const name = profileKey(
+    lectureCode
+      ? "wave2d.classroom.lecture." + lectureCode
+      : "wave2d.classroom.client",
+  );
   try {
     const value = localStorage.getItem(name);
     if (value) return value;
@@ -159,11 +162,11 @@ export function roomToken(code: string, lecture = false) {
   }
   try {
     return (
-      localStorage.getItem(`wave2d.room.participant.${code}`) ??
-      participantTokens.get(code)
+      localStorage.getItem(profileKey(`wave2d.room.participant.${code}`)) ??
+      participantTokens.get(profileKey(code))
     );
   } catch {
-    return participantTokens.get(code);
+    return participantTokens.get(profileKey(code));
   }
 }
 export function saveRoomToken(
@@ -174,15 +177,48 @@ export function saveRoomToken(
 ) {
   if (lecture) code = "lecture." + code;
   if (teacher) teacherTokens.set(profileKey(code), token);
-  else participantTokens.set(code, token);
+  else participantTokens.set(profileKey(code), token);
   try {
     (teacher ? sessionStorage : localStorage).setItem(
       teacher
         ? profileKey(`wave2d.room.teacher.${code}`)
-        : `wave2d.room.participant.${code}`,
+        : profileKey(`wave2d.room.participant.${code}`),
       token,
     );
   } catch {
     /* The in-memory token works until reload. */
   }
+}
+
+const pending = new Map<string, string>();
+// Keep the idempotency key private to the projector tab until its response
+// arrives. Repeating an explicit request after reload reclaims the same room.
+export function pendingRoom(scope: string) {
+  const name = profileKey("wave2d.create." + scope);
+  let id = pending.get(name);
+  if (!id) {
+    try {
+      id = sessionStorage.getItem(name) || undefined;
+    } catch {
+      /* use memory */
+    }
+    if (!id || !/^[a-zA-Z0-9-]{20,80}$/.test(id)) id = uniqueId();
+    pending.set(name, id);
+    try {
+      sessionStorage.setItem(name, id);
+    } catch {
+      /* use memory */
+    }
+  }
+  return {
+    id,
+    done() {
+      pending.delete(name);
+      try {
+        sessionStorage.removeItem(name);
+      } catch {
+        /* use memory */
+      }
+    },
+  };
 }

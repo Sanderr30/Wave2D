@@ -464,9 +464,9 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
   ).toBeVisible();
   await host.getByLabel("Сколько кодов выдать").fill("2");
   await btn(host, "Открыть голосование").click();
-  const invitation = host.getByLabel("Адрес задания");
+  const invitation = host.getByRole("link", { name: "Ссылка для участников" });
   await expect(invitation).toBeVisible();
-  const room = await invitation.inputValue();
+  const room = (await invitation.getAttribute("href"))!;
   expect(room).toMatch(/#classroom\/[A-F0-9]{6}\/lecture$/);
   const [download] = await Promise.all([
     host.waitForEvent("download"),
@@ -515,7 +515,11 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     for (const p of [student, peer]) {
       await p.goto(room);
       await expect(p.getByLabel("Личный код")).toBeVisible();
-      await expect(p.getByRole("radio")).toHaveCount(0);
+      await expect(p.getByRole("radio")).toHaveCount(2);
+      await expect(p.getByRole("radio").first()).toBeEnabled();
+      await expect(
+        p.locator(".vote-count,.quiz-explanation,.teacher-controls"),
+      ).toHaveCount(0);
       await expect(p.locator(".room-prompt .katex")).toBeVisible();
     }
     let joins = 0;
@@ -565,7 +569,7 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await student.reload();
     await expect(student.getByLabel("В четыре")).toBeChecked();
     await student.getByLabel("В два").check();
-    await expect(student.getByText(/Изменение не отправлено/)).toBeInViewport();
+    await expect(student.getByText(/Сейчас учтён вариант/)).toBeInViewport();
     await peer.getByLabel("В два").check();
     // Unlike joining, a vote must never be resubmitted without a click.
     let attempts = 0;

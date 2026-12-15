@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { getHost, hostConfig, type Session } from "./host";
+import { copyText } from "./CopyLink";
 import { contextText, type AssistantContext } from "./assistantContext";
 import { askStudy, useStudyAvailable } from "./study";
 import { MarkdownWithMath } from "./MarkdownWithMath";
@@ -170,14 +171,16 @@ export function AssistantPanel({
                 <button
                   type="button"
                   className="button"
-                  onClick={async () => {
+                  onClick={async (event) => {
                     const value = capture();
-                    try {
-                      await navigator.clipboard.writeText(
+                    if (
+                      await copyText(
+                        event.currentTarget,
                         `${question.trim()}\n\n${contextText(value)}`,
-                      );
+                      )
+                    ) {
                       setCopyStatus("Вопрос и контекст скопированы.");
-                    } catch {
+                    } else {
                       setCopyStatus(
                         "Копирование недоступно. Контекст можно выделить в блоке ниже.",
                       );

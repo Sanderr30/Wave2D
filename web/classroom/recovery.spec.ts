@@ -23,16 +23,13 @@ test("one class survives reload, a lost response, two tabs, unsent edits and a r
     const student = await context.newPage();
     await student.goto(href);
     await button(student, "Участвовать").click();
-    await button(student, "Выставить 0 °").click();
-    await button(student, "Записать показание").click();
+    await expect(student.getByRole("radio").first()).toBeEnabled();
     await student.reload();
-    await expect(student.locator("tbody tr td:last-child")).toHaveText([
-      "0,32 L",
-      "—",
-    ]);
-    await expect(student.getByRole("radio").first()).toBeDisabled();
-    await button(student, "Выставить 180 °").click();
-    await button(student, "Записать показание").click();
+    await expect(student.locator(".room-prompt")).toContainText(
+      "относительной фазы",
+    );
+    await expect(student.getByRole("radio").first()).toBeEnabled();
+    await expect(student.getByText("Снимите два показания")).toHaveCount(0);
     const votes = teacher.locator(".vote-count");
     const options = student.getByRole("radio");
     await options.nth(2).check();
@@ -66,7 +63,7 @@ test("one class survives reload, a lost response, two tabs, unsent edits and a r
     await expect(
       student.getByText("Ответ принят.", { exact: true }),
     ).toHaveCount(0);
-    await expect(student.getByText(/Изменение не отправлено/)).toBeVisible();
+    await expect(student.getByText("Сейчас учтён вариант B.")).toBeVisible();
     await context.setOffline(true);
     await expect(student.locator(".room-error")).toContainText(
       "Не удалось связаться",
@@ -84,15 +81,9 @@ test("one class survives reload, a lost response, two tabs, unsent edits and a r
     await expect(student.locator(".room-heading")).toContainText("Задание 2");
     await expect(teacher.getByText("Участников: 1 · Ответов: 0")).toBeVisible();
     await expect(student.getByRole("radio", { checked: true })).toHaveCount(0);
-    await expect(student.locator("tbody tr td:last-child")).toHaveText([
-      "—",
-      "—",
-    ]);
     await student.reload();
-    await expect(student.locator("tbody tr td:last-child")).toHaveText([
-      "—",
-      "—",
-    ]);
+    await expect(student.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(student.getByRole("radio").first()).toBeEnabled();
     await expect(button(student, "Отправить ответ")).toBeDisabled();
     await button(teacher, "Закрыть голосование и показать ответ").click();
     await expect(student.getByText("Вы не отправили ответ.")).toBeVisible();

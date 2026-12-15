@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import jsQR from "jsqr";
 
 const credential = process.env.WAVE2D_TEST_KEY ?? "";
@@ -17,6 +18,7 @@ async function checkSharing(page: Page, name: string, address: string) {
   // Simulate an HTTP classroom LAN and a denied clipboard permission without
   // touching the clipboard of the developer running the test.
   await page.evaluate((missing) => {
+    document.execCommand = () => false;
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: missing
@@ -136,7 +138,9 @@ test("a decoded QR opens the current question, reload never projects the key, an
     "v",
   ]);
   expect(fragment.get("room")).toBe(address.split("/").at(-2));
-  expect(address).toBe(await host.getByLabel("Адрес задания").inputValue());
+  await expect(
+    host.getByRole("link", { name: "Ссылка для участников" }),
+  ).toHaveAttribute("href", address);
   await checkSharing(host, "Адрес задания", address);
   const guest = await browser.newPage({
     viewport: { width: 360, height: 690 },
@@ -159,7 +163,11 @@ test("a decoded QR opens the current question, reload never projects the key, an
       "Идеальные",
     );
     await expect(student.locator(".room-prompt .katex")).toHaveCount(2);
-    await expect(student.getByRole("radio")).toHaveCount(0);
+    await expect(student.getByRole("radio")).toHaveCount(2);
+    await expect(student.getByRole("radio").first()).toBeEnabled();
+    await expect(
+      student.locator(".vote-count,.quiz-explanation,.teacher-controls"),
+    ).toHaveCount(0);
     await btn(student, "Участвовать").click();
     await student.getByRole("radio").first().check();
     await btn(student, "Отправить ответ").click();
@@ -828,4 +836,204 @@ test("mobile program filters keep other rows in place and only obsolete versions
   await expect(versions).toHaveCount(2);
   await expect(versions.first()).toContainText("Версия 3");
   await expect(versions.last()).toContainText("Версия 1 · опубликована");
+});
+
+test("a local QR needs no editor key, recovers a lost creation receipt and exports the last answer of every closed round", async ({
+  page: host,
+  browser,
+  request,
+}) => {
+  await host.setViewportSize({ width: 1180, height: 670 });
+  await host.goto("./?projector=private#author?template=practice/polarizers");
+  await field(host, "Название теста").fill("Опрос без публикации");
+  const writes: string[] = [];
+  const creates: string[] = [];
+  let firstCode = "";
+  host.on("request", (r) => {
+    if (r.method() !== "GET" && r.url().includes("/api/slides/editor"))
+      writes.push(r.method());
+  });
+  await host.route("**/api/slides/rooms", async (route) => {
+    const post = route.request();
+    expect(post.headers().authorization).toBeUndefined();
+    const payload = post.postDataJSON();
+    expect(payload.slides.length).toBe(3);
+    expect(
+      payload.slides.every((q: { kind: string }) => q.kind === "question"),
+    ).toBeTruthy();
+    creates.push(payload.requestId);
+    if (creates.length === 1) {
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      firstCode = (await response.json()).code;
+      await route.abort("connectionreset");
+    } else await route.continue();
+  });
+  await btn(host, "Показать QR").click();
+  await expect(host.getByRole("dialog").getByRole("alert")).toBeVisible();
+  expect(firstCode).toMatch(/^[A-F0-9]{6}$/);
+  await host.reload();
+  await expect(btn(host, "Показать QR")).toBeVisible();
+  expect(creates).toHaveLength(1);
+  await btn(host, "Показать QR").click();
+  const address = await scan(host);
+  expect(address.endsWith("#classroom/" + firstCode + "/lecture")).toBeTruthy();
+  expect(creates).toHaveLength(2);
+  expect(new Set(creates).size).toBe(1);
+  expect(writes).toEqual([]);
+  await expect(host.getByLabel("Ключ преподавателя")).toHaveCount(0);
+  await expect(host.getByLabel("Адрес задания")).toHaveCount(0);
+  await expect(btn(host, "Скачать результаты")).toHaveCount(0);
+  // No Clipboard API on an HTTP LAN. The selected temporary field must
+  // be inside the open modal and contain exactly the public invitation.
+  await host.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    });
+    document.execCommand = (command: string) => {
+      const el = document.activeElement;
+      if (
+        command !== "copy" ||
+        !(el instanceof HTMLTextAreaElement) ||
+        !el.closest("dialog[open]")
+      )
+        return false;
+      document.documentElement.dataset.lastCopied = el.value.slice(
+        el.selectionStart,
+        el.selectionEnd,
+      );
+      return true;
+    };
+  });
+  await btn(host, "Скопировать ссылку").click();
+  await expect(btn(host, "Ссылка скопирована")).toBeVisible();
+  await expect(host.locator("html")).toHaveAttribute(
+    "data-last-copied",
+    address,
+  );
+  await expect(host.getByLabel("Адрес задания")).toHaveCount(0);
+  const guest = await browser.newPage({
+    viewport: { width: 320, height: 640 },
+  });
+  const path = "./api/classroom/rooms/" + firstCode;
+  try {
+    await guest.goto(address);
+    await guest.getByRole("radio").last().check();
+    await btn(guest, "Отправить ответ").click();
+    await expect(guest.getByText("Ответ принят.")).toBeVisible();
+    await guest.getByRole("radio").first().check();
+    await btn(guest, "Изменить ответ").click();
+    await expect(host.locator(".vote-count")).toHaveText(["1", "0"]);
+    await btn(host, "Закрыть голосование и показать ответ").click();
+    await expect(btn(host, "Скачать результаты")).toBeInViewport();
+    await expect(btn(guest, "Скачать результаты")).toHaveCount(0);
+    expect((await request.get(path + "/results")).status()).toBe(403);
+    await btn(host, "Начать следующий вопрос").click();
+    await expect(guest.locator(".room-heading")).toContainText("Задание 2");
+    await guest.getByRole("radio").last().check();
+    await btn(guest, "Отправить ответ").click();
+    await expect(guest.getByText("Ответ принят.")).toBeVisible();
+    await btn(host, "Закрыть голосование и показать ответ").click();
+    await expect(host.locator(".room-heading")).toContainText("Разбор");
+    await host.reload();
+    await expect(host.locator(".room-heading")).toContainText("Задание 2");
+    expect(await scan(host)).toBe(address);
+    const [download] = await Promise.all([
+      host.waitForEvent("download"),
+      btn(host, "Скачать результаты").click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("Wave2D-" + firstCode + ".csv");
+    const text = await readFile(await download.path(), "utf8");
+    const rows = text.trim().split(/\r?\n/);
+    expect(text.charCodeAt(0)).toBe(0xfeff);
+    expect(rows.length).toBe(3);
+    expect(rows[0]).toContain("Номер ИСУ");
+    expect(rows[1]).toContain('"1";"";"";"1";');
+    expect(rows[1]).toContain(';"A";');
+    expect(rows[1]).toContain('"Верно"');
+    expect(rows[2]).toContain('"1";"";"";"2";');
+    expect(rows[2]).toContain('"Неверно"');
+    expect(text).not.toMatch(
+      /[a-f0-9]{64}|participantToken|teacherToken|clientId/i,
+    );
+  } finally {
+    await guest.close();
+  }
+});
+
+test("projector keeps a missing room on retry and replaces it only on an explicit choice", async ({
+  page,
+}) => {
+  await page.goto("./#author?template=practice/polarizers");
+  await btn(page, "Показать QR").click();
+  const address = await scan(page);
+  const code = address.split("/").at(-2);
+  const route = "**/api/classroom/rooms/" + code;
+  await page.route(route, (r) =>
+    r.fulfill({ status: 503, json: { error: "Технический перерыв" } }),
+  );
+  await page.reload();
+  await expect(btn(page, "Повторить подключение")).toBeVisible();
+  await expect(btn(page, "Открыть новую комнату")).toHaveCount(0);
+  await btn(page, "Вернуться к заданию").click();
+  await page.unroute(route);
+  await btn(page, "Комната " + code).click();
+  expect(await scan(page)).toBe(address);
+  const fail = () =>
+    page.route(route, (r) =>
+      r.fulfill({
+        status: 404,
+        json: { error: "Комната не найдена или время занятия истекло." },
+      }),
+    );
+  await fail();
+  await page.reload();
+  await expect(btn(page, "Открыть новую комнату")).toBeVisible();
+  await page.unroute(route);
+  await btn(page, "Повторить подключение").click();
+  expect(await scan(page)).toBe(address);
+  await fail();
+  await page.reload();
+  await btn(page, "Открыть новую комнату").click();
+  const fresh = await scan(page);
+  expect(fresh).not.toBe(address);
+  await page.reload();
+  expect(await scan(page)).toBe(fresh);
+  await expect(page.getByLabel("Ключ преподавателя")).toHaveCount(0);
+});
+
+test("reopening an unchanged quiz uses its room, an edited draft gets its own question snapshot", async ({
+  page,
+  context,
+}) => {
+  await page.goto("./#author?template=practice/polarizers");
+  const original = "Какова интенсивность на выходе?";
+  const revised = "Сколько света проходит через поляризатор?";
+  await field(page, "Текст вопроса").fill(original);
+  await btn(page, "Показать QR").click();
+  const address = await scan(page);
+  await expect(page.locator(".room-prompt > p").first()).toHaveText(original);
+  await btn(page, "Закрыть").click();
+  await btn(page, "В редактор").click();
+  await btn(page, "Показать QR").click();
+  expect(await scan(page)).toBe(address);
+
+  const other = await context.newPage();
+  try {
+    await other.goto("./#author");
+    await expect(field(other, "Текст вопроса")).toHaveValue(original);
+    await field(other, "Текст вопроса").fill(revised);
+    await page.reload();
+    await expect(page.locator(".room-prompt > p").first()).toHaveText(original);
+    await expect(page.getByText(revised, { exact: true })).toHaveCount(0);
+    expect(await scan(page)).toBe(address);
+    await btn(page, "В редактор").click();
+    await expect(field(page, "Текст вопроса")).toHaveValue(revised);
+    await btn(page, "Показать QR").click();
+    expect(await scan(page)).not.toBe(address);
+    await expect(page.locator(".room-prompt > p").first()).toHaveText(revised);
+  } finally {
+    await other.close();
+  }
 });

@@ -8,6 +8,42 @@ export function sharedLink(hash: string) {
   return url.href;
 }
 
+export async function copyText(
+  button: HTMLButtonElement,
+  address: string,
+): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(address);
+      return true;
+    }
+  } catch {
+    /* HTTP and restricted embeds may not have a Clipboard API. */
+  }
+  // A native modal makes everything outside it inert. Select the temporary
+  // field inside the dialog so legacy copy also works on a classroom LAN.
+  const temp = document.createElement("textarea");
+  temp.value = address;
+  temp.readOnly = true;
+  temp.tabIndex = -1;
+  temp.style.cssText =
+    "position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:0;padding:0;border:0;font-size:16px";
+  let copied = false;
+  try {
+    (button.closest("dialog") ?? document.body).append(temp);
+    temp.focus({ preventScroll: true });
+    temp.select();
+    temp.setSelectionRange(0, address.length);
+    copied = document.execCommand("copy") === true;
+  } catch {
+    /* fall back to a visible, selected field */
+  } finally {
+    temp.remove();
+    button.focus({ preventScroll: true });
+  }
+  return copied;
+}
+
 export function CopyLink({
   address,
   label,
@@ -36,14 +72,8 @@ export function CopyLink({
     return () => clearTimeout(timer);
   }, [current]);
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(address);
-      report({ address, copied: true });
-    } catch {
-      // Clipboard access may be disabled, including on an HTTP classroom LAN.
-      report({ address, copied: false });
-    }
+  async function copy(event: React.MouseEvent<HTMLButtonElement>) {
+    report({ address, copied: await copyText(event.currentTarget, address) });
   }
 
   return (

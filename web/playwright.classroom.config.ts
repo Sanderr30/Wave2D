@@ -18,7 +18,7 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:" + port + prefix,
+    baseURL: new URL("http://127.0.0.1:" + port + prefix).href,
     browserName: "chromium",
     actionTimeout: 8_000,
     trace: "retain-on-failure",

@@ -1,7 +1,9 @@
 import { audienceRoute } from "../tests/audienceRoute";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { wave2dApi } from "../../integration/site-api.mjs";
+import { wave2dRoomGateway } from "../../integration/room-gateway.mjs";
 import type { Progress } from "../src/platform/host";
 
 const config = readFileSync(
@@ -115,15 +117,6 @@ for (const mode of ["local", "remote", "unavailable"]) {
     await expect(page.getByText("Студент B", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(mark).toBeEnabled();
-    if (mode === "local") {
-      await page.goto("/wave2d/" + audienceRoute(12));
-      await page.getByRole("button", { name: "Показать QR" }).click();
-      const invite = page.getByRole("link", { name: "Ссылка для участников" });
-      await expect(invite).toHaveAttribute(
-        "href",
-        /^http:\/\/127\.0\.0\.1:14173\/wave2d\/#classroom\/[A-F0-9]{6}$/,
-      );
-    }
     expect(outside).toEqual([]);
   });
 }
@@ -237,4 +230,120 @@ test("site accounts isolate local slides and never reuse another lecturer's tab 
   expect(
     await page.evaluate(() => sessionStorage.getItem("wave2d.slides.session")),
   ).toBeNull();
+});
+
+test("a site's verified roster survives a device change and appears only in the lecturer's CSV under /wave2d/", async ({
+  page: teacher,
+  browser,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  // Run the two site-side handlers in Node. Only an opaque ID and display
+  // name go to the client. The private key never goes into a browser request.
+  const attach = async (
+    page: Page,
+    role: "student" | "teacher",
+    isu: string,
+  ) => {
+    const readSession = () => ({
+      id: "profile-" + role,
+      name: role === "student" ? "Студент" : "Преподаватель",
+      role,
+      isu,
+    });
+    const site = wave2dApi({ origin, readSession });
+    const rooms = wave2dRoomGateway({
+      publicBase: origin + "/wave2d/",
+      upstream: "http://127.0.0.1:14418/",
+      identityKey: process.env.WAVE2D_TEST_ROOM_BRIDGE!,
+      readSession,
+    });
+    await page.route(origin + "/**", async (route) => {
+      const r = route.request();
+      const path = new URL(r.url()).pathname;
+      const req = new Request(r.url(), {
+        method: r.method(),
+        headers: await r.allHeaders(),
+        body: r.postData(),
+      });
+      const api = path.startsWith("/api/wave2d/")
+        ? await site(req)
+        : await rooms(req);
+      if (api) {
+        const body = await api.text();
+        if (!path.endsWith("/results")) expect(body).not.toContain('"isu":');
+        await route.fulfill({
+          status: api.status,
+          headers: Object.fromEntries(api.headers),
+          body,
+        });
+      } else if (path === "/wave2d/wave2d-config.js") {
+        await route.fulfill({
+          contentType: "application/javascript",
+          body: config,
+        });
+      } else {
+        expect(path.startsWith("/wave2d/")).toBeTruthy();
+        await route.fulfill({
+          response: await route.fetch({
+            url: r.url().replace(origin + "/wave2d/", origin + "/"),
+          }),
+        });
+      }
+    });
+  };
+  await attach(teacher, "teacher", "123401");
+  await teacher.goto("/wave2d/" + audienceRoute(12));
+  await teacher.getByRole("button", { name: "Показать QR" }).click();
+  const link = teacher.getByRole("link", { name: "Ссылка для участников" });
+  await expect(link).toHaveAttribute(
+    "href",
+    /^http:\/\/127\.0\.0\.1:14173\/wave2d\/#classroom\/[A-F0-9]{6}$/,
+  );
+  const url = (await link.getAttribute("href"))!;
+  for (const index of [1, 0]) {
+    const student = await browser.newPage({
+      viewport: { width: 375, height: 720 },
+    });
+    try {
+      await attach(student, "student", "123402");
+      await student.goto(url);
+      await expect(
+        student.getByText("Ведущий получит ваш номер ИСУ вместе с ответами."),
+      ).toBeVisible();
+      if (index === 0) {
+        await student.getByRole("button", { name: "Участвовать" }).click();
+        await expect(student.getByRole("radio").nth(1)).toBeChecked();
+      }
+      await student.getByRole("radio").nth(index).check();
+      await student
+        .getByRole("button", {
+          name: index ? "Отправить ответ" : "Изменить ответ",
+        })
+        .click();
+      await expect(
+        student.getByText("Ответ принят.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        student.getByRole("button", { name: "Скачать результаты" }),
+      ).toHaveCount(0);
+    } finally {
+      await student.close();
+    }
+  }
+  await expect(teacher.getByText("Участников: 1 · Ответов: 1")).toBeVisible();
+  await teacher
+    .getByRole("button", { name: "Закрыть голосование и показать ответ" })
+    .click();
+  const [file] = await Promise.all([
+    teacher.waitForEvent("download"),
+    teacher.getByRole("button", { name: "Скачать результаты" }).click(),
+  ]);
+  const rows = (await readFile(await file.path(), "utf8"))
+    .trim()
+    .split(/\r?\n/);
+  expect(rows.length).toBe(2);
+  expect(rows[1]).toContain('"1";"123402";"";"1";');
+  expect(rows[1]).toContain(';"Верно"');
+  await expect(teacher.locator("body")).not.toContainText("123402");
 });

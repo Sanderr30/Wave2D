@@ -143,9 +143,48 @@ test("share menu floats without resizing the toolbar and closes on Escape or sel
     expect((await toolbar.boundingBox())!.height).toBe(before!.height);
     await page.keyboard.press("Escape");
     await expect(action).toBeHidden();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      });
+      document.execCommand = () => false;
+    });
     await trigger.click();
     await action.click();
     await expect(action).toBeHidden();
+    const url = page.getByLabel("Ссылка на опыт", { exact: true });
+    await expect(url).toBeFocused();
+    await expect(url).toHaveValue(/#sandbox\/induction\?settings=/);
+    expect(
+      await url.evaluate(
+        (el: HTMLInputElement) =>
+          el.selectionStart === 0 && el.selectionEnd === el.value.length,
+      ),
+    ).toBe(true);
+    await page.evaluate(() => {
+      document.execCommand = (cmd) => {
+        if (
+          cmd !== "copy" ||
+          !(document.activeElement instanceof HTMLTextAreaElement)
+        )
+          return false;
+        const el = document.activeElement;
+        document.documentElement.dataset.lastCopied = el.value.slice(
+          el.selectionStart,
+          el.selectionEnd,
+        );
+        return true;
+      };
+    });
+    const expected = await url.inputValue();
+    await trigger.click();
+    await action.click();
+    await expect(url).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-last-copied",
+      expected,
+    );
   }
 });
 

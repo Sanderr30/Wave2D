@@ -251,47 +251,6 @@
   }
 }
 
-@media (min-width: 800px) {
-  .studio-dialog:has(.room-question-only) .teacher-controls {
-    position: sticky;
-    bottom: -1px;
-    z-index: 3;
-    display: grid;
-    gap: 6px;
-    background: #1a1b24;
-    border-top: 1px solid #474554;
-    padding: 10px;
-    box-shadow: 0 -8px 20px #0001;
-  }
-  .studio-dialog:has(.room-question-only) .teacher-controls select {
-    display: block;
-    width: 100%;
-    margin: 0;
-  }
-  .studio-dialog:has(.room-question-only) .teacher-controls .button-row {
-    margin: 0;
-  }
-}
-@media (min-width: 800px) and (max-height: 700px) {
-  .studio-dialog:has(.room-question-only)[open] {
-    padding: 12px 18px;
-    gap: 5px 16px;
-    max-height: calc(100dvh - 12px);
-  }
-  .studio-dialog .room-vote .quiz-choice {
-    margin-block: 4px;
-    padding-block: 5px;
-  }
-  .studio-dialog .room-prompt {
-    font-size: 17px;
-  }
-  .studio-dialog .room-prompt .formula {
-    margin-block: 3px;
-    padding: 3px 6px;
-    font-size: 17px;
-  }
-}
-
 .slide-paper .formula .katex {
   display: inline-block;
   white-space: nowrap;
@@ -319,13 +278,8 @@
   white-space: nowrap;
   overflow-wrap: normal;
 }
-.slide-paper .slide-choice > span,
-.room-vote .quiz-choice > span {
+.slide-paper .slide-choice > span {
   min-width: 0;
-  overflow-wrap: anywhere;
-}
-.room-prompt,
-.room-vote .quiz-explanation {
   overflow-wrap: anywhere;
 }
 

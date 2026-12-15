@@ -17,7 +17,7 @@ import {
   replaceExperiment,
   validId,
 } from "./deck";
-import { slidesAPI } from "./storage";
+import { slidesAPI, SlideError } from "./storage";
 import { useDraft } from "./useDraft";
 import { templates } from "./templates";
 import { Workspace } from "./Workspace";
@@ -30,6 +30,7 @@ import {
   type PollMode,
   ProjectionFallback,
   roomKey,
+  savedRoom,
   resumeProjection,
   type LaunchPoll,
 } from "./Show";
@@ -68,12 +69,13 @@ export function Editor({ query = "" }: { query?: string }) {
 
   const [dialog, open] = useState<Dialog>(null);
   const [resume, clearResume] = useState(() => resumeProjection(query));
-  // Check only on reload. Starting a vote can save the same draft as a new revision.
+  // Check only on reload. A different draft must not silently replace the projected deck.
   const [missingProjection] = useState(
     () =>
       !!resume &&
       (draft.id !== resume.id ||
         draft.revision !== resume.revision ||
+        (!!resume.room && savedRoom(draft) !== resume.room) ||
         !deck.slides.some((s) => s.id === resume.slideId)),
   );
   const [show, present] = useState(!!resume);
@@ -286,19 +288,32 @@ export function Editor({ query = "" }: { query?: string }) {
     }
   }
   const launch: LaunchPoll = async (options) => {
-    if (!key)
-      throw new Error(
-        "Сохраните лекцию на сервере и войдите с ключом преподавателя.",
-      );
-    const version = await d.push();
-    if (!version || version.dirty)
-      throw new Error("Вернитесь в редактор и проверьте сохранение.");
-    const result = await slidesAPI<{ code: string; teacherToken: string }>(
-      "editor/" + draft.id + "/rooms",
-      key,
-      { ...options, revision: version.revision },
-    );
-    return { ...result, storageKey: roomKey(version.id, version.revision) };
+    type Created = { code: string; teacherToken: string };
+    const storageKey = roomKey(draft);
+    // Link a known revision to its public practice lock, but never save a
+    // dirty draft or require editor credentials just to show a vote.
+    if (key && draft.revision && !draft.dirty) {
+      try {
+        const created = await slidesAPI<Created>(
+          "editor/" + draft.id + "/rooms",
+          key,
+          { ...options, revision: draft.revision },
+        );
+        return { ...created, storageKey };
+      } catch (error) {
+        if (
+          !(error instanceof SlideError) ||
+          ![401, 404, 409].includes(error.status)
+        )
+          throw error;
+      }
+    }
+    const result = await slidesAPI<Created>("rooms", "", {
+      ...options,
+      title: deck.title,
+      slides: deck.slides.filter((slide) => slide.kind === "question"),
+    });
+    return { ...result, storageKey };
   };
   function preview(qr: PollMode = null) {
     if (!validForShow()) return;
@@ -358,7 +373,6 @@ export function Editor({ query = "" }: { query?: string }) {
         source={draft}
         close={exitProjection}
         launch={launch}
-        connect={!key ? d.login : undefined}
       />
     );
   const problemText = d.issue || d.validation;

@@ -1,0 +1,624 @@
+/* The same voting surface is used on a slide, in the projector and on phones. */
+.room-board,
+.room-pending {
+  --room-muted: #b6b7cd;
+  --room-line: #3b3e50;
+  --room-green: #87e2cc;
+  --room-purple: #c2b1ff;
+  color: #f5f4fc;
+  font:
+    400 16px/1.4 "IBM Plex Sans Variable",
+    sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.room-board {
+  container: vote / inline-size;
+}
+.room-pending {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 18px;
+  max-width: 640px;
+  margin: 24px auto;
+}
+.room-board .studio-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.room-board .room-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-bottom: 16px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--room-line);
+}
+.room-board .room-heading :is(h1, h3) {
+  font:
+    550 clamp(17px, 2.2cqw, 26px)/1.22 "IBM Plex Sans Variable",
+    sans-serif;
+  color: #edebfa;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.room-state {
+  color: var(--room-green);
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.room-state.revealed {
+  color: var(--room-purple);
+}
+.room-state.offline {
+  color: #ffb39e;
+}
+.room-state::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 10%, transparent);
+  margin-left: 4px;
+}
+.room-host .room-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
+  gap: clamp(20px, 3.8cqw, 54px);
+  align-items: start;
+}
+.room-invitation {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+  text-align: center;
+  padding: 0;
+}
+.room-invitation img {
+  display: block;
+  width: 100%;
+  max-width: 352px;
+  height: auto;
+  border-radius: 14px;
+  align-self: center;
+}
+.room-invitation a.room-code {
+  display: block;
+  color: #f1eeff;
+  font:
+    550 clamp(22px, 3cqw, 38px)/1.15 ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  padding-left: 0.14em;
+}
+.room-invitation a:hover {
+  color: var(--room-purple);
+}
+.room-invitation small,
+.room-join small {
+  color: var(--room-muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.room-invitation .copy-link-field {
+  flex: 0 1 auto;
+}
+.room-invitation .copy-link-field input {
+  min-width: 0;
+  max-width: 100%;
+}
+.room-invitation .copy-link-field small {
+  margin: 0;
+}
+.platform button.room-button {
+  appearance: none;
+  border: 1px solid #494b60;
+  background: #272937;
+  color: #efedf9;
+  border-radius: 10px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  font:
+    500 15px/1.25 "IBM Plex Sans Variable",
+    sans-serif;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.platform button.room-button.primary {
+  background: #bdadff;
+  border-color: transparent;
+  color: #19152a;
+  font-weight: 600;
+}
+.platform button.room-button:hover:not(:disabled) {
+  background: #34364a;
+  border-color: #9c8bd6;
+}
+.platform button.room-button.primary:hover:not(:disabled) {
+  background: #d0c4ff;
+}
+.platform button.room-button.room-action-quiet {
+  color: #cdcbe2;
+  background: transparent;
+  border-color: transparent;
+}
+.platform button.room-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.room-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.room-layout {
+  min-width: 0;
+}
+.room-board .room-prompt > p:first-child {
+  font:
+    500 clamp(20px, 2.35cqw, 32px)/1.32 "IBM Plex Sans Variable",
+    sans-serif;
+  letter-spacing: -0.016em;
+  margin: 0;
+  color: #f6f5ff;
+}
+.room-board .room-prompt .markdown-with-math {
+  font-size: 17px;
+  margin-block: 10px;
+}
+.room-board .room-prompt :is(pre, .formula) {
+  max-width: 100%;
+  overflow: auto;
+}
+.room-prompt .formula {
+  margin: 8px 0;
+  padding: 8px;
+}
+.room-prompt .poll-experiment {
+  margin-block: 12px;
+  min-width: 0;
+  container: model / inline-size;
+}
+.room-vote {
+  margin-top: 20px;
+}
+.room-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 0 10px;
+  align-items: baseline;
+  color: var(--room-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.room-board .room-summary h2 {
+  margin: 0;
+  font:
+    500 16px/1.3 "IBM Plex Sans Variable",
+    sans-serif;
+  color: #dedbf1;
+  letter-spacing: normal;
+}
+.room-options {
+  display: grid;
+  gap: 8px;
+}
+.room-board .room-option {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px 16px 10px 12px;
+  border: 1px solid var(--room-line);
+  border-radius: 12px;
+  background: #222431;
+  font:
+    400 clamp(16px, 1.9cqw, 23px)/1.32 "IBM Plex Sans Variable",
+    sans-serif;
+  color: #f1effb;
+  isolation: isolate;
+  overflow: hidden;
+}
+.room-option .response-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  background: #9880e434;
+  transition: width 0.28s ease;
+}
+.room-option > span {
+  min-width: 0;
+  max-width: 100%;
+}
+.room-board .room-option input[type="radio"] {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  margin: 0;
+}
+.room-board .room-option input:disabled {
+  cursor: default;
+}
+.room-letter {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 600;
+  color: #cecadf;
+  background: #ffffff0d;
+  border: 1px solid #ffffff19;
+}
+.room-board .room-option:has(input:enabled):hover,
+.room-board .room-option.chosen {
+  border-color: #b6a2ff;
+  background: #332e49;
+}
+.room-board .room-option:focus-within {
+  outline: 2px solid #ccbeff;
+  outline-offset: 2px;
+}
+.room-option.chosen .room-letter {
+  color: #211a38;
+  background: var(--room-purple);
+}
+.room-option .vote-count {
+  color: #d5caff;
+  font-weight: 600;
+  font-size: 1.12em;
+  font-variant-numeric: tabular-nums;
+}
+.room-board .room-option.correct {
+  border-color: #5cbbab;
+  background: #1b302f;
+}
+.room-option.correct .room-letter {
+  background: var(--room-green);
+  color: #102a25;
+}
+.room-option.correct .vote-count {
+  color: var(--room-green);
+}
+.room-option.correct .response-bar {
+  background: #50c4ac29;
+}
+.room-board .room-option.incorrect {
+  border-color: #d28382;
+  background: #342427;
+}
+.room-option.incorrect .room-letter {
+  background: #ffc2b3;
+  color: #381c23;
+}
+.room-board .room-explanation {
+  padding: 0;
+  margin: 16px 0;
+  font-size: 16px;
+  line-height: 1.45;
+  border: 0;
+  background: transparent;
+  scroll-margin-block: 14px;
+  color: #d8d6e8;
+}
+.room-explanation strong {
+  color: var(--room-green);
+}
+.room-board .room-explanation p {
+  margin: 6px 0 0;
+}
+.room-board .teacher-controls {
+  scroll-margin-block: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+.teacher-controls .next-task {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--room-muted);
+  min-width: 0;
+  position: relative;
+}
+.room-board .next-task select {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  appearance: none;
+  background: #242634;
+  border: 1px solid #44485c;
+  border-radius: 10px;
+  color: #eeecf8;
+  font:
+    400 16px/1.35 "IBM Plex Sans Variable",
+    sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  padding: 10px 40px 10px 14px;
+  margin: 0;
+}
+.next-task svg {
+  color: #c7c1df;
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  pointer-events: none;
+}
+.platform .room-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+  color: #ffb9ad;
+  font-size: 15px;
+}
+.room-student {
+  width: min(100%, 760px);
+  margin: clamp(8px, 4vh, 60px) auto 0;
+  border-radius: 20px;
+  border: 1px solid #343646;
+  padding: clamp(20px, 3.2vw, 40px);
+  background: #191a24;
+}
+.room-join {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  margin: 18px 0 0;
+  scroll-margin-block: 14px;
+}
+.room-join label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--room-muted);
+}
+.room-join .search-field {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  font-size: 16px;
+}
+.room-student .room-option {
+  padding: 14px;
+  font-size: 17px;
+}
+.room-student .room-button.primary {
+  min-height: 48px;
+  font-size: 16px;
+}
+.room-board .room-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #87e2cc0e;
+  margin: 0;
+  color: var(--room-green);
+}
+.room-board .room-receipt.pending {
+  color: var(--room-muted);
+  background: transparent;
+  min-height: 0;
+  padding: 0;
+}
+.room-board a.room-return {
+  display: inline-block;
+  margin-top: 20px;
+  color: var(--room-muted);
+  font-size: 14px;
+}
+.room-board a.room-return:hover {
+  color: var(--room-purple);
+}
+.studio-mode .studio-dialog.wide:has(.room-host) {
+  width: 1160px;
+  max-height: calc(100dvh - 24px);
+  padding: clamp(16px, 2vw, 30px);
+}
+.studio-mode .studio-dialog.wide:has(.room-host) > header {
+  margin-bottom: 8px;
+}
+@media (min-height: 535px) {
+  @container vote (min-width:741px) {
+    .studio-dialog .room-invitation {
+      position: sticky;
+      top: 48px;
+    }
+    .studio-dialog .room-invitation img {
+      width: min(100%, calc(100dvh - 270px));
+    }
+  }
+}
+.studio-dialog:has(.room-host) > header h2 {
+  color: #b6b3cd;
+  font-size: 15px;
+}
+/* Use the entire width for the next round controls, so revealing the
+   explanation doesn't shrink an otherwise full-size projected slide. */
+@container vote (min-width: 880px) {
+  .room-host .room-columns:has(.room-explanation) {
+    grid-template-columns: minmax(0, 0.35fr) minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .room-host .room-columns:has(.room-explanation) .room-invitation {
+    grid-column: 1;
+    grid-row: 1 / 5;
+    gap: 10px;
+  }
+  .room-host .room-layout:has(.room-explanation),
+  .room-host .room-vote:has(.room-explanation) {
+    display: contents;
+  }
+  .room-host
+    .room-layout:has(.room-explanation)
+    :is(.room-prompt, .room-options, .room-summary, .room-explanation) {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .room-host .room-layout:has(.room-explanation) .room-summary {
+    margin: 14px 0 8px;
+  }
+  .room-host .room-layout:has(.room-explanation) .room-option {
+    padding-block: 7px;
+  }
+  .room-host .room-layout:has(.room-explanation) .room-prompt > p:first-child {
+    font-size: clamp(20px, 2.15cqw, 30px);
+  }
+  .room-host .room-explanation {
+    margin: 12px 0 0;
+    line-height: 1.35;
+  }
+  .room-host .room-explanation ~ .teacher-controls {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .room-host .room-layout > .room-error {
+    grid-column: 1/-1;
+  }
+  .room-host .teacher-controls .next-task {
+    flex: 1 1 270px;
+  }
+  .room-host .next-task span {
+    display: none;
+  }
+}
+@container vote (max-width: 740px) {
+  .room-board .room-heading {
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+  }
+  .room-host .room-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .room-host .room-invitation {
+    display: grid;
+    grid-template-columns: minmax(112px, 30%) minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    align-content: center;
+    gap: 8px 12px;
+  }
+  .room-host .room-invitation img {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  .room-host .room-invitation > :not(img) {
+    grid-column: 2;
+  }
+  .room-host .room-invitation .copy-link-field {
+    min-width: 0;
+    width: 100%;
+  }
+  .room-host .room-invitation small {
+    font-size: 12px;
+  }
+  .room-host .room-invitation button {
+    padding: 8px;
+    font-size: 14px;
+  }
+  .room-actions > button {
+    flex-grow: 1;
+  }
+}
+@container vote (max-width: 480px) {
+  .room-board .room-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+  .room-board .room-prompt > p:first-child {
+    font-size: 19px;
+  }
+  .room-board .room-option {
+    gap: 10px;
+    padding: 12px;
+    font-size: 16px;
+  }
+  .room-vote {
+    margin-top: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .platform.audience-page .platform-main {
+    padding: 22px 16px 32px;
+  }
+  .room-student {
+    background: none;
+    border: none;
+    margin: 0;
+    padding: 0;
+  }
+}
+@media (max-height: 730px) and (min-width: 800px) {
+  .studio-mode .studio-dialog.wide:has(.room-host) {
+    padding: 12px 20px;
+  }
+  .studio-dialog .room-heading {
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+  }
+  .studio-dialog .room-prompt > p:first-child {
+    font-size: 19px;
+  }
+  .studio-dialog .room-board .room-option {
+    padding-block: 6px;
+  }
+  .studio-dialog .room-board .room-vote {
+    margin-top: 12px;
+  }
+  .studio-dialog .room-board .room-explanation {
+    margin-block: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-option .response-bar {
+    transition: none;
+  }
+}

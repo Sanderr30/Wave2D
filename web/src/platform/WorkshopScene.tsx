@@ -1,9 +1,10 @@
 import { courseHref, fromCourse } from "./slides/courses";
 import { useExperimentLinks } from "./slides/publicData";
 import { ActionMenu } from "./Popup";
+import { copyText } from "./CopyLink";
 import { AssistantPanel } from "./AssistantPanel";
 import { workshopContext } from "./assistantContext";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MathBlock } from "./MathBlock";
 import { PhysicsDrawing } from "./PhysicsDrawing";
 import { useSceneClock } from "./useSceneClock";
@@ -36,8 +37,18 @@ export function WorkshopScene({
     ),
     [initial, setInitial] = useState(0),
     [message, setMessage] = useState(""),
-    [link, setLink] = useState(""),
+    [link, setLink] = useState<URL>(),
+    address = useRef<HTMLInputElement>(null),
     [mobileTab, setMobileTab] = useState("scene");
+  useLayoutEffect(() => {
+    if (!link) return;
+    address.current?.focus();
+    address.current?.select();
+  }, [link]);
+  useEffect(() => {
+    setLink(undefined);
+    setMessage("");
+  }, [p, source, inserted]);
   const reading = workshopReading(id, p, clock.time, source, inserted, initial);
   const links = useExperimentLinks(presentation ? "" : id, w.lesson);
   const reset = () => {
@@ -66,16 +77,16 @@ export function WorkshopScene({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [id]);
-  const share = async () => {
+  const share = async (button: HTMLButtonElement) => {
     const url = new URL(location.href);
     url.search = "";
     url.hash = `sandbox/${id}?settings=${encodeURIComponent(JSON.stringify({ ...p, $source: source, $inserted: inserted }))}`;
-    setLink(url.href);
-    try {
-      await navigator.clipboard.writeText(url.href);
+    if (await copyText(button, url.href)) {
+      setLink(undefined);
       setMessage("Ссылка на начальные настройки скопирована.");
-    } catch {
-      setMessage("Скопируйте ссылку ниже.");
+    } else {
+      setLink(url);
+      setMessage("Скопируйте выделенную ссылку вручную.");
     }
   };
   const exportCsv = () => {
@@ -235,7 +246,10 @@ export function WorkshopScene({
               }
             />
             <ActionMenu label="Поделиться">
-              <button className="button" onClick={() => void share()}>
+              <button
+                className="button"
+                onClick={(event) => void share(event.currentTarget)}
+              >
                 Ссылка на настройки
               </button>
               <button className="button" onClick={exportCsv}>
@@ -253,7 +267,9 @@ export function WorkshopScene({
               className="search-field"
               aria-label="Ссылка на опыт"
               readOnly
-              value={link}
+              ref={address}
+              onFocus={(event) => event.currentTarget.select()}
+              value={link.href}
             />
           )}
           <p role="status">{message}</p>
