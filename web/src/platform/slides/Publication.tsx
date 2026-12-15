@@ -35,6 +35,14 @@ export function Publication({
   const visible = current && data.visible;
   const changes = draft.revision !== draft.published || draft.dirty;
   const address = sharedLink("deck/" + draft.id, publicURL);
+  const progress =
+    draft.pending?.mode === "unpublish"
+      ? "Снимаем с публикации…"
+      : draft.pending?.mode === "publish"
+        ? "Публикуем…"
+        : draft.pending
+          ? "Сохраняем черновик…"
+          : "Обновляем курс…";
   const audience = error
     ? "Не удалось проверить доступ"
     : !data
@@ -56,18 +64,13 @@ export function Publication({
     location.hash = withCourse("#deck/" + draft.id, draft.courseId);
   }
   return (
-    <Modal
-      title="Публикация"
-      close={() => {
-        if (!busy) close();
-      }}
-    >
+    <Modal title="Публикация" close={busy ? undefined : close}>
       <div className="studio-share">
         {draft.published > 0 ? (
           <>
             <div className="publication-status">
               <p role="status" className={visible ? "is-public" : ""}>
-                {audience}
+                {busy ? progress : audience}
               </p>
               {error && (
                 <button
@@ -158,10 +161,12 @@ export function Publication({
           </>
         ) : (
           <>
-            <p>
-              {draft.courseId
-                ? "Материал появится в выбранном курсе."
-                : "Доступ по ссылке"}
+            <p role="status">
+              {busy
+                ? progress
+                : draft.courseId
+                  ? "Материал появится в выбранном курсе."
+                  : "Доступ по ссылке"}
             </p>
             <button
               className="studio-btn primary"

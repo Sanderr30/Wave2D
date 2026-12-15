@@ -235,6 +235,67 @@ test("a delayed write, a lost reply and offline edits all preserve the last keys
   await expect(title(page)).toHaveValue(name + " Д");
   await expect(status(page)).toHaveAttribute("data-revision", "8");
 });
+test("a slow save offers the latest JSON while pending and a failed access check keeps that draft private until retry", async ({
+  page,
+}) => {
+  const name = unique();
+  await saved(page, name);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    "**/api/slides/editor/*",
+    async (route) => {
+      await held;
+      await route.fulfill({ status: 502 });
+    },
+    { times: 1 },
+  );
+  await title(page).fill(name + " A");
+  await btn(page, "Сохранить").click();
+  const notice = page
+    .locator(".wave-toast")
+    .filter({ hasText: "Сервер долго отвечает" });
+  const last = name + " Б";
+  try {
+    await expect(notice).toBeInViewport();
+    await title(page).fill(last);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      notice.getByRole("button", { name: "Скачать копию" }).click(),
+    ]);
+    expect(
+      JSON.parse(await readFile(await download.path(), "utf8")).deck.title,
+    ).toBe(last);
+    await expect(status(page)).toContainText("Сохранение");
+  } finally {
+    release();
+  }
+  await expect(status(page)).toContainText("Нет подтверждения");
+  await expect(notice).toHaveCount(0);
+  await page.route(
+    "**/api/slides/status",
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  const requested: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/slides/editor")) requested.push(r.url());
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Не удалось проверить доступ" }),
+  ).toBeVisible();
+  await expect(title(page)).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText(last);
+  expect(requested).toEqual([]);
+  await btn(page, "Повторить").click();
+  await expect(title(page)).toHaveValue(last);
+  await expect(status(page)).toHaveAttribute("data-revision", "2");
+  await btn(page, "Версии").click();
+  const snapshots = page.getByRole("dialog").locator(".studio-item");
+  await expect(snapshots).toHaveCount(2);
+  await expect(snapshots.first()).toContainText(last);
+});
 test("a reload before receipt reconciles the exact revision without creating another publication", async ({
   page,
 }) => {
@@ -243,11 +304,14 @@ test("a reload before receipt reconciles the exact revision without creating ano
   await title(page).fill(name + " 2");
   let resolve!: () => void;
   const wrote = new Promise<void>((done) => (resolve = done));
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
   await page.route(
     "**/api/slides/editor/*",
     async (route) => {
       await route.fetch();
       resolve();
+      await held;
       await route.abort("internetdisconnected");
     },
     { times: 1 },
@@ -263,6 +327,20 @@ test("a reload before receipt reconciles the exact revision without creating ano
     .getByRole("button", { name: /^Опубликовать/ })
     .click();
   await wrote;
+  try {
+    const modal = page.getByRole("dialog");
+    await expect(modal.getByText("Публикуем…", { exact: true })).toBeVisible();
+    await expect(
+      modal.getByRole("button", { name: "Закрыть", exact: true }),
+    ).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(modal).toBeVisible();
+    await expect(
+      modal.getByRole("button", { name: "Скачать копию" }),
+    ).toBeInViewport();
+  } finally {
+    release();
+  }
   await expect(page.getByRole("alert")).toContainText("Нет связи");
   await page.reload();
   await expect(status(page)).toHaveAttribute("data-revision", "2");

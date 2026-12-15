@@ -354,6 +354,20 @@
   background: #323449;
   color: #fff;
 }
+.toast-stack .wave-toast .toast-action {
+  width: auto;
+  min-height: 32px;
+  padding: 2px 9px;
+  margin-top: 6px;
+  color: #ffd3ad;
+  border: 1px solid #6f5247;
+  font:
+    500 13px "IBM Plex Mono",
+    monospace;
+}
+body > .toast-stack:has(.toast-action) {
+  bottom: max(72px, env(safe-area-inset-bottom));
+}
 @media (prefers-reduced-motion: no-preference) {
   .wave-toast {
     animation: toast-appear 0.16s ease-out;

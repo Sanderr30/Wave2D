@@ -387,15 +387,17 @@ test("QR validation opens the offending slide and focuses its Markdown or missin
   await expect(text).toHaveValue(bad);
   await text.fill(String.raw`Период $T=\frac{2\pi}{\omega}$`);
   await page.getByRole("button", { name: /^Слайд 2\./ }).click();
-  await field(page, "Текст вопроса").fill(
-    "Что станет с периодом при увеличении частоты вдвое?",
-  );
   const question = field(page, "Текст вопроса");
+  await question.fill("Период");
+  const singleLine = (await question.boundingBox())!;
+  await question.fill("Что станет с периодом при увеличении частоты вдвое?");
   await expect(question).toBeFocused();
   const move = btn(page, "Переместить · Текст вопроса");
   await expect(move).toBeInViewport({ ratio: 0.95 });
   const toolbar = (await move.boundingBox())!;
   const textBox = (await question.boundingBox())!;
+  expect(textBox.height).toBeGreaterThan(singleLine.height);
+  expect(Math.abs(textBox.y - singleLine.y)).toBeLessThan(1);
   expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(textBox.y);
   const resize = btn(page, "Изменить ширину · Текст вопроса");
   await expect(resize).toBeInViewport({ ratio: 0.95 });

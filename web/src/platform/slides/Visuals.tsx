@@ -74,7 +74,7 @@ export function Modal({
 }: {
   title: string;
   children: ReactNode;
-  close: () => void;
+  close: (() => void) | undefined;
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -91,7 +91,7 @@ export function Modal({
       aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        close?.();
       }}
       className={"studio-dialog" + (wide ? " wide" : "")}
     >
@@ -100,6 +100,7 @@ export function Modal({
         <button
           className="studio-icon-btn"
           aria-label="Закрыть"
+          disabled={!close}
           onClick={close}
         >
           <Icon name="close" />

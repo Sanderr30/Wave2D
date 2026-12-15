@@ -1,17 +1,55 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { Mark } from "./Mark";
 
 type NoticeKind = "success" | "error" | "info";
-type Entry = { id: number; text: string; kind: NoticeKind };
+type Action = { label: string; run: () => void };
+type Entry = { id: number; text: string; kind: NoticeKind; action?: Action };
 let counter = 0;
 const dismissals = new Set<(id: number) => void>();
 const listeners = new Set<(entry: Entry) => void>();
-export function notify(text: string, kind: NoticeKind = "success") {
+export function notify(
+  text: string,
+  kind: NoticeKind = "success",
+  action?: Action,
+) {
   if (!text) return;
-  const entry = { id: ++counter, text, kind };
+  const entry = { id: ++counter, text, kind, action };
   for (const append of listeners) append(entry);
   return entry.id;
+}
+function dismiss(id: number) {
+  for (const remove of dismissals) remove(id);
+}
+// A slow request can outlive several edits. Use the latest callback without
+// restarting the timer or freezing the document at the start of the request.
+export function usePendingNotice(
+  pending: boolean,
+  message: string,
+  label: string,
+  run: () => void,
+) {
+  const current = useRef(run);
+  useLayoutEffect(() => {
+    current.current = run;
+  }, [run]);
+  useEffect(() => {
+    if (!pending) return;
+    let id: number | undefined;
+    const timer = setTimeout(() => {
+      id = notify(message, "info", { label, run: () => current.current() });
+    }, 2500);
+    return () => {
+      clearTimeout(timer);
+      if (id) dismiss(id);
+    };
+  }, [pending, message, label]);
 }
 // Use this for transient feedback. Keep field labels, progress, and actions
 // that are needed to resolve a conflict attached to their controls.
@@ -22,9 +60,7 @@ export function useNotice(text?: string, kind: NoticeKind = "error") {
     // A field or page error stops being useful as soon as the underlying
     // problem is resolved or the user moves to a different screen.
     if (kind === "error" && id) {
-      return () => {
-        for (const remove of dismissals) remove(id);
-      };
+      return () => dismiss(id);
     }
   }, [text, kind]);
 }
@@ -75,7 +111,7 @@ function Toast({
 }) {
   const [paused, pause] = useState(false);
   useEffect(() => {
-    if (paused) return;
+    if (paused || entry.action) return;
     const timeout = setTimeout(
       () => remove(entry.id),
       entry.kind === "error" ? 7200 : 3400,
@@ -100,7 +136,18 @@ function Toast({
               : "check"
         }
       />
-      <span>{entry.text}</span>
+      <div>
+        <span>{entry.text}</span>
+        {entry.action && (
+          <button
+            type="button"
+            className="toast-action"
+            onClick={entry.action.run}
+          >
+            {entry.action.label}
+          </button>
+        )}
+      </div>
       <button
         type="button"
         onClick={() => remove(entry.id)}

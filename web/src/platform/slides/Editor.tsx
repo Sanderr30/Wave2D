@@ -2,7 +2,7 @@ import { usePublic } from "./publicData";
 import { CreateMaterial, type MaterialKind } from "./CreateMaterial";
 import { courseHref } from "./courses";
 import { attachPublished } from "./quickCourse";
-import { notify, useNotice } from "../Notices";
+import { notify, useNotice, usePendingNotice } from "../Notices";
 import { AccountButton } from "../HostTools";
 import { useState, useRef, useEffect } from "react";
 import { download } from "../storage";
@@ -288,6 +288,12 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
       "application/json",
     );
   }
+  usePendingNotice(
+    (saving || adding) && !show && !d.storageError && dialog !== "collection",
+    "Сервер долго отвечает",
+    "Скачать копию",
+    exportDeck,
+  );
   async function save(mode: SaveMode = "draft") {
     if (mode === "publish" && !validForShow()) return;
     const version = await d.push(mode);

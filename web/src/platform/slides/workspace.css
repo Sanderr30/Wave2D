@@ -26,6 +26,11 @@
   .workspace-sheet .slide-paper {
     min-height: 0;
   }
+  /* The mobile sheet grows with each wrapped line. Keep the caret and
+     handles in place instead of recentering the entire sheet on every edit. */
+  .workspace .display-bounds {
+    margin-block: 0 auto;
+  }
 }
 .workspace
   .workspace-sheet
