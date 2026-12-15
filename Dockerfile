@@ -7,12 +7,13 @@ COPY web/ ./
 # only by root. Only the public build is shared with the runtime users.
 RUN npm run build && chmod -R a+rX dist
 
-FROM golang:1.25-alpine AS classroom-build
+FROM golang:1.27-alpine AS classroom-build
 WORKDIR /src
 COPY api/go.mod api/main.go api/server.go api/room_results.go api/room_store.go api/study.go api/provider.go api/slides.go api/slide_polls.go api/courses.go api/blocks.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/classroom .
 
 FROM alpine:3.22 AS classroom
+RUN apk --no-cache upgrade
 WORKDIR /app
 COPY --from=classroom-build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=classroom-build /out/classroom /usr/local/bin/classroom
@@ -25,6 +26,7 @@ HEALTHCHECK --interval=5s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1
 ENTRYPOINT ["/usr/local/bin/classroom"]
 
 FROM nginx:stable-alpine AS web
+RUN apk --no-cache upgrade
 COPY --chmod=0644 nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

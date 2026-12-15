@@ -4,6 +4,8 @@
 
 Для репетиции подойдёт Linux-сервер. В качестве стартовой конфигурации можно взять 2 виртуальных ядра, 4 ГБ памяти и 25 ГБ диска с запасом на сборку. Проверьте нагрузку на выбранном сервере с ожидаемым числом участников. На машине нужны Git и Docker с [Compose](https://docs.docker.com/compose/how-tos/production/). В составе Wave2D работают веб-сервер и Go API. Редактор работает и на статическом сайте. Сохранение на сервере, публикация, проверка ответов по такому тесту и голосование требуют Go API.
 
+Для первого запуска используйте актуальные Docker с BuildKit и Compose с поддержкой [`!reset`](https://docs.docker.com/reference/compose-file/merge/#reset-value). При сборке скачиваются образы, пакеты Alpine, npm и модули Go. HTTPS-прокси собирается из [исходного кода Caddy с закреплёнными зависимостями](integration/https/go.mod). На чистом сервере это может занять несколько минут. Соберите и проверьте всё заранее.
+
 ## Подготовка домена
 
 1. Создайте запись A для выбранного поддомена с IPv4 сервера. Добавляйте AAAA, только если настроили IPv6 до того же сервера.
@@ -23,8 +25,6 @@ cd Wave2D
 COMPOSE_FILE=compose.yaml:compose.demo.yaml
 COMPOSE_PROJECT_NAME=wave2d-demo
 WAVE2D_DOMAIN=physics.example.org
-WAVE2D_BIND=127.0.0.1
-WAVE2D_PORT=8080
 WAVE2D_AI_PROVIDER=off
 ```
 
@@ -33,13 +33,20 @@ docker compose config --quiet
 docker compose up -d --wait --wait-timeout 180 --build
 docker compose ps
 docker compose logs --tail=40 https
-SITE="https://$(docker compose exec -T https printenv WAVE2D_DOMAIN)"
+DOMAIN="$(docker compose exec -T https printenv WAVE2D_DOMAIN)"
+SITE="https://$DOMAIN"
+curl -sSI "http://$DOMAIN/health"
 curl --fail --show-error --retry 12 --retry-delay 5 --retry-all-errors "$SITE/health"
+curl -fsSI "$SITE/"
 curl -fsS "$SITE/api/classroom/status"
 curl -fsS "$SITE/api/slides/status"
 ```
 
-Для `wave2d` и `classroom` ожидается `healthy`, для `https` — `running`. Снаружи должны возвращаться `ok`, затем `available: true` и `enabled: true`. При первом запуске выдача публичного сертификата занимает время. Если проверка не проходит, проверьте DNS, доступность портов и журнал `https`. Оставьте проверку сертификатов включённой.
+Для `wave2d` и `classroom` ожидается `healthy`, для `https` — `running`. В `docker compose ps` перенаправление портов на хост есть только у `https`. Профиль убирает порт 8080, даже если в старом `.env` остались настройки локального запуска.
+
+На HTTP ожидается `308` с `Location: https://ваш-домен/health`. На HTTPS должны вернуться `ok`, заголовки главной страницы с `Strict-Transport-Security` и `Content-Security-Policy`, затем `available: true` и `enabled: true`. При первом запуске выдача публичного сертификата занимает время. Если проверка не проходит, проверьте DNS, доступность портов и журнал `https`. Оставьте проверку сертификатов включённой. Подробнее о [шифровании ответов и границах TLS](DEPLOY.md#защита-соединения).
+
+При [обновлении](DEPLOY.md#5-обновить-или-откатить) сохраните имя проекта и тома. Для замены старого образа прокси обязательна пересборка. Не удаляйте `certificates` с ключами и настройками центра сертификации.
 
 Ключ для сохранения на сервере прочитайте [в закрытом терминале](DEPLOY.md#ключ-преподавателя) до подключения проектора. Учебные роли в меню аккаунта позволяют демонстрировать переключение профилей. Для публикации требуется ключ преподавателя. Подключение ИТМО описано [отдельно](INTEGRATION.md).
 

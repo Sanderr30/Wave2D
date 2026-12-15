@@ -57,12 +57,19 @@ export async function roomRequest<T>(
 ): Promise<T> {
   // A slide poll lives with the same-origin lecture store. The optional
   // separate classroom backend only knows about the built-in workshops.
-  const base = new URL(
-    lecture
-      ? "./api/classroom"
-      : (hostConfig().classroomApiBase ?? "./api/classroom"),
-    location.href,
-  );
+  let base: URL;
+  try {
+    base = new URL(
+      lecture
+        ? "./api/classroom"
+        : (hostConfig().classroomApiBase ?? "./api/classroom"),
+      location.href,
+    );
+  } catch {
+    throw new RoomError(0, "Проверьте адрес сервиса голосования.");
+  }
+  if (location.protocol === "https:" && base.protocol === "http:")
+    throw new RoomError(0, "Для голосования на этом сайте нужен адрес HTTPS.");
   if (
     !["http:", "https:"].includes(base.protocol) ||
     base.username ||

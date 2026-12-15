@@ -14,6 +14,42 @@ const options = {
   body: { clientId: "same-seat-after-drop-0001", ticket: "123456789ABC" },
 };
 
+test("a secure course checks the configured room URL before sending any data", async (t) => {
+  const config = { classroomApiBase: "" };
+  Object.defineProperty(globalThis, "window", {
+    value: { WAVE2D_CONFIG: config },
+    configurable: true,
+  });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "window");
+  });
+  const calls = t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init: RequestInit) => {
+      assert.equal(url, "https://rooms.example/api/classroom/status");
+      assert.equal(init.redirect, "error");
+      assert.equal(init.credentials, "same-origin");
+      return Response.json({ available: true });
+    },
+  );
+  for (const bad of [
+    "http://rooms.example/api/classroom",
+    "wss://rooms.example/api/classroom",
+    "https://invalid:port",
+    "https://user@rooms.example/",
+    "https://rooms.example/?query",
+    "https://rooms.example/#fragment",
+  ]) {
+    config.classroomApiBase = bad;
+    await assert.rejects(roomRequest("/status"), { name: "Error", status: 0 });
+  }
+  assert.equal(calls.mock.callCount(), 0);
+  config.classroomApiBase = "https://rooms.example/api/classroom/";
+  assert.deepEqual(await roomRequest("/status"), { available: true });
+  assert.equal(calls.mock.callCount(), 1);
+});
+
 test("a dropped connection and an interrupted 201 body reclaim exactly the same ticket", async (t) => {
   const bodies: unknown[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {

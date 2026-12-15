@@ -24,15 +24,19 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@v5
         with:
-          go-version-file: api/go.mod
+          go-version: '1.27.x'
+          check-latest: true
           cache: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: npm --prefix web ci
+      - run: npm --prefix web audit --audit-level=high
       - run: npm --prefix web test
       - run: go -C api vet ./... && go -C api test -race ./...
-      - run: python -m pip install -r sandbox/requirements.txt && python -m pytest -q sandbox
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -scan module
+        working-directory: api
+      - run: python -m pip install --upgrade 'pip>=26.2' && python -m pip install -r sandbox/requirements.txt && python -m pytest -q sandbox
         env:
           MPLBACKEND: Agg
       - run: npx playwright install --with-deps chromium
@@ -43,7 +47,7 @@ jobs:
       - run: git diff --exit-code -- web/public
   deployment:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -80,6 +84,17 @@ jobs:
           docker compose restart classroom
           docker compose up -d --wait --no-build --wait-timeout 60 classroom
           npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep-invert="$authors"
+      - uses: actions/setup-go@v5
+        if: matrix.browser == 'chromium'
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: false
+      - name: Check deployed Go binaries, standalone HTTPS, WebGL, worker and voting
+        if: matrix.browser == 'chromium'
+        run: |
+          GOBIN="$RUNNER_TEMP" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          WAVE2D_GOVULNCHECK="$RUNNER_TEMP/govulncheck" sh integration/check-https.sh
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()

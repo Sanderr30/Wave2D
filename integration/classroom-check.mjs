@@ -5,7 +5,12 @@ import { randomUUID } from "node:crypto";
 const port = Number(process.env.WAVE2D_TEST_PORT || 8080);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
   throw new Error("Invalid WAVE2D_TEST_PORT");
-const origin = new URL("http://127.0.0.1:" + port).origin;
+// HTTPS uses the local Caddy certificate trusted via NODE_EXTRA_CA_CERTS.
+const origin = new URL(
+  (process.env.WAVE2D_TEST_HTTPS === "1"
+    ? "https://localhost:"
+    : "http://127.0.0.1:") + port,
+).origin;
 const size = 250;
 const participants = Array.from({ length: size }, (_, i) => ({
   clientId: randomUUID(),

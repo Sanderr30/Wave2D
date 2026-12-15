@@ -23,6 +23,21 @@ await new Promise((resolve) => portGuard.close(resolve));
 const site = "https://course.example";
 const base = site + "/wave2d/";
 const upstream = "http://127.0.0.1:" + port + "/";
+for (const [siteUrl, serverUrl] of [
+  ["http://course.example/", upstream],
+  [base, "http://other.example/"],
+]) {
+  assert.throws(
+    () =>
+      wave2dRoomGateway({
+        publicBase: siteUrl,
+        upstream: serverUrl,
+        identityKey: secret,
+        readSession: async () => null,
+      }),
+    /requires HTTPS/,
+  );
+}
 let processUnderTest;
 async function start() {
   processUnderTest = spawn("./start-defense.sh", [], {

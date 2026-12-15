@@ -140,6 +140,11 @@ export function MarkdownWithMath({ text }: { text: string }) {
       RETURN_DOM_FRAGMENT: true,
       USE_PROFILES: { html: true },
     });
+    // If sanitization cannot produce a fragment, display the new source as plain text.
+    if (!fragment) {
+      content.current.textContent = text;
+      return;
+    }
     for (const formula of fragment.querySelectorAll<HTMLElement>(
       "[data-markdown-math]",
     )) {

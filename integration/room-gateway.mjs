@@ -18,6 +18,13 @@ export function wave2dRoomGateway({
       !url.pathname.endsWith("/")
     )
       throw new Error("Expected base URLs ending in /");
+    // Both the public session and the upstream identity key require TLS
+    // beyond the same machine. Keep loopback for the local nginx listener.
+    if (
+      url.protocol === "http:" &&
+      !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    )
+      throw new Error("The identity gateway requires HTTPS outside loopback");
   }
   if (
     typeof readSession !== "function" ||

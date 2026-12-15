@@ -1,8 +1,10 @@
 # Add a single public HTTPS origin to the normal two-container setup.
-# Keep WAVE2D_BIND=127.0.0.1 for the internal nginx listener.
+# Do not inherit a public HTTP port from a previous LAN demo.
 services:
+  wave2d:
+    ports: !reset []
   https:
-    image: caddy:2-alpine
+    build: ./integration/https
     restart: unless-stopped
     depends_on:
       wave2d:
