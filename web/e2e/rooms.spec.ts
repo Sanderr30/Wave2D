@@ -422,3 +422,42 @@ test("two students share the room without seeing each other's unsubmitted or pri
     await Promise.all([a.context.close(), b.context.close()]);
   }
 });
+
+test("adjacent built-in QR slides keep one roster and invitation", async ({
+  page,
+  browser,
+}) => {
+  const { address, dialog } = await startRoom(page);
+  const seat = await joinAsStudent(browser, address);
+  try {
+    await selectAndSend(seat.page);
+    await expect(dialog.getByText("Участников: 1 · Ответов: 1")).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Закрыть голосование и показать ответ" })
+      .click();
+    await expect(
+      dialog.getByRole("button", { name: "Скачать результаты" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Далее", exact: true }).click();
+    await expect(page).toHaveURL(
+      new RegExp(audienceRoute(12, "measure-symmetry") + "$"),
+    );
+    const link = dialog.getByRole("link", { name: "Ссылка для участников" });
+    await expect(link).toHaveAttribute("href", address, { timeout: 3000 });
+    await expect(dialog.getByLabel("Следующее задание")).toHaveValue(
+      "measure-symmetry",
+    );
+    await dialog
+      .getByRole("button", { name: "Начать следующий вопрос" })
+      .click();
+    await expect(
+      seat.page.getByText(/При каком угле среднего поляризатора/),
+    ).toBeVisible();
+    await expect(dialog.getByText("Участников: 1 · Ответов: 0")).toBeVisible();
+    await page.reload();
+    await expect(link).toHaveAttribute("href", address);
+    await expect(dialog.locator(".room-state")).toContainText("Задание 2");
+  } finally {
+    await seat.context.close();
+  }
+});

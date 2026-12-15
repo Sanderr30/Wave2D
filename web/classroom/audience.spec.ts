@@ -243,3 +243,32 @@ test("standard QR keeps an anonymous phone anonymous and marks a signed-in class
     await student.close();
   }
 });
+
+test("changing audience mode after a lost response starts a new vote once", async ({
+  page: host,
+}) => {
+  await localRole(host, "admin");
+  await host.goto("./#author");
+  await host.locator(".slide-mini").nth(3).click();
+  await button(host, "Показ").click();
+  const ids: string[] = [];
+  await host.route("**/api/slides/rooms", async (route) => {
+    ids.push(route.request().postDataJSON().requestId);
+    if (ids.length <= 2) {
+      const response = await route.fetch();
+      expect(response.ok()).toBeTruthy();
+      await route.abort("connectionfailed");
+    } else await route.continue();
+  });
+  await button(host, "Показать QR").click();
+  await expect(button(host, "Открыть голосование")).toBeEnabled();
+  await host.keyboard.press("Escape");
+  await enableDemo(host);
+  await button(host, "Показать QR").click();
+  await expect(button(host, "Открыть голосование")).toBeEnabled();
+  await button(host, "Открыть голосование").click();
+  await expect(host.locator(".room-invitation .demo-badge")).toBeVisible();
+  expect(ids).toHaveLength(3);
+  expect(ids[0]).not.toBe(ids[1]);
+  expect(ids[1]).toBe(ids[2]);
+});

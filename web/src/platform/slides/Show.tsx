@@ -473,7 +473,11 @@ export function Show({
             )}
           </div>
         ) : (
-          <Canvas key={s.id} slide={s}>
+          <Canvas
+            key={s.id}
+            slide={s}
+            audienceScope={source ? roomKey(source) : undefined}
+          >
             {s.kind === "question" && !launch && deck.kind === "test" ? (
               <Question
                 slide={s}
@@ -567,6 +571,7 @@ export function Show({
             <Classroom
               key={room}
               code={room}
+              preferredQuestion={s.kind === "question" ? s.id : undefined}
               lecture
               onReturn={() => toggle(false)}
               onQuestion={(id, open) => {
@@ -574,7 +579,9 @@ export function Show({
                   (slide) => slide.id === id,
                 );
                 if (position >= 0) {
-                  move(position);
+                  // Revisiting a finished vote must not take the lecturer
+                  // back to a previous slide when preparing the next one.
+                  if (open) move(position);
                   setVoting(open ? position : undefined);
                 }
               }}

@@ -42,6 +42,7 @@ export function LectureShow({ id, step }: { id: string; step: number }) {
   return (
     <Show
       deck={deck}
+      source={{ id: "lecture-" + id, revision: 0 }}
       initial={current}
       close={() => {
         location.hash = back;

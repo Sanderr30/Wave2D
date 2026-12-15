@@ -26,21 +26,20 @@ import {
 } from "./storage";
 
 type Snapshot = { deck: Deck; index: number };
-type State = { draft: Draft; index: number };
+type State = { draft: Draft; index: number; storageError: boolean };
 
 export function useDraft(example: Deck) {
   const [state, setState] = useState<State>(() => {
     const draft = latestDraft() ?? { ...newDraft(example), dirty: false };
-    return { draft, index: slidePosition(draft) };
+    return { draft, index: slidePosition(draft), storageError: false };
   });
   const current = useRef(state);
   const { serverEnabled } = useContext(AccountContext);
   const [issue, setIssue] = useState("");
   const [validation, warn] = useState("");
-  const [storageError, setStorageError] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
-  const lock = useRef(false);
+  const lock = useRef<Promise<void> | null>(null);
   const reads = useRef(0);
   const cancelRead = () => {
     reads.current++;
@@ -52,16 +51,17 @@ export function useDraft(example: Deck) {
     time: number;
   }>({ past: [], future: [], last: "", time: 0 });
   function apply(draft: Draft, index: number) {
+    let storageError = false;
     try {
       draft = persist(draft, current.current.draft);
-      setStorageError(false);
       holdUnsaved(undefined);
     } catch {
-      setStorageError(true);
+      storageError = true;
       holdUnsaved(draft);
     }
     const next = {
       draft,
+      storageError,
       index: Math.max(0, Math.min(index, draft.deck.slides.length - 1)),
     };
     rememberSlide(draft, next.index);
@@ -121,9 +121,14 @@ export function useDraft(example: Deck) {
     edit(snapshot.deck, snapshot.index);
   }
   function open(draft: Draft) {
-    if (lock.current) return false;
+    if (lock.current) {
+      warn(
+        "Идёт сохранение. Попробуйте открыть материал через несколько секунд.",
+      );
+      return false;
+    }
     if (
-      storageError &&
+      current.current.storageError &&
       current.current.draft.dirty &&
       !confirm("Текущая лекция не сохранена. Открыть другую?")
     )
@@ -161,7 +166,10 @@ export function useDraft(example: Deck) {
         return;
       }
     }
-    lock.current = true;
+    let release!: () => void;
+    lock.current = new Promise<void>((done) => {
+      release = done;
+    });
     setSaving(true);
     setIssue("");
     try {
@@ -228,7 +236,8 @@ export function useDraft(example: Deck) {
       }
       setIssue((e as Error).message);
     } finally {
-      lock.current = false;
+      lock.current = null;
+      release();
       setSaving(false);
     }
   }
@@ -253,11 +262,12 @@ export function useDraft(example: Deck) {
     window.addEventListener("online", reconnect);
     return () => window.removeEventListener("online", reconnect);
   }, [serverEnabled, conflict]);
-  const { draft, index } = state;
+  const { draft, index, storageError } = state;
   return {
     draft,
     index,
     storageError,
+    pendingSave: () => lock.current,
     conflict,
     saving,
     issue,

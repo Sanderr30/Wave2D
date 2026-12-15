@@ -112,9 +112,9 @@ export function AudienceTask({
     options: string[];
     fixed: Record<string, number>;
   }>(canPresent ? "present/audience/" + model + "/" + question : undefined);
-  const roomKey = profileKey(
-    "wave2d.lecture.room." + roomScope + "." + model + "." + question,
-  );
+  // All questions about this experiment are rounds in the same room.
+  // Creation retries, on the other hand, must refer to the exact first question.
+  const roomKey = profileKey("wave2d.lecture.room." + roomScope + "." + model);
   const [code, setCode] = useState(() => {
     try {
       return lectureRooms.get(roomKey) ?? sessionStorage.getItem(roomKey) ?? "";
@@ -148,7 +148,7 @@ export function AudienceTask({
     setBusy(true);
     setError("");
     try {
-      const request = pendingRoom(roomKey);
+      const request = pendingRoom(roomKey + "." + question);
       const result = await roomRequest<{ code: string; teacherToken: string }>(
         "/rooms",
         {
@@ -183,6 +183,7 @@ export function AudienceTask({
         <Classroom
           key={code}
           code={code}
+          preferredQuestion={question}
           onReturn={() => pause(true)}
           onReset={() => saveCode("")}
           onRestart={() => {
@@ -231,6 +232,7 @@ export function Classroom({
   onReset,
   onRestart,
   onQuestion,
+  preferredQuestion,
   lecture = false,
 }: {
   code: string;
@@ -239,6 +241,7 @@ export function Classroom({
   onReset?: () => void;
   onRestart?: () => void;
   onQuestion?: (id: string, open: boolean) => void;
+  preferredQuestion?: string;
 }) {
   const code = rawCode.toUpperCase();
   const [room, setRoom] = useState<Room | null>(null);
@@ -401,6 +404,7 @@ export function Classroom({
         )}
         <Round
           key={room.round}
+          preferredQuestion={preferredQuestion}
           lecture={lecture}
           room={room}
           online={online}
@@ -431,7 +435,9 @@ function Round({
   onJoin,
   onReset,
   lecture,
+  preferredQuestion,
 }: {
+  preferredQuestion?: string;
   room: Room;
   lecture: boolean;
   token?: string;
@@ -445,12 +451,20 @@ function Round({
   const participant = room.role === "participant";
   const tasks = room.questions ?? [];
   const [ticket, setTicket] = useState("");
-  const [nextQuestion, setNextQuestion] = useState(
-    () =>
+  const [nextQuestion, setNextQuestion] = useState(() => {
+    if (
+      (!lecture || room.phase === "revealed") &&
+      preferredQuestion &&
+      preferredQuestion !== room.question.id &&
+      tasks.some((task) => task.id === preferredQuestion)
+    )
+      return preferredQuestion;
+    return (
       tasks[
         (tasks.findIndex((q) => q.id === room.question.id) + 1) % tasks.length
-      ]?.id ?? room.question.id,
-  );
+      ]?.id ?? room.question.id
+    );
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useNotice(error);
@@ -778,6 +792,20 @@ function Round({
               </button>
             )}
           </form>
+        )}
+        {!open && observer && room.identified && (
+          <button
+            type="button"
+            className="room-button primary"
+            disabled={!online || busy}
+            onClick={() =>
+              void perform(async (signal) => {
+                await join(signal);
+              })
+            }
+          >
+            Открыть свой разбор
+          </button>
         )}
         {!open && !observer && (
           <div

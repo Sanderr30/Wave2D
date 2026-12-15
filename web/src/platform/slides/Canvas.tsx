@@ -519,6 +519,7 @@ function Equation({
 
 export function Canvas({
   slide: s,
+  audienceScope,
   change,
   children,
   choose,
@@ -528,6 +529,7 @@ export function Canvas({
 }: {
   slide: Slide;
   change?: Change;
+  audienceScope?: string;
   children?: ReactNode;
   choose?: () => void;
   editImage?: (item: Picture) => void;
@@ -626,7 +628,13 @@ export function Canvas({
     blocks.push({
       id: "visual",
       name: "Иллюстрация",
-      node: <StepVisual visual={s.visual} editing={!!change} slideId={s.id} />,
+      node: (
+        <StepVisual
+          visual={s.visual}
+          editing={!!change}
+          scope={audienceScope ?? s.id}
+        />
+      ),
     });
   s.extras?.forEach((item, i) => {
     const update = change

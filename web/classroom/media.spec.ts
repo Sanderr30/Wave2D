@@ -533,3 +533,73 @@ test("a slow attachment or export can be cancelled and retried without changing 
   expect(file.images.map((i) => i.id)).toEqual([signature(png)]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("import waits for the previous autosave and never overwrites either deck", async ({
+  page,
+}) => {
+  const after = "Импорт " + randomUUID().slice(0, 7);
+  const archive = await makeBackup(
+    {
+      title: after,
+      slides: [
+        {
+          id: "start",
+          kind: "text",
+          title: "Волна",
+          extras: [
+            { id: "movie", kind: "image", value: signature(gif), alt: caption },
+          ],
+        },
+      ],
+    },
+    async () => new Blob([new Uint8Array(gif)]),
+  );
+  const zip = {
+    name: archive.name,
+    mimeType: "application/zip",
+    buffer: Buffer.from(await archive.file.arrayBuffer()),
+  };
+  let resume!: () => void;
+  const gate = new Promise<void>((ready) => {
+    resume = ready;
+  });
+  let saving = false;
+  await page.route("**/api/slides/**", async (route) => {
+    if (route.request().method() === "PUT") {
+      saving = true;
+      await gate;
+    }
+    await route.continue();
+  });
+  const before = await enter(page);
+  await btn(page, "Материалы").click();
+  try {
+    await expect.poll(() => saving).toBe(true);
+    await input(page).setInputFiles(zip);
+    await expect(
+      page.getByText("Сохраняем предыдущий материал…", { exact: true }),
+    ).toBeVisible({ timeout: 3000 });
+    await expect(title(page)).toHaveValue(before);
+  } finally {
+    resume();
+  }
+  await expect(title(page)).toHaveValue(after);
+  await expect(editable(page)).toHaveAttribute("alt", caption);
+  await save(page);
+  await btn(page, "Материалы").click();
+  await page
+    .getByRole("dialog")
+    .getByText(before, { exact: true })
+    .first()
+    .click();
+  await expect(title(page)).toHaveValue(before);
+  await expect(editable(page)).toHaveCount(0);
+  await btn(page, "Материалы").click();
+  await page
+    .getByRole("dialog")
+    .getByText(after, { exact: true })
+    .first()
+    .click();
+  await expect(title(page)).toHaveValue(after);
+  await expect(editable(page)).toHaveAttribute("alt", caption);
+});

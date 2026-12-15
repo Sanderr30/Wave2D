@@ -215,7 +215,9 @@ const pending = new Map<string, string>();
 // Keep the idempotency key private to the projector tab until its response
 // arrives. Repeating an explicit request after reload reclaims the same room.
 export function pendingRoom(scope: string) {
-  const name = profileKey("wave2d.create." + scope);
+  // A lost response can be replayed only with the same admission policy.
+  const mode = demoHeaders()["X-Wave2D-Audience-Demo"] ? "demo." : "";
+  const name = profileKey("wave2d.create." + mode + scope);
   let id = pending.get(name);
   if (!id) {
     try {

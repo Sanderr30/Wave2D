@@ -378,6 +378,36 @@ test("a site's verified roster survives a device change and appears only in the 
   await teacher
     .getByRole("button", { name: "Закрыть голосование и показать ответ" })
     .click();
+  // A new device has no seat token. Only the original ISU may resume a closed round.
+  for (const isu of ["123403", "123402"]) {
+    const reader = await browser.newPage({
+      viewport: { width: 375, height: 720 },
+    });
+    try {
+      await attach(reader, "student", isu);
+      await reader.goto(url);
+      await expect(
+        reader.getByText("Голосование закрыто", { exact: true }),
+      ).toBeVisible();
+      await expect(reader.getByRole("radio")).toHaveCount(0);
+      await reader
+        .getByRole("button", { name: "Открыть свой разбор" })
+        .click({ timeout: 3000 });
+      if (isu === "123402") {
+        await expect(reader.getByText(/Верный ответ:/)).toBeVisible();
+        await expect(reader.getByRole("radio").first()).toBeChecked();
+        await expect(reader.getByRole("radio").first()).toBeDisabled();
+      } else {
+        await expect(
+          reader.getByText(/Дождитесь следующего вопроса/),
+        ).toBeVisible();
+        await expect(reader.getByRole("radio")).toHaveCount(0);
+        await expect(reader.getByText(/Верный ответ:/)).toHaveCount(0);
+      }
+    } finally {
+      await reader.close();
+    }
+  }
   const [file] = await Promise.all([
     teacher.waitForEvent("download"),
     teacher.getByRole("button", { name: "Скачать результаты" }).click(),

@@ -54,11 +54,11 @@ function LessonPlot({ experiment, parameters, at }: TeachingPlot) {
 export function StepVisual({
   visual,
   editing,
-  slideId,
+  scope,
 }: {
   visual: string;
   editing: boolean;
-  slideId: string;
+  scope: string;
 }) {
   const entry = visuals.get(visual);
   if (!entry) return null;
@@ -79,11 +79,7 @@ export function StepVisual({
           model={data.workshop}
           question={data.question}
           editing={editing}
-          roomScope={
-            location.hash.split("?")[0].split("/").slice(0, 2).join(".") +
-            "." +
-            slideId
-          }
+          roomScope={scope}
         />
       );
     case "workshop":

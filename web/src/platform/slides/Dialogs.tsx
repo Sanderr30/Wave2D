@@ -163,13 +163,15 @@ export function Collections({
   currentId,
   close,
   open,
+  pendingSave,
   remote,
   example,
   create,
   backup,
 }: Close & {
   currentId: string;
-  open: (d: Draft) => void;
+  open: (d: Draft) => boolean;
+  pendingSave: () => Promise<void> | null;
   remote: (m: Meta) => Promise<void>;
   example: () => void;
   create: (type: "lecture" | "test") => void;
@@ -238,9 +240,20 @@ export function Collections({
         },
       });
       if (signal.aborted) return;
+      // Autosave can begin while the file chooser or ZIP decoder is open.
+      // Wait before writing any imported drafts, even for a legacy collection.
+      const saving = pendingSave();
+      if (saving) {
+        progress("Сохраняем предыдущий материал…");
+        await saving;
+        if (signal.aborted) return;
+      }
       const drafts = decks.map(newDraft);
       for (const draft of drafts.slice(1)) persist(draft);
-      open(drafts[0]);
+      if (!open(drafts[0])) {
+        setMessage("Импорт отменён. Текущий материал остался открыт.");
+        return;
+      }
       if (offline)
         notify(
           "Часть изображений сохранена только на устройстве. После подключения сохраните материал.",

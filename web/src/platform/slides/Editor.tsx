@@ -285,11 +285,10 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     d.change({ ...deck, slides: list }, to);
   }
   function load(next: Draft) {
-    if (d.open(next)) {
-      close();
-      setForm("");
-      tell("");
-    }
+    if (!d.open(next)) return false;
+    close();
+    setForm("");
+    return true;
   }
   useEffect(() => {
     if (!query || saving || show || location.hash !== "#author?" + query)
@@ -908,6 +907,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
           currentId={draft.localId}
           close={close}
           open={load}
+          pendingSave={d.pendingSave}
           remote={async (m) => {
             if (await d.fetchVersion(m)) close();
           }}
