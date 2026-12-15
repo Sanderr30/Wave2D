@@ -1,3 +1,5 @@
+import { atomicDeck } from "./atomicDeck";
+import { syllabus } from "../syllabus";
 import { course } from "../course";
 import { teachingSteps, type TeachingStep } from "../teaching";
 import { quizzes, type QuizSet } from "../quizData";
@@ -18,6 +20,14 @@ export function lectureDeck(lesson: number): Deck {
   if (!info) throw new Error("Лекция не найдена.");
   const slides = teachingSteps[lesson].map((step, i): Slide => {
     const base = { id: "s-" + lesson + "-" + (i + 1), title: step.title };
+    // Exercises keep their original step / bookmark. Use an adjustable
+    // model beside the instructions, leaving older saved visuals readable.
+    if (step.id.startsWith("task-")) {
+      const task = { ...base, kind: "text" as const, text: step.text };
+      if (lesson === 16) return { ...task, visual: "16/atomic/orbitals" };
+      const model = experimentById(lesson === 8 ? "wave" : info.experiment)!;
+      return { ...task, experiment: model.id, parameters: defaults(model) };
+    }
     if (step.kind === "experiment") {
       const model = experimentById(step.experiment)!;
       return {
@@ -39,8 +49,14 @@ export function lectureDeck(lesson: number): Deck {
   });
   return { title: info.title, slides };
 }
+export function builtInDeck(id: string) {
+  if (syllabus.some((s) => "atomic-" + s.id === id))
+    return atomicDeck(Number(id.slice(7)));
+  if (course.some((l) => String(l.id) === id)) return lectureDeck(Number(id));
+}
 export function quizDeck(quiz: QuizSet): Deck {
   return {
+    kind: "test",
     title: quiz.title,
     feedback: "end",
     slides: quiz.questions.map((q) => ({
@@ -60,6 +76,13 @@ export const templates = [
     category: "Лекции",
     count: teachingSteps[l.id].length,
     create: () => lectureDeck(l.id),
+  })),
+  ...syllabus.map((l) => ({
+    id: "lecture/atomic-" + l.id,
+    title: l.title,
+    category: "Атомная физика",
+    count: atomicDeck(l.id).slides.length,
+    create: () => atomicDeck(l.id),
   })),
   ...quizzes.map((q) => ({
     id: "practice/" + q.id,

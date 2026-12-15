@@ -10,6 +10,7 @@ type blockBox struct {
 	X int `json:"x"`
 	Y int `json:"y"`
 	W int `json:"w"`
+	H int `json:"h,omitempty"`
 }
 type slideExtra struct {
 	ID    string `json:"id"`
@@ -38,7 +39,7 @@ func (s *slideStore) checkBlocks(p slide, complete bool) string {
 	if len(p.Extras) > 10 {
 		return "На слайде не более десяти дополнительных блоков."
 	}
-	keys := map[string]bool{"title": !p.NoTitle, "text": !p.NoText, "formula": true, "visual": p.Visual != "", "model": p.Kind == "experiment", "answers": p.Kind == "question"}
+	keys := map[string]bool{"title": !p.NoTitle, "text": !p.NoText, "formula": true, "visual": p.Visual != "", "model": p.Experiment != "", "answers": p.Kind == "question"}
 	for _, e := range p.Extras {
 		k := "extra-" + e.ID
 		if !slideID.MatchString(e.ID) || keys[k] || (e.Kind != "text" && e.Kind != "formula") {
@@ -53,7 +54,7 @@ func (s *slideStore) checkBlocks(p slide, complete bool) string {
 		keys[k] = true
 	}
 	for name, b := range p.Layout {
-		if !keys[name] || b.X < 0 || b.X > 880 || b.W < 120 || b.W > 1000-b.X || b.Y < 0 || b.Y > 8000 {
+		if !keys[name] || b.X < 0 || b.X > 880 || b.W < 120 || b.W > 1000-b.X || b.Y < 0 || b.Y > 8000 || b.H < 0 || b.H > 563 {
 			return "Блок выходит за границы слайда."
 		}
 	}

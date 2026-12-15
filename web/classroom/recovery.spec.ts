@@ -1,3 +1,4 @@
+import { audienceRoute } from "../tests/audienceRoute";
 import { test, expect, type Page } from "@playwright/test";
 
 const button = (page: Page, name: string) =>
@@ -8,9 +9,8 @@ test("one class survives reload, a lost response, two tabs, unsent edits and a r
   browser,
   baseURL,
 }) => {
-  await teacher.goto("./?from=projector#lecture/14");
-  await button(teacher, "Задание для аудитории").click();
-  await button(teacher, "Запустить задание").click();
+  await teacher.goto("./?from=projector" + audienceRoute(14));
+  await button(teacher, "Показать QR").click();
   const link = teacher.getByRole("link", { name: "Ссылка для участников" });
   await expect(link).toBeVisible();
   const href = (await link.getAttribute("href"))!;

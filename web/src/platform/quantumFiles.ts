@@ -1,3 +1,4 @@
+import { profileKey } from "./host";
 import { uniqueId } from "./id";
 import { config } from "../physics/doubleSlit";
 export interface WaveSettings {
@@ -109,7 +110,7 @@ export function parseWave(text: string): WaveRun {
 }
 export function loadWaves(): WaveRun[] {
   try {
-    const r = JSON.parse(localStorage.getItem(WAVE_KEY) || "[]");
+    const r = JSON.parse(localStorage.getItem(profileKey(WAVE_KEY)) || "[]");
     return Array.isArray(r)
       ? r.slice(0, 3).flatMap((v) => {
           try {
@@ -126,7 +127,7 @@ export function loadWaves(): WaveRun[] {
 export function saveWave(run: WaveRun) {
   try {
     localStorage.setItem(
-      WAVE_KEY,
+      profileKey(WAVE_KEY),
       JSON.stringify(
         [run, ...loadWaves().filter((r) => r.id !== run.id)].slice(0, 3),
       ),
@@ -137,7 +138,7 @@ export function saveWave(run: WaveRun) {
 }
 export function removeWave(id: string) {
   localStorage.setItem(
-    WAVE_KEY,
+    profileKey(WAVE_KEY),
     JSON.stringify(loadWaves().filter((r) => r.id !== id)),
   );
 }

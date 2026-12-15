@@ -1,3 +1,4 @@
+import { audienceRoute } from "../tests/audienceRoute";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { wave2dApi } from "../../integration/site-api.mjs";
@@ -80,13 +81,17 @@ for (const mode of ["local", "remote", "unavailable"]) {
       }
     });
     await page.goto("/wave2d/#lecture/5");
+    const account = page.getByRole("button", { name: "Аккаунт" });
+    await account.click();
     await expect(
       page.getByRole("link", { name: "Войти", exact: true }),
     ).toHaveAttribute("href", origin + "/auth/login?returnTo=%2Fwave2d%2F");
     await expect(page.getByText("Демо-вход")).toHaveCount(0);
     user = "A";
     await page.reload();
+    await account.click();
     await expect(page.getByText("Студент A", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     const mark = page.getByRole("button", {
       name: "Отметить изученной",
       exact: true,
@@ -106,16 +111,13 @@ for (const mode of ["local", "remote", "unavailable"]) {
     await expect(page.getByText("Изучено · снять отметку")).toBeVisible();
     user = "B";
     await page.reload();
+    await account.click();
     await expect(page.getByText("Студент B", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(mark).toBeEnabled();
     if (mode === "local") {
-      await page.goto("/wave2d/#lecture/12");
-      await page
-        .getByRole("button", { name: "Задание для аудитории", exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: "Запустить задание", exact: true })
-        .click();
+      await page.goto("/wave2d/" + audienceRoute(12));
+      await page.getByRole("button", { name: "Показать QR" }).click();
       const invite = page.getByRole("link", { name: "Ссылка для участников" });
       await expect(invite).toHaveAttribute(
         "href",
@@ -152,4 +154,87 @@ test("classical, stationary and coherent oscillators share navigation on mobile"
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
+});
+
+test("site accounts isolate local slides and never reuse another lecturer's tab credential", async ({
+  page,
+}) => {
+  let id = "A",
+    stalled = false;
+  await page.route("**/wave2d-config.js", (r) =>
+    r.fulfill({
+      contentType: "application/javascript",
+      body: 'window.WAVE2D_CONFIG={mockItmoId:true,apiBase:"/api/wave2d",loginPath:"/site/login",logoutPath:"/site/logout",progress:false}',
+    }),
+  );
+  await page.route("**/api/wave2d/session", (r) => {
+    if (stalled) return r.fulfill({ status: 503, body: "unavailable" });
+    return r.fulfill({
+      json: {
+        user: id
+          ? {
+              id,
+              name: "Профиль " + id,
+              role: id === "A" ? "teacher" : "student",
+            }
+          : null,
+      },
+    });
+  });
+  await page.route("**/site/logout", (r) =>
+    r.fulfill({
+      body: "Выход выполнен",
+      contentType: "text/plain;charset=utf-8",
+    }),
+  );
+  const name = page.getByRole("textbox", {
+    name: "Название лекции",
+    exact: true,
+  });
+  const account = page.getByRole("button", { name: "Аккаунт", exact: true });
+  const title = "Формулы занятия А";
+  await page.goto("/#author");
+  await name.fill(title);
+  await expect(name).toHaveValue(title);
+  await account.click();
+  await expect(page.getByText("Преподаватель", { exact: true })).toBeVisible();
+  await expect(page.getByText(/тестовый режим/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    sessionStorage.setItem("wave2d.slides.session", "unit-test-only");
+    sessionStorage.setItem(
+      "wave2d.slides.session.owner",
+      "site.user.A.wave2d.slides.session",
+    );
+  });
+  id = "B";
+  await page.reload();
+  await expect(name).toBeVisible();
+  await expect(name).not.toHaveValue(title);
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("wave2d.slides.session")),
+  ).toBeNull();
+  await name.fill("Материал Б");
+  await page.getByRole("button", { name: "Материалы", exact: true }).click();
+  await expect(page.locator(".saved-draft")).toHaveCount(1);
+  await expect(page.locator(".saved-draft")).toContainText("Материал Б");
+  stalled = true;
+  await page.reload();
+  await expect(name).toBeVisible();
+  await expect(name).not.toHaveValue("Материал Б");
+  await page.getByRole("button", { name: "Материалы", exact: true }).click();
+  await expect(page.locator(".saved-draft")).toHaveCount(0);
+  stalled = false;
+  id = "A";
+  await page.reload();
+  await expect(name).toHaveValue(title);
+  await page.evaluate(() =>
+    sessionStorage.setItem("wave2d.slides.session", "unit-test-only"),
+  );
+  await account.click();
+  await page.getByRole("link", { name: "Выйти", exact: true }).click();
+  await expect(page).toHaveURL(/\/site\/logout$/);
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("wave2d.slides.session")),
+  ).toBeNull();
 });

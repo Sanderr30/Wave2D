@@ -1,0 +1,4 @@
+{$WAVE2D_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy wave2d:80
+}

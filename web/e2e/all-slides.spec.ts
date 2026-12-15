@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { teachingSteps } from "../src/platform/teaching";
+import { templates, visuals } from "../src/platform/slides/templates";
 
 for (const width of [1366, 390, 320, 1920]) {
   test(
@@ -22,26 +22,51 @@ for (const width of [1366, 390, 320, 1920]) {
       page.on("pageerror", (e) => errors.push(e.message));
       const failures: string[] = [];
       const scroll: string[] = [];
-      for (const [id, steps] of Object.entries(teachingSteps)) {
+      for (const template of templates.filter((t) =>
+        t.id.startsWith("lecture/"),
+      )) {
+        const id = template.id.slice(8);
+        const steps = template.create().slides;
         await page.goto("/#show/" + id + "/0");
-        const picker = page.getByRole("combobox", { name: "Этап лекции" });
-        await expect(picker.locator("option")).toHaveCount(steps.length);
+        const picker = page.getByRole("button", { name: "Выбрать слайд" });
+        await picker.click();
+        await expect(page.locator("dialog .jump-grid button")).toHaveCount(
+          steps.length,
+        );
+        await expect(
+          page.locator("dialog .jump-caption").first(),
+        ).toBeVisible();
+        await expect(
+          page.locator("dialog .studio-thumb").first(),
+        ).toBeVisible();
+        await page.keyboard.press("Escape");
         for (const [i, step] of steps.entries()) {
-          if (i) await picker.selectOption(String(i));
+          if (i)
+            await page
+              .getByRole("button", { name: "Далее", exact: true })
+              .click();
+          await expect(page.locator(".slide-counter")).toHaveText(
+            i + 1 + " / " + steps.length,
+          );
           await expect(page.locator("h1.slide-title")).toHaveText(step.title);
-          if (step.kind === "scene")
+          const visual = visuals.get(step.visual ?? "")?.step;
+          if (visual?.kind === "audience")
+            await expect(
+              page.getByRole("button", { name: "Показать QR" }),
+            ).toBeVisible();
+          if (visual?.kind === "scene")
             await expect(page.locator(".embedded-scene")).toBeVisible();
-          if (step.kind === "experiment")
+          if (step.experiment)
             await expect(page.locator(".slide-model")).toBeVisible();
-          if (step.kind === "question") {
+          if (step.reveal) {
             await page.getByRole("button", { name: "Показать ответ" }).click();
             await expect(page.locator(".slide-description")).toContainText(
-              step.answer,
+              step.text!,
             );
           }
-          if (step.kind === "workshop")
+          if (visual?.kind === "workshop")
             await expect(page.locator(".workshop").first()).toBeVisible();
-          if (step.kind === "text")
+          if (visual?.kind === "text")
             await expect(page.locator(".lesson-figure")).toBeVisible();
           const metrics = await page.evaluate(async () => {
             await document.fonts.ready;

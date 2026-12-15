@@ -4,14 +4,18 @@ export type HostConfig = {
   apiBase?: string;
   classroomApiBase?: string;
   loginPath?: string;
-  demoLogin?: boolean;
+  logoutPath?: string;
+  mockItmoId?: boolean;
+  menuExperiments?: boolean;
+  menuTests?: boolean;
+  demoLogin?: boolean; // Older deployment configuration
   progress?: boolean;
   assistant?: boolean;
   exam?: boolean;
   parentOrigin?: string;
 };
 export type Session = {
-  user: { id: string; name: string } | null;
+  user: { id: string; name: string; role?: string } | null;
   csrfToken?: string;
 };
 export type Progress = { completed: number[]; viewed: Record<string, string> };
@@ -143,42 +147,81 @@ export function getHost(): HostAdapter | null {
     (config.apiBase ? httpHost(config, location.origin) : null)
   );
 }
-const demoSessionKey = "wave2d.demo-session";
-const demoUser = { id: "local-demo:student", name: "Демо-студент" };
+export const profiles = [
+  { role: "student", title: "Студент", name: "Анна Волкова" },
+  { role: "teacher", title: "Преподаватель", name: "Михаил Соколов" },
+  { role: "admin", title: "Администратор", name: "Мария Орлова" },
+] as const;
+export type Profile = (typeof profiles)[number]["role"];
+const profileStorage = "wave2d.itmo.profile";
+let localRole: Profile | null | undefined;
 
-export function demoLoginEnabled() {
+export function mockLoginEnabled() {
   const config = hostConfig();
   return Boolean(
-    config.demoLogin &&
+    (config.mockItmoId ?? config.demoLogin) &&
     !config.apiBase &&
     !config.loginPath &&
+    !config.logoutPath &&
     !window.wave2dHost,
   );
 }
 
-export function readDemoSession(): Session {
+function profileSession(role?: string | null): Session {
+  const profile = profiles.find((p) => p.role === role);
+  return {
+    user: profile
+      ? {
+          id: "local-demo:" + profile.role,
+          name: profile.name,
+          role: profile.role,
+        }
+      : null,
+  };
+}
+
+export function readMockSession(): Session {
+  if (localRole !== undefined) return profileSession(localRole);
   try {
-    return {
-      user:
-        localStorage.getItem(demoSessionKey) === "student" ? demoUser : null,
-    };
+    let role = sessionStorage.getItem(profileStorage);
+    if (!role && localStorage.getItem("wave2d.demo-session") === "student") {
+      role = "student";
+      sessionStorage.setItem(profileStorage, role);
+      localStorage.removeItem("wave2d.demo-session");
+    }
+    return profileSession(role);
   } catch {
     return { user: null };
   }
 }
 
-export function setDemoSession(signedIn: boolean): {
-  session: Session;
-  saved: boolean;
-} {
-  const session = { user: signedIn ? demoUser : null };
+// A per-tab switch, never a credential for the classroom or editor API.
+export function setMockSession(role: Profile | null) {
+  localRole = role;
+  const session = profileSession(role);
   try {
-    if (signedIn) localStorage.setItem(demoSessionKey, "student");
-    else localStorage.removeItem(demoSessionKey);
+    if (role) sessionStorage.setItem(profileStorage, role);
+    else sessionStorage.removeItem(profileStorage);
     return { session, saved: true };
   } catch {
     return { session, saved: false };
   }
+}
+
+// Select the namespace before mounting anything that reads drafts or room tokens.
+// Site IDs and local demonstration roles deliberately use different namespaces.
+let siteScope: string | undefined;
+export function bindSiteProfile(session: Session) {
+  siteScope = session.user
+    ? "site.user." + encodeURIComponent(session.user.id) + "."
+    : "site.guest.";
+}
+export function profileKey(key: string) {
+  if (typeof window === "undefined") return key;
+  if (siteScope !== undefined) return siteScope + key;
+  if (!mockLoginEnabled()) return key;
+  const id = readMockSession().user?.id;
+  return id ? id + "." + key : key;
 }
 
 export function progressKey(userId?: string) {

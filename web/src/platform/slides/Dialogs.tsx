@@ -1,17 +1,9 @@
 import { InlineMath } from "../MarkdownWithMath";
 import { useState, useEffect, useRef } from "react";
 import { Canvas } from "./Canvas";
-import { templates } from "./templates";
 import { matchTerms } from "../course";
 import { experiments } from "../models";
-import {
-  Curve,
-  Icon,
-  Modal,
-  Thumb,
-  templateName,
-  LectureCover,
-} from "./Visuals";
+import { Curve, Icon, Modal, Thumb, templateName } from "./Visuals";
 import {
   blankSlide,
   importDecks,
@@ -23,13 +15,24 @@ import {
   type Slide,
   type Deck,
 } from "./deck";
-import { slidesAPI, localList, persist, getDraft } from "./storage";
+import {
+  slidesAPI,
+  localList,
+  persist,
+  getDraft,
+  removeLocalDraft,
+} from "./storage";
 
 type Close = { close: () => void };
 export function Library({
   choose,
   close,
-}: Close & { choose: (id: string) => void }) {
+  placement,
+}: Close & {
+  choose: (id: string, separate: boolean) => void;
+  placement?: { hasModel: boolean; full: boolean };
+}) {
+  const [separate, onNewSlide] = useState(false);
   const [query, search] = useState("");
   const [category, group] = useState("");
   const match = matchTerms(query);
@@ -40,6 +43,29 @@ export function Library({
   );
   return (
     <Modal title="Выберите опыт" close={close} wide>
+      {placement && (
+        <div
+          className="model-placement"
+          role="group"
+          aria-label="Куда добавить опыт"
+        >
+          <button
+            className="studio-btn"
+            aria-pressed={!separate}
+            onClick={() => onNewSlide(false)}
+          >
+            {placement.hasModel ? "Заменить на слайде" : "На этот слайд"}
+          </button>
+          <button
+            className="studio-btn"
+            aria-pressed={separate}
+            disabled={placement.full}
+            onClick={() => onNewSlide(true)}
+          >
+            На новый слайд
+          </button>
+        </div>
+      )}
       <input
         type="search"
         autoFocus
@@ -66,7 +92,7 @@ export function Library({
           <button
             className="model-card"
             key={e.id}
-            onClick={() => choose(e.id)}
+            onClick={() => choose(e.id, separate)}
           >
             <Curve model={e} />
             <b>{e.title}</b>
@@ -125,6 +151,7 @@ export function Stamp({
 }
 
 export function Collections({
+  currentId,
   credential,
   close,
   open,
@@ -135,16 +162,18 @@ export function Collections({
   connect,
   logout,
 }: Close & {
+  currentId: string;
   credential: string;
   open: (d: Draft) => void;
   remote: (m: Meta) => Promise<void>;
   example: () => void;
-  create: () => void;
+  create: (type: "lecture" | "test") => void;
   exportDeck: () => void;
   connect: () => void;
   logout: () => void;
 }) {
-  const [data] = useState(localList);
+  const [data, reload] = useState(localList);
+  const [deleting, confirmDelete] = useState<Draft>();
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<Meta[]>();
   const [query, search] = useState("");
@@ -208,11 +237,18 @@ export function Collections({
     }
   }
   return (
-    <Modal title="Мои лекции" close={close} wide>
+    <Modal title="Мои материалы" close={close} wide>
       <div className="studio-doc-tools">
-        <button className="studio-btn primary" onClick={create}>
+        <button
+          className="studio-btn primary"
+          onClick={() => create("lecture")}
+        >
           <Icon name="plus" />
           Новая лекция
+        </button>
+        <button className="studio-btn" onClick={() => create("test")}>
+          <Icon name="plus" />
+          Новый тест
         </button>
         <a className="studio-btn" href="#manage">
           <Icon name="folder" />
@@ -248,7 +284,7 @@ export function Collections({
       </div>
       <input
         type="search"
-        aria-label="Поиск лекций"
+        aria-label="Поиск материалов"
         placeholder="Поиск по названию"
         className="studio-input lecture-search"
         value={query}
@@ -257,22 +293,71 @@ export function Collections({
       {(message || data.warning) && (
         <p role="alert">{message || data.warning}</p>
       )}
+      {deleting && (
+        <Modal
+          title="Удалить копию с устройства?"
+          close={() => confirmDelete(undefined)}
+        >
+          <p>«{deleting.deck.title || "Без названия"}»</p>
+          {deleting.dirty && <p>Несохранённые правки будут потеряны.</p>}
+          {!!deleting.revision && <p>Версии на сервере сохранятся.</p>}
+          <div className="studio-doc-tools">
+            <button
+              className="studio-btn"
+              onClick={() => confirmDelete(undefined)}
+            >
+              Отмена
+            </button>
+            <button
+              className="studio-btn revision-remove"
+              onClick={() => {
+                try {
+                  removeLocalDraft(deleting);
+                  setMessage("");
+                } catch (e) {
+                  setMessage((e as Error).message);
+                }
+                reload(localList());
+                confirmDelete(undefined);
+              }}
+            >
+              Удалить с устройства
+            </button>
+          </div>
+        </Modal>
+      )}
       <div className="studio-lists">
         <section>
           <h3>На устройстве</h3>
           {local.map((d) => (
-            <button
-              className="studio-item"
-              key={d.localId}
-              onClick={() => choose(d.localId)}
-            >
-              <Thumb slide={d.deck.slides[0]} />
-              <Stamp
-                title={d.deck.title}
-                time={d.updated}
-                meta={d.dirty ? "Черновик" : "Версия " + d.revision}
-              />
-            </button>
+            <div className="saved-draft" key={d.localId}>
+              <button className="studio-item" onClick={() => choose(d.localId)}>
+                <Thumb slide={d.deck.slides[0]} />
+                <Stamp
+                  title={d.deck.title}
+                  time={d.updated}
+                  meta={
+                    (d.deck.kind === "test" ? "Тест · " : "Лекция · ") +
+                    (d.dirty ? "Черновик" : "Версия " + d.revision)
+                  }
+                />
+              </button>
+              {currentId !== d.localId && !d.pending && (
+                <button
+                  type="button"
+                  className="studio-icon-btn"
+                  aria-label={
+                    "Удалить локальную копию «" +
+                    (d.deck.title || "Без названия") +
+                    "»"
+                  }
+                  title="Удалить локальную копию"
+                  onClick={() => confirmDelete(d)}
+                >
+                  <Icon name="trash" />
+                </button>
+              )}
+            </div>
           ))}
           {!local.length && (
             <p>{query ? "Ничего не найдено" : "Черновиков пока нет"}</p>
@@ -312,7 +397,8 @@ export function Collections({
                         ? v.revision
                           ? "Ошибка чтения · Открыть копию версии " + v.revision
                           : "Нет читаемых версий. Нужна резервная копия."
-                        : "Версия " +
+                        : (v.kind === "test" ? "Тест · " : "Лекция · ") +
+                          "Версия " +
                           v.revision +
                           (v.published
                             ? " · Опубликована " + v.published
@@ -323,7 +409,7 @@ export function Collections({
               ))}
               {!server && !message && <p role="status">Загрузка…</p>}
               {server && !server.length && (
-                <p>{query ? "Ничего не найдено" : "Лекций пока нет"}</p>
+                <p>{query ? "Ничего не найдено" : "Материалов пока нет"}</p>
               )}
             </>
           )}
@@ -333,6 +419,88 @@ export function Collections({
   );
 }
 
+export function RevisionDelete({
+  path,
+  credential,
+  head,
+  revision,
+  removed,
+}: {
+  path: string;
+  credential: string;
+  head: { revision: number; published: number };
+  revision: number;
+  removed: () => void;
+}) {
+  const [confirm, ask] = useState(false);
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  if (revision === head.revision || revision === head.published) return null;
+  const close = () => {
+    if (!busy) {
+      ask(false);
+      warn("");
+    }
+  };
+  async function remove() {
+    if (busy) return;
+    wait(true);
+    warn("");
+    try {
+      await slidesAPI(
+        path + "/" + revision,
+        credential,
+        { base: head.revision },
+        "DELETE",
+      );
+      removed();
+    } catch (e) {
+      // If the server removed the file and only the reply was lost, verify
+      // absence rather than sending another destructive request.
+      try {
+        const history = await slidesAPI<{ revision: number }[]>(
+          path + "/history",
+          credential,
+        );
+        if (!history.some((v) => v.revision === revision)) {
+          removed();
+          return;
+        }
+      } catch {
+        /* Keep the original error and the preview. */
+      }
+      warn((e as Error).message);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <>
+      <button className="studio-btn revision-remove" onClick={() => ask(true)}>
+        <Icon name="trash" />
+        Удалить версию
+      </button>
+      {confirm && (
+        <Modal title={"Удалить версию " + revision + "?"} close={close}>
+          <p>Восстановить её из истории уже не получится.</p>
+          {error && <p role="alert">{error}</p>}
+          <div className="studio-doc-tools">
+            <button className="studio-btn" disabled={busy} onClick={close}>
+              Отмена
+            </button>
+            <button
+              className="studio-btn revision-remove"
+              disabled={busy}
+              onClick={() => void remove()}
+            >
+              {busy ? "Удаление…" : "Удалить навсегда"}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
 export function History({
   id,
   credential,
@@ -495,6 +663,22 @@ export function History({
                 >
                   Открыть копию
                 </button>
+                {items?.[0] && (
+                  <RevisionDelete
+                    key={active.revision}
+                    path={"editor/" + id}
+                    credential={credential}
+                    head={items[0]}
+                    revision={active.revision}
+                    removed={() => {
+                      const next = items.filter(
+                        (v) => v.revision !== active.revision,
+                      );
+                      set(next);
+                      pick(next[0]?.revision);
+                    }}
+                  />
+                )}
               </div>
             </>
           ) : (
@@ -566,78 +750,6 @@ export function Access({
           Продолжить
         </button>
       </form>
-    </Modal>
-  );
-}
-export function FileDeck({
-  create,
-  close,
-}: Close & { create: (d: Deck) => void }) {
-  const [title, rename] = useState("");
-  const [category, group] = useState("Лекции");
-  return (
-    <Modal title="Новая лекция" close={close} wide>
-      <form
-        className="access-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (title.trim())
-            create({
-              title: title.trim(),
-              slides: [{ ...blankSlide("cover"), title: title.trim() }],
-            });
-        }}
-      >
-        <label>
-          Название лекции
-          <input
-            autoFocus
-            className="studio-input"
-            required
-            maxLength={160}
-            value={title}
-            onChange={(event) => rename(event.target.value)}
-          />
-        </label>
-        <button className="studio-btn primary" disabled={!title.trim()}>
-          Создать
-        </button>
-      </form>
-      <div className="model-filters">
-        <h3>Из шаблона</h3>
-        {["Лекции", "Тесты"].map((t) => (
-          <button
-            className="studio-btn"
-            key={t}
-            aria-pressed={category === t}
-            onClick={() => group(t)}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-      <div className="template-decks">
-        {templates
-          .filter((t) => t.category === category)
-          .map((t) => (
-            <button
-              className="template-deck"
-              key={t.id}
-              onClick={() => {
-                const deck = t.create();
-                create(title.trim() ? { ...deck, title: title.trim() } : deck);
-              }}
-            >
-              {category === "Лекции" ? (
-                <LectureCover id={Number(t.id.split("/")[1])} title={t.title} />
-              ) : (
-                <Thumb slide={{ ...blankSlide("question"), title: t.title }} />
-              )}
-              <span>{t.title}</span>
-              <small>Слайдов — {t.count}</small>
-            </button>
-          ))}
-      </div>
     </Modal>
   );
 }

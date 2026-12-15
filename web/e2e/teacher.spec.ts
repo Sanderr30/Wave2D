@@ -37,7 +37,7 @@ async function create(page: Page, name: string) {
   await expect(field(page, "Заголовок слайда")).toHaveValue(name);
 }
 async function backup(page: Page) {
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     btn(page, "Скачать копию").click(),
@@ -147,7 +147,7 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
     "question",
   ]);
   await create(page, "Другая лекция");
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   const picker = page.getByRole("dialog").locator('input[type="file"]');
   await picker.setInputFiles({
     name: "broken.json",
@@ -217,6 +217,7 @@ test("the model library keeps the user title and one set of initial parameters",
   await page.goto("/#author");
   await btn(page, "Опыт").click();
   await expect(field(page, "Поиск опыта")).toBeFocused();
+  await btn(page,"На новый слайд").click();
   const cards = page.locator(".model-card");
   await expect(cards).toHaveCount(experiments.length);
   await field(page, "Поиск опыта").fill("нет такого опыта");
@@ -273,6 +274,7 @@ test("a coherent packet moves independently of the marker without overwriting th
 }) => {
   await page.goto("/#author");
   await btn(page, "Опыт").click();
+  await btn(page,"На новый слайд").click();
   await page
     .locator(".model-card")
     .filter({ hasText: "Гармонический осциллятор · волновой пакет" })
@@ -415,7 +417,7 @@ test("local writes from simultaneous tabs fork, without losing the first variant
   await second.reload();
   await expect(field(page, "Название лекции")).toHaveValue("Первая вкладка");
   await expect(field(second, "Название лекции")).toHaveValue("Вторая вкладка");
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   await expect(page.getByRole("dialog").locator(".studio-item")).toHaveCount(2);
 });
 
@@ -458,16 +460,16 @@ test("a v1 session draft imports into separate slide decks, old published URLs s
     route.fulfill({ contentType: "application/json", body: sample }),
   );
   await page.goto("/#author");
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   await btn(page, "Импортировать старый черновик").click();
   await expect(page.locator(".slide-mini")).toHaveCount(3);
   await expect(
     page.locator(".slide-paper .markdown-with-math .katex").first(),
   ).toBeVisible();
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: /Единицы энергии/ })
+    .getByRole("button", { name: /^Единицы энергии/ })
     .click();
   await expect(field(page, "Верный ответ 2")).toBeChecked();
   await page.goto("/#program");
@@ -485,7 +487,7 @@ test("slow publications never move a course link after the student starts scroll
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 650 });
-  for (const listing of ["practice", "program"]) {
+  for (const listing of ["practice", "course"]) {
     let resume!: () => void;
     const waiting = new Promise<void>((resolve) => (resume = resolve));
     await page.route(
@@ -506,7 +508,7 @@ test("slow publications never move a course link after the student starts scroll
       .locator(
         listing === "practice"
           ? 'a[href="#practice/selector"]'
-          : ".roadmap-lesson",
+          : ".course-tile",
       )
       .first();
     await target.scrollIntoViewIfNeeded();
@@ -514,14 +516,14 @@ test("slow publications never move a course link after the student starts scroll
       target.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     const before = await top();
     resume();
-    await expect(btn(page, "От преподавателя")).toBeVisible();
-    expect(await top()).toBeCloseTo(before, 0);
-    await btn(page, "От преподавателя").click();
     const card = page.getByRole("link", { name: /Семинар/ });
+    await expect(card).toBeVisible();
+    expect(await top()).toBeCloseTo(before, 0);
+    await card.scrollIntoViewIfNeeded();
     await expect(card).toBeInViewport();
     await expect(card).toHaveAttribute(
       "href",
-      listing === "practice" ? "#deck/old/questions" : "#deck/old",
+      listing === "practice" ? "#deck/old/questions" : "#plan/old",
     );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -534,5 +536,5 @@ test("bad teacher file leaves built-in lessons available", async ({ page }) => {
   );
   await page.goto("/#program");
   await expect(page.getByRole("alert")).toContainText("синтаксис");
-  await expect(page.locator(".roadmap-lesson")).toHaveCount(16);
+  await expect(page.locator(".course-materials .lectures")).toHaveCount(16);
 });

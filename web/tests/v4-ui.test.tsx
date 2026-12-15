@@ -58,7 +58,7 @@ async function question(value: string) {
 }
 test("slide quiz shows explanations only after submit and supports a full reset", async () => {
   await act(async () => root.render(<Practice id="polarizers" />));
-  assert.equal(button("Проверить ответы").disabled, true);
+  assert.equal(button("Проверить ответы"), undefined);
   assert.equal(document.querySelectorAll(".quiz-explanation").length, 0);
   for (const [i,q] of quizById("polarizers")!.questions.entries()) {
     if(i>0)await click(button("Далее"));
@@ -67,13 +67,15 @@ test("slide quiz shows explanations only after submit and supports a full reset"
     );
     assert.equal(document.querySelectorAll(".quiz-explanation").length, 0);
   }
+  assert.equal(button("Проверить ответы"), undefined);
+  await click(button("Завершить тест"));
   assert.equal(button("Проверить ответы").disabled, false);
   await click(button("Проверить ответы"));
   assert.match(document.body.textContent!, /Верно 3 из 3/);
   assert.equal(document.querySelectorAll(".quiz-explanation").length, 3);
   await click(button("Пройти ещё раз"));
   assert.equal(document.querySelectorAll("input:checked").length, 0);
-  assert.equal(button("Проверить ответы").disabled, true);
+  assert.equal(button("Проверить ответы"), undefined);
 });
 test("assistant exposes context but cannot pretend to answer without a connected service", async () => {
   window.WAVE2D_CONFIG = {};

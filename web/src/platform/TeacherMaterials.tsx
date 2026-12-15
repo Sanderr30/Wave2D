@@ -30,9 +30,9 @@ export function TeacherMaterials({ page, id }: { page: string; id?: string }) {
     void load();
     return () => controller.abort();
   }, []);
-  if (!book) return page === "teacher" ? <p>Загружаем занятия…</p> : null;
+  if (!book) return page === "teacher" ? <p>Загружаем материалы…</p> : null;
   if (book.error)
-    return <p role="alert">Материалы преподавателя недоступны. {book.error}</p>;
+    return <p role="alert">Не удалось открыть сборник. {book.error}</p>;
   if (page === "teacher") {
     const lesson = book.lessons.find((l) => l.id === id);
     return (
@@ -43,7 +43,7 @@ export function TeacherMaterials({ page, id }: { page: string; id?: string }) {
         {lesson ? (
           <Lesson key={lesson.id} lesson={lesson} />
         ) : (
-          <h1>Занятие не найдено</h1>
+          <h1>Материал не найден</h1>
         )}
       </>
     );
@@ -54,13 +54,12 @@ export function TeacherMaterials({ page, id }: { page: string; id?: string }) {
   if (!visible.length) return null;
   return (
     <section className="teacher-index">
-      <h2>Материалы преподавателя</h2>
+      <h2>Дополнительные материалы</h2>
       <div className="practice-grid">
         {visible.map((l) => (
           <a className="practice-card" key={l.id} href={"#teacher/" + l.id}>
             <span className="eyebrow">
-              {l.text ? "ЗАНЯТИЕ" : "САМОПРОВЕРКА"} · ВОПРОСОВ{" "}
-              {l.questions.length}
+              {l.text ? "ЛЕКЦИЯ" : "ТЕСТ"} · ВОПРОСОВ {l.questions.length}
             </span>
             <h3>{l.title}</h3>
             {l.experiment && <p>{experimentById(l.experiment)?.title}</p>}

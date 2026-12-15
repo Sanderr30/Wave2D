@@ -38,7 +38,7 @@ async function saved(page: Page, name: string) {
 }
 async function readRemote(page: Page, name: string) {
   await page.goto("./#author");
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   await btn(page, "Войти с ключом").click();
   await login(page);
   const remote = page.locator(".studio-lists section").last();
@@ -59,7 +59,7 @@ test("the complete physics library is editable and usable from a published JSON 
     parameters: defaults(e),
   }));
   await host.goto("./#author");
-  await btn(host, "Лекции").click();
+  await btn(host, "Материалы").click();
   await host.locator('.studio-dialog input[type="file"]').setInputFiles({
     name: "experiments.json",
     mimeType: "application/json",
@@ -67,7 +67,7 @@ test("the complete physics library is editable and usable from a published JSON 
       JSON.stringify({ version: 1, deck: { title: name, slides } }),
     ),
   });
-  await expect(host.locator(".slide-mini")).toHaveCount(23);
+  await expect(host.locator(".slide-mini")).toHaveCount(experiments.length);
   await btn(host, "Публикация").click();
   await btn(host, "Опубликовать").click();
   await login(host);
@@ -292,7 +292,7 @@ test("search, reopen and cancel a slow download without duplicating or replacing
   await btn(page, "Сохранить").click();
   await expect(status(page)).toHaveText("На сервере · v2");
   const modal = page.getByRole("dialog");
-  const search = modal.getByRole("searchbox", { name: "Поиск лекций" });
+  const search = modal.getByRole("searchbox", { name: "Поиск материалов" });
   const local = modal
     .locator(".studio-lists section")
     .first()
@@ -302,7 +302,7 @@ test("search, reopen and cancel a slow download without duplicating or replacing
     .last()
     .locator(".studio-item");
   for (let i = 0; i < 2; i++) {
-    await btn(page, "Лекции").click();
+    await btn(page, "Материалы").click();
     await search.fill("нет такой лекции " + name);
     await expect(modal.getByText("Ничего не найдено")).toHaveCount(2);
     await search.fill(name.toUpperCase());
@@ -326,7 +326,7 @@ test("search, reopen and cancel a slow download without duplicating or replacing
     },
     { times: 1 },
   );
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   await search.fill(name);
   const read = page.waitForRequest("**/api/slides/editor/*");
   await remote.click();
@@ -397,7 +397,7 @@ test("a second lecturer cannot overwrite another revision, both variants survive
     await expect(status(second)).toHaveText("На сервере · v1");
     await second.reload();
     await expect(title(second)).toHaveValue(name + " Вторая · копия");
-    await btn(second, "Лекции").click();
+    await btn(second, "Материалы").click();
     const remote = second.locator(".studio-lists section").last();
     await expect(
       remote.locator(".studio-item").filter({ hasText: name }),
@@ -458,8 +458,10 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
   await btn(host, "Закрыть").click();
   await btn(host, "Показ").click();
   await expect(host.getByText(feedback)).toHaveCount(0);
-  await btn(host, "Голосование").click();
-  await host.getByLabel("По личным кодам").check();
+  await btn(host, "Вход по личным кодам").click();
+  await expect(
+    host.getByRole("dialog", { name: "Вход по личным кодам" }),
+  ).toBeVisible();
   await host.getByLabel("Сколько кодов выдать").fill("2");
   await btn(host, "Открыть голосование").click();
   const invitation = host.getByLabel("Адрес задания");
@@ -491,11 +493,12 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
       }),
     );
     await reader.goto(baseURL + "#practice");
-    await expect(btn(reader, "От преподавателя")).toBeInViewport();
-    await btn(reader, "От преподавателя").click();
     await expect(
-      reader.getByRole("heading", { name: "Задания преподавателя" }),
-    ).toBeInViewport();
+      reader.getByRole("heading", { name: "Тесты", exact: true }),
+    ).toBeVisible();
+    await expect(
+      reader.locator(".course-materials a").filter({ hasText: name }),
+    ).toHaveCount(1);
     await reader.getByRole("link", { name: new RegExp(name) }).click();
     await expect(reader).toHaveURL(url + "/questions");
     await expect(reader.getByRole("heading", { level: 1 })).toHaveText(

@@ -1,3 +1,4 @@
+import { atomicExperiments, atomicReadings } from "./atomicModels";
 export type Parameters = Record<string, number>;
 export type Point = [number, number];
 export interface Control {
@@ -778,6 +779,7 @@ export const experiments: Experiment[] = [
       { title: "После распространения", values: { time: 3 } },
     ],
   },
+  ...atomicExperiments,
 ];
 export const experimentById = (id: string) =>
   experiments.find((e) => e.id === id);
@@ -857,7 +859,7 @@ export function readings(
     return [
       ["Шаг полос", (p.wavelength * 0.001 * p.distance) / p.separation, "мм"],
     ];
-  return [];
+  return atomicReadings(e.id, p);
 }
 export function sanitizeParameters(e: Experiment, input: unknown): Parameters {
   const p = defaults(e);

@@ -11,7 +11,7 @@ import { validInlineMath, validMarkdownMath } from "../MarkdownWithMath";
 export { validFormula };
 
 import { visuals } from "./templates";
-export type BlockBox = { x: number; y: number; w: number };
+export type BlockBox = { x: number; y: number; w: number; h?: number };
 export type Layout = Record<string, BlockBox>;
 export type Extra = { id: string; kind: "text" | "formula"; value: string };
 export type Slide = {
@@ -34,11 +34,13 @@ export type Slide = {
   explanation?: string;
 };
 export type Deck = {
+  kind?: "lecture" | "test";
   feedback?: "each" | "end";
   title: string;
   slides: Slide[];
 };
 export type Meta = {
+  kind?: Deck["kind"];
   id: string;
   title: string;
   revision: number;
@@ -50,6 +52,7 @@ export type Meta = {
 };
 export type Version = Meta & { deck: Deck; mutation?: string };
 export type Draft = {
+  courseId?: string;
   localId: string;
   id: string;
   deck: Deck;
@@ -91,6 +94,7 @@ export function replaceExperiment(
   if (slide.experiment === experiment) return;
   const model = experimentById(experiment)!;
   const title =
+    slide.kind === "experiment" &&
     slide.title === experimentById(slide.experiment ?? "")?.title
       ? model.title
       : slide.title;
@@ -231,7 +235,11 @@ export function readDeck(input: unknown): Deck {
       if (raw.explanation !== undefined)
         p.explanation = string(raw.explanation, 2000);
     }
-    if (p.kind === "experiment") {
+    if (
+      p.kind === "experiment" ||
+      raw.experiment !== undefined ||
+      raw.parameters !== undefined
+    ) {
       const model = experimentById(raw.experiment || "");
       if (!model) throw error;
       p.experiment = model.id;
@@ -263,7 +271,7 @@ export function readDeck(input: unknown): Deck {
     if (!p.noTitle) keys.add("title");
     if (!p.noText) keys.add("text");
     if (p.visual) keys.add("visual");
-    if (p.kind === "experiment") keys.add("model");
+    if (p.experiment) keys.add("model");
     if (p.kind === "question") keys.add("answers");
     if (raw.extras !== undefined) {
       if (!Array.isArray(raw.extras) || raw.extras.length > 10) throw error;
@@ -302,10 +310,12 @@ export function readDeck(input: unknown): Deck {
           b.y < 0 ||
           b.y > 8000 ||
           b.w < 120 ||
+          (b.h !== undefined &&
+            (!Number.isInteger(b.h) || b.h < 0 || b.h > 563)) ||
           b.w > 1000 - b.x
         )
           throw error;
-        p.layout[name] = { x: b.x, y: b.y, w: b.w };
+        p.layout[name] = { x: b.x, y: b.y, w: b.w, ...(b.h ? { h: b.h } : {}) };
       }
     }
     return p;
@@ -316,7 +326,14 @@ export function readDeck(input: unknown): Deck {
     data.feedback !== "end"
   )
     throw new Error("Неизвестный режим проверки.");
+  if (
+    data.kind !== undefined &&
+    data.kind !== "lecture" &&
+    data.kind !== "test"
+  )
+    throw new Error("Неизвестный тип материала.");
   return {
+    ...(data.kind ? { kind: data.kind } : {}),
     title: string(data.title, 160),
     slides,
     ...(data.feedback ? { feedback: data.feedback } : {}),
@@ -347,7 +364,20 @@ export type DeckIssue = {
 };
 export function problem(deck: Deck): DeckIssue | undefined {
   if (!deck.title.trim())
-    return { index: 0, block: "deck", message: "Введите название лекции." };
+    return {
+      index: 0,
+      block: "deck",
+      message:
+        deck.kind === "test"
+          ? "Введите название теста."
+          : "Введите название лекции.",
+    };
+  if (deck.kind === "test" && !deck.slides.some((s) => s.kind === "question"))
+    return {
+      index: 0,
+      block: "new-question",
+      message: "Добавьте в тест хотя бы один вопрос.",
+    };
   for (const [index, s] of deck.slides.entries()) {
     const error = (
       message: string,
@@ -390,7 +420,7 @@ export function problem(deck: Deck): DeckIssue | undefined {
       if (!validInlineMath(s.explanation ?? ""))
         return error(math, "answers", "explanation");
     } else if (
-      s.kind !== "experiment" &&
+      !s.experiment &&
       !s.visual &&
       !s.extras?.length &&
       ![s.title, s.text, s.formula].some((t) => t?.trim())

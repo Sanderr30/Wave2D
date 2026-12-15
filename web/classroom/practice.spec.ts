@@ -37,19 +37,23 @@ for (const [id, correct] of Object.entries(answers)) {
   test("self-check with wrong answers and retry in " + id, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto("./#practice");
-    await expect(
-      page.locator('.practice-grid a[href^="#practice/"]'),
-    ).toHaveCount(Object.keys(answers).length);
+    await expect(page.locator('main a[href^="#practice/"]')).toHaveCount(
+      Object.keys(answers).length,
+    );
     await page.locator('a[href="#practice/' + id + '"]').click();
     const groups = page.getByRole("radiogroup");
     const submit = page.getByRole("button", { name: "Проверить ответы" });
     const status = page.locator(".test-results h1");
     const next = page.getByRole("button", { name: "Далее" });
     await expect(groups).toHaveCount(1);
-    await expect(submit).toBeInViewport();
+    const finish = page.getByRole("button", { name: "Завершить тест" });
+    await expect(
+      page.getByRole("combobox", { name: "Когда показывать разбор" }),
+    ).toHaveValue("end");
+    await expect(finish).toHaveCount(0);
     for (const [i, value] of correct.entries()) {
       if (i) await next.click();
-      await expect(submit).toBeDisabled();
+      await expect(submit).toHaveCount(0);
       await groups
         .locator("label")
         .filter({ hasNotText: value })
@@ -57,6 +61,12 @@ for (const [id, correct] of Object.entries(answers)) {
         .click();
       await expect(page.locator(".quiz-explanation")).toHaveCount(0);
     }
+    await expect(finish).toBeInViewport();
+    await finish.click();
+    await expect(
+      page.getByRole("heading", { name: "Завершение теста" }),
+    ).toBeInViewport();
+    await expect(submit).toBeInViewport();
     await submit.click();
     await expect(status).toHaveText("Верно 0 из " + correct.length);
     await expect(status).toBeInViewport();
@@ -82,6 +92,12 @@ for (const [id, correct] of Object.entries(answers)) {
       await expect(page.locator("input:checked")).toHaveCount(0);
       await groups.getByRole("radio", { name, exact: true }).check();
     }
+    await expect(finish).toBeInViewport();
+    await finish.click();
+    await expect(
+      page.getByRole("heading", { name: "Завершение теста" }),
+    ).toBeInViewport();
+    await expect(submit).toBeInViewport();
     await submit.click();
     await expect(status).toHaveText(
       "Верно " + correct.length + " из " + correct.length,

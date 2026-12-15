@@ -12,8 +12,16 @@ import {
   exampleDeck,
   importDecks,
 } from "../src/platform/slides/deck";
-import { arrange, adjust, removeBlock } from "../src/platform/slides/blocks";
 import {
+  arrange,
+  adjust,
+  removeBlock,
+  freeArea,
+} from "../src/platform/slides/blocks";
+import {
+  allCourses,
+  sectionOf,
+  courseHref,
   catalog,
   itemKey,
   arrangeCourse,
@@ -28,11 +36,16 @@ import { quizzes } from "../src/platform/quizData";
 import { course } from "../src/platform/course";
 import { teachingSteps } from "../src/platform/teaching";
 
-test("each of the 16 lecture and 8 test templates exports an independent, complete deck", () => {
-  assert.equal(templates.length, course.length + quizzes.length);
+import { syllabus } from "../src/platform/syllabus";
+
+test("each of the 32 lecture and 8 test templates exports an independent, complete deck", () => {
+  assert.equal(
+    templates.length,
+    course.length + syllabus.length + quizzes.length,
+  );
   const library = catalog([]);
   assert.deepEqual(
-    library.map(itemKey),
+    library.filter((i) => sectionOf(i) !== "experiments").map(itemKey),
     templates.map((t) => t.id),
   );
   let count = 0;
@@ -51,7 +64,7 @@ test("each of the 16 lecture and 8 test templates exports an independent, comple
     if (e) e.parameters![Object.keys(e.parameters!)[0]] = 999999;
     assert.equal(JSON.stringify({ version: 1, deck: t.create() }), raw);
   }
-  assert.equal(count, 301);
+  assert.equal(count, 433);
 });
 test("visual and interactive steps keep their original sequence and identities", () => {
   for (const lesson of course) {
@@ -61,7 +74,16 @@ test("visual and interactive steps keep their original sequence and identities",
     deck.slides.forEach((s, i) => {
       const step = steps[i];
       assert.equal(s.title, step.title);
-      if (step.kind === "experiment")
+      if (step.id.startsWith("task-")) {
+        assert.equal(s.text, step.text);
+        if (lesson.id === 16)
+          assert.equal(visuals.get(s.visual!)?.step.id, "atomic/orbitals");
+        else
+          assert.equal(
+            s.experiment,
+            lesson.id === 8 ? "wave" : lesson.experiment,
+          );
+      } else if (step.kind === "experiment")
         assert.equal(s.experiment, step.experiment);
       else if (step.kind === "question") {
         assert.equal(s.reveal, true);
@@ -90,6 +112,9 @@ test("JSON import rejects unknown content, invalid geometry and hidden data", ()
   const box = { x: 100, y: 100, w: 400 };
   for (const value of [
     { layout: { title: { ...box, x: -1 } } },
+    { layout: { title: { ...box, h: 564 } } },
+    { layout: { title: { ...box, h: -1 } } },
+    { parameters: { mass: 3 } },
     { layout: { title: { ...box, w: 901 } } },
     { layout: { text: { ...box, y: 8001 } } },
     { layout: { text: { ...box, x: 3.5 } } },
@@ -246,7 +271,7 @@ test("a full drive keeps the latest course in memory and forks after a concurren
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
-test("course order and return links cover the three kinds of material", () => {
+test("course order and return links cover all five kinds of material", () => {
   const a = catalog([
     {
       id: "a",
@@ -258,15 +283,24 @@ test("course order and return links cover the three kinds of material", () => {
       questions: 0,
     },
   ]);
-  const items = [a[0], a[1], a.at(-1)!];
+  const items = [a[0], a[1], a.find((i) => itemKey(i) === "practice/quantum")!];
   assert.equal(arrangeCourse(items, 0, -1), items);
+  assert.deepEqual(arrangeCourse(items, 0, 2), [items[2], items[1], items[0]]);
   assert.deepEqual(arrangeCourse(items, 1, 2), [items[0], items[2], items[1]]);
   assert.deepEqual(
-    items.map((i) => itemHref(i, "abc")),
     [
-      "#deck/a?course=abc",
-      "#show/1/0?course=abc",
+      ...items,
+      ...["lecture/atomic-1", "lab/diode", "sandbox/quantum"].map((k) =>
+        a.find((i) => itemKey(i) === k)!,
+      ),
+    ].map((i) => itemHref(i, "abc")),
+    [
+      "#plan/a?course=abc",
+      "#lecture/1?course=abc",
       "#practice/quantum?course=abc",
+      "#materials/1?course=abc",
+      "#lab/diode?course=abc",
+      "#sandbox/quantum?course=abc",
     ],
   );
 });
@@ -295,4 +329,72 @@ test("inline LaTeX is checked in all question fields and Markdown skips literal 
   }
   assert.equal(check({ text: "`" + broken + "`" }), undefined);
   assert.equal(check({ text: "100 $ за 1 кг" }), undefined);
+});
+
+test("filling the space stays on this side of a neighbouring column, including flush rows", () => {
+  const box = { x: 100, y: 140, w: 300 };
+  assert.deepEqual(freeArea(box, 120, []), { x: 20, y: 20, w: 960, h: 520 });
+  assert.deepEqual(
+    freeArea(box, 120, [
+      { x: 0, y: 20, w: 1000, height: 120 },
+      { x: 500, y: 160, w: 400, height: 200 },
+    ]),
+    { x: 20, y: 140, w: 470, h: 400 },
+  );
+});
+test("a question keeps its model and placement across JSON and survives removing either block", () => {
+  const [, , model, question] = exampleDeck().slides;
+  const combined = {
+    ...question,
+    experiment: model.experiment,
+    parameters: model.parameters,
+    layout: { model: { x: 50, y: 80, w: 510, h: 400 } },
+  };
+  const deck = readDeck({
+    kind: "test",
+    title: "Проверка",
+    slides: [combined],
+  });
+  assert.equal(problem(deck), undefined);
+  assert.deepEqual(deck.slides[0], combined);
+  for (const k of ["model", "answers"]) {
+    const copy = { ...combined, ...removeBlock(combined, k) };
+    const result = readDeck({ title: "Копия", slides: [copy] }).slides[0];
+    assert.equal(!!result.experiment, k === "answers");
+    assert.equal(!!result.options, k === "model");
+    assert.equal(result.kind, k === "model" ? "question" : "text");
+  }
+  assert.throws(() =>
+    readDeck({ kind: "invalid", title: "Проверка", slides: [combined] }),
+  );
+  assert.match(
+    problem({ kind: "test", title: "Проверка", slides: [model] })!.message,
+    /вопрос/,
+  );
+});
+
+test("course programs use the same resources and isolate local changes", () => {
+  const library = catalog([]);
+  const ids = new Map(library.map((i) => [itemKey(i), i]));
+  assert.equal(ids.size, library.length);
+  const bundled = allCourses();
+  assert.equal(bundled.length, 2);
+  for (const c of bundled) {
+    const members = c.items.map((i) => ids.get(itemKey(i))!);
+    assert.ok(members.every(Boolean), c.title);
+    assert.equal(new Set(members).size, members.length);
+    assert.equal(members.filter((i) => sectionOf(i) === "lectures").length, 16);
+    assert.ok(members.some((i) => sectionOf(i) === "tests"));
+    assert.ok(members.some((i) => sectionOf(i) === "experiments"));
+    assert.equal(
+      courseHref(c.id, "experiments"),
+      courseHref(c.id) + "?tab=experiments",
+    );
+  }
+  const changed = bundled[0];
+  changed.items.pop();
+  assert.notEqual(changed.items.length, allCourses()[0].items.length);
+  const updated = allCourses([changed]);
+  assert.equal(updated.length, 2);
+  assert.deepEqual(updated[0], changed);
 });

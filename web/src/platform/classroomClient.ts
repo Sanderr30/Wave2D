@@ -1,3 +1,4 @@
+import { profileKey } from "./host";
 import { uniqueId } from "./id";
 import { hostConfig } from "./host";
 
@@ -11,6 +12,8 @@ export type Room = {
   round: number;
   phase: "open" | "revealed";
   question: {
+    experiment?: string;
+    parameters?: import("./models").Parameters;
     id: string;
     prompt: string;
     options: string[];
@@ -147,11 +150,12 @@ export function roomToken(code: string, lecture = false) {
   if (lecture) code = "lecture." + code;
   try {
     const teacher =
-      sessionStorage.getItem(`wave2d.room.teacher.${code}`) ??
-      teacherTokens.get(code);
+      sessionStorage.getItem(profileKey(`wave2d.room.teacher.${code}`)) ??
+      teacherTokens.get(profileKey(code));
     if (teacher) return teacher;
   } catch {
-    if (teacherTokens.has(code)) return teacherTokens.get(code);
+    if (teacherTokens.has(profileKey(code)))
+      return teacherTokens.get(profileKey(code));
   }
   try {
     return (
@@ -169,10 +173,13 @@ export function saveRoomToken(
   lecture = false,
 ) {
   if (lecture) code = "lecture." + code;
-  (teacher ? teacherTokens : participantTokens).set(code, token);
+  if (teacher) teacherTokens.set(profileKey(code), token);
+  else participantTokens.set(code, token);
   try {
     (teacher ? sessionStorage : localStorage).setItem(
-      `wave2d.room.${teacher ? "teacher" : "participant"}.${code}`,
+      teacher
+        ? profileKey(`wave2d.room.teacher.${code}`)
+        : `wave2d.room.participant.${code}`,
       token,
     );
   } catch {

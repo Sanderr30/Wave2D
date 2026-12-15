@@ -1,3 +1,4 @@
+import { audienceRoute } from "../tests/audienceRoute";
 import { expect, test, type Page } from "@playwright/test";
 import { investigations } from "../src/platform/investigations";
 import { workshops } from "../src/platform/workshops";
@@ -51,14 +52,19 @@ for (const workshop of workshops) {
       const tasks = investigations[workshop.id];
       const errors: string[] = [];
       teacher.on("pageerror", (e) => errors.push(e.message));
-      await teacher.goto("./#lecture/" + workshop.lesson);
-      await button(teacher, "Задание для аудитории").click();
-      const dialog = teacher.getByRole("dialog", {
-        name: "Задание для аудитории",
-      });
-      await expect(dialog.getByRole("option")).toHaveCount(tasks.length);
-      await dialog.getByRole("combobox").last().selectOption(tasks[0].id);
-      await button(teacher, "Запустить задание").click();
+      await teacher.goto("./" + audienceRoute(workshop.lesson, tasks[0].id));
+      await expect(teacher.locator(".audience-task")).toContainText(
+        tasks[0].prompt,
+      );
+      await button(teacher, "Выбрать слайд").click();
+      const jumps = teacher.locator(".jump-grid");
+      for (const task of tasks)
+        await expect(
+          jumps.getByRole("button", { name: "QR · " + task.prompt }),
+        ).toBeVisible();
+      await teacher.keyboard.press("Escape");
+      await button(teacher, "Показать QR").click();
+      const dialog = teacher.locator(".audience-live");
       const link = dialog.getByRole("link", { name: "Ссылка для участников" });
       await expect(link).toBeVisible();
       const href = (await link.getAttribute("href"))!;

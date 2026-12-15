@@ -9,9 +9,7 @@ export function SourceFigure({
 }) {
   return (
     <details className="source-figure">
-      <summary>
-        Схема из лекции {lecture}. {caption}
-      </summary>
+      <summary>{caption}</summary>
       <figure>
         <img
           loading="lazy"

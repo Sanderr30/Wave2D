@@ -37,10 +37,10 @@ export function WaveStage(props: WaveSettings) {
           const line = (a: [number, number], b: [number, number], color: number, alpha = 1, width = 1) => { g.moveTo(...a).lineTo(...b).stroke({ color, alpha, width }) }
           g.clear()
           for (let z = 0; z <= 1.001; z += .1) {
-            line(project(z, -1.2, -1.2), project(z, 1.2, -1.2), 0x899399, .09)
-            line(project(z, -1.2, -1.2), project(z, -1.2, 1.2), 0x899399, .07)
+            line(project(z, -1.2, -1.2), project(z, 1.2, -1.2), 0xa29bbd, .09)
+            line(project(z, -1.2, -1.2), project(z, -1.2, 1.2), 0xa29bbd, .07)
           }
-          line(project(0, 0, 0), project(1.08, 0, 0), 0x899399, .4)
+          line(project(0, 0, 0), project(1.08, 0, 0), 0xa29bbd, .4)
           const component = (z: number): [number, number] => {
             const ph = time * 2.3 - z * Math.PI * 9
             if (p.scene === 0) {
@@ -58,25 +58,25 @@ export function WaveStage(props: WaveSettings) {
           }
           for (let i = 0; i <= 64; i++) {
             const z = i / 64, [x, y] = component(z)
-            line(project(z, 0, 0), project(z, x, y), p.scene === 2 && z > .52 ? 0x90bdb2 : 0x93b5d0, .35, 1.2)
+            line(project(z, 0, 0), project(z, x, y), p.scene === 2 && z > .52 ? 0x70dfc9 : 0xb3a2ff, .35, 1.2)
           }
           for (let i = 0; i <= 320; i++) {
             const z = i / 320, [x, y] = component(z), point = project(z, x, y)
             if (i === 0 || (p.scene === 2 && i === 167)) g.moveTo(...point)
             else g.lineTo(...point)
-            if (p.scene === 2 && i === 166) g.stroke({ color: 0x93b5d0, width: 2.5 })
+            if (p.scene === 2 && i === 166) g.stroke({ color: 0xb3a2ff, width: 2.5 })
           }
-          g.stroke({ color: p.scene === 2 ? 0x90bdb2 : 0x93b5d0, width: 2.5 })
+          g.stroke({ color: p.scene === 2 ? 0x70dfc9 : 0xb3a2ff, width: 2.5 })
           if (p.scene === 2) {
             const c = project(.52, 0, 0), a = radians(p.angle)
-            g.ellipse(c[0], c[1], amplitude * .5, amplitude * 1.3).fill({ color: 0x93b5d0, alpha: .045 }).stroke({ color: 0x93b5d0, alpha: .35, width: 1 })
+            g.ellipse(c[0], c[1], amplitude * .5, amplitude * 1.3).fill({ color: 0xb3a2ff, alpha: .045 }).stroke({ color: 0xb3a2ff, alpha: .35, width: 1 })
             line(project(.52, -Math.sin(a) * 1.2, -Math.cos(a) * 1.2), project(.52, Math.sin(a) * 1.2, Math.cos(a) * 1.2), 0xc0ced6, .8, 2)
           }
           if (p.scene !== 0) {
             const cx = w * .87, ey = h * .49, r = Math.min(amplitude, w * .085)
-            g.circle(cx, ey, r * 1.15).stroke({ color: 0x899399, alpha: .15 })
-            line([cx - r * 1.3, ey], [cx + r * 1.3, ey], 0x899399, .2)
-            line([cx, ey - r * 1.3], [cx, ey + r * 1.3], 0x899399, .2)
+            g.circle(cx, ey, r * 1.15).stroke({ color: 0xa29bbd, alpha: .15 })
+            line([cx - r * 1.3, ey], [cx + r * 1.3, ey], 0xa29bbd, .2)
+            line([cx, ey - r * 1.3], [cx, ey + r * 1.3], 0xa29bbd, .2)
             const endField = (ph: number): [number, number] => {
               if (p.scene === 2) { const a = radians(p.angle); return [Math.cos(ph) * Math.cos(a) * Math.sin(a), Math.cos(ph) * Math.cos(a) ** 2] }
               return field(ph, p.scene === 1 ? p.angle : 0, p.scene === 4 ? p.ratio : 0, p.phase)
@@ -86,10 +86,10 @@ export function WaveStage(props: WaveSettings) {
               if (i === 0) g.moveTo(cx + x * r, ey - y * r)
               else g.lineTo(cx + x * r, ey - y * r)
             }
-            g.stroke({ color: 0x90bdb2, alpha: .55, width: 1.5 })
+            g.stroke({ color: 0x70dfc9, alpha: .55, width: 1.5 })
             const [x, y] = endField(time * 2.3)
-            line([cx, ey], [cx + x * r, ey - y * r], 0x90bdb2, 1, 2)
-            g.circle(cx + x * r, ey - y * r, 4).fill(0xc3d8cf)
+            line([cx, ey], [cx + x * r, ey - y * r], 0x70dfc9, 1, 2)
+            g.circle(cx + x * r, ey - y * r, 4).fill(0xa6f5e1)
           }
         })
       } catch (error) { console.error(error); if (!disposed) setFailed(true) }

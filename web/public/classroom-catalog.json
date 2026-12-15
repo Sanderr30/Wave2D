@@ -16,7 +16,23 @@
     "13",
     "14",
     "15",
-    "16"
+    "16",
+    "atomic-1",
+    "atomic-2",
+    "atomic-3",
+    "atomic-4",
+    "atomic-5",
+    "atomic-6",
+    "atomic-7",
+    "atomic-8",
+    "atomic-9",
+    "atomic-10",
+    "atomic-11",
+    "atomic-12",
+    "atomic-13",
+    "atomic-14",
+    "atomic-15",
+    "atomic-16"
   ],
   "visuals": [
     "1/section-0-0",
@@ -32,6 +48,7 @@
     "1/workshop/selector",
     "1/example-0",
     "1/task-0",
+    "1/audience/measure-selector",
     "2/section-0-0",
     "2/section-1-0",
     "2/section-2-0",
@@ -55,6 +72,7 @@
     "3/workshop/induction",
     "3/example-0",
     "3/task-0",
+    "3/audience/measure-emf",
     "4/section-0-0",
     "4/section-0-1",
     "4/section-1-0",
@@ -67,6 +85,7 @@
     "4/workshop/rl",
     "4/example-0",
     "4/task-0",
+    "4/audience/measure-current",
     "5/section-0-0",
     "5/section-0-1",
     "5/section-1-0",
@@ -93,6 +112,7 @@
     "6/workshop/resonance",
     "6/example-0",
     "6/task-0",
+    "6/audience/measure-resonance",
     "7/section-0-0",
     "7/section-1-0",
     "7/section-1-1",
@@ -129,6 +149,8 @@
     "9/workshop/coherence",
     "9/example-0",
     "9/task-0",
+    "9/audience/measure-spacing",
+    "9/audience/measure-contrast",
     "10/section-0-0",
     "10/section-0-1",
     "10/section-1-0",
@@ -171,6 +193,8 @@
     "12/workshop/polarizers",
     "12/example-0",
     "12/task-0",
+    "12/audience/measure-filter",
+    "12/audience/measure-symmetry",
     "13/section-0-0",
     "13/atomic/rutherford",
     "13/section-1-0",
@@ -211,6 +235,7 @@
     "14/workshop/superposition",
     "14/example-0",
     "14/task-0",
+    "14/audience/measure-phase",
     "15/section-0-0",
     "15/quantum/double-slit",
     "15/section-1-0",
@@ -949,6 +974,141 @@
           "max": 5,
           "step": 0.1,
           "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "attenuation",
+      "controls": [
+        {
+          "key": "alpha",
+          "label": "Коэффициент поглощения",
+          "unit": "см⁻¹",
+          "min": 0,
+          "max": 3,
+          "step": 0.05,
+          "initial": 0.65
+        }
+      ]
+    },
+    {
+      "id": "blackbody",
+      "controls": [
+        {
+          "key": "temperature",
+          "label": "Температура",
+          "unit": "К",
+          "min": 1500,
+          "max": 7500,
+          "step": 50,
+          "initial": 4000
+        }
+      ]
+    },
+    {
+      "id": "compton",
+      "controls": [
+        {
+          "key": "lambda",
+          "label": "Длина волны λ",
+          "unit": "пм",
+          "min": 1,
+          "max": 30,
+          "step": 0.1,
+          "initial": 5
+        }
+      ]
+    },
+    {
+      "id": "qubit",
+      "controls": [
+        {
+          "key": "phase",
+          "label": "Фаза φ",
+          "unit": "°",
+          "min": 0,
+          "max": 360,
+          "step": 1,
+          "initial": 0
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "controls": [
+        {
+          "key": "angle",
+          "label": "Первая ось α",
+          "unit": "°",
+          "min": 0,
+          "max": 360,
+          "step": 1,
+          "initial": 45
+        }
+      ]
+    },
+    {
+      "id": "morse",
+      "controls": [
+        {
+          "key": "depth",
+          "label": "Глубина Dₑ",
+          "unit": "эВ",
+          "min": 1,
+          "max": 8,
+          "step": 0.1,
+          "initial": 4
+        },
+        {
+          "key": "scale",
+          "label": "Параметр a",
+          "unit": "Å⁻¹",
+          "min": 1,
+          "max": 3,
+          "step": 0.1,
+          "initial": 2
+        }
+      ]
+    },
+    {
+      "id": "fermi",
+      "controls": [
+        {
+          "key": "temperature",
+          "label": "Температура",
+          "unit": "К",
+          "min": 10,
+          "max": 1000,
+          "step": 10,
+          "initial": 300
+        }
+      ]
+    },
+    {
+      "id": "intrinsic",
+      "controls": [
+        {
+          "key": "gap",
+          "label": "Ширина зоны Eɡ",
+          "unit": "эВ",
+          "min": 0.6,
+          "max": 1.8,
+          "step": 0.01,
+          "initial": 1.12
+        }
+      ]
+    },
+    {
+      "id": "diode",
+      "controls": [
+        {
+          "key": "saturation",
+          "label": "Ток насыщения",
+          "unit": "нА",
+          "min": 0.1,
+          "max": 5,
+          "step": 0.1,
+          "initial": 1
         }
       ]
     }

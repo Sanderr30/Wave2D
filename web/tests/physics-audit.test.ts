@@ -19,6 +19,23 @@ function close(actual: number, expected: number, tolerance = 1e-9) {
 test("every lab has a reference value in its displayed units", () => {
   // Choose nodes, extrema, known limits or an independently simplified geometry.
   const cases: Record<string, [number, Parameters, number]> = {
+    attenuation: [Math.LN2 / 2, { alpha: 2 }, 0.5],
+    blackbody: [0.579554391, { temperature: 5000 }, 1],
+    compton: [180, { lambda: 1 }, 5.85262047],
+    qubit: [90, { phase: 120 }, 0.25],
+    bell: [120, { angle: 0 }, 0.25],
+    morse: [0, { depth: 3 }, -3],
+    fermi: [0, { temperature: 80 }, 0.5],
+    intrinsic: [
+      500,
+      { gap: 1 },
+      Math.exp(-1.602176634e-19 / (1000 * 1.380649e-23)),
+    ],
+    diode: [
+      ((300 * 1.380649e-23) / 1.602176634e-19) * 1000 * Math.LN2,
+      { saturation: 3 },
+      3,
+    ],
     "quantum-oscillator": [0, { state: 1 }, 0],
     "coherent-oscillator": [0, { time: 0.25 }, 1 / Math.sqrt(Math.PI)],
     "em-wave": [299792458 / 2e8, {}, -10],
@@ -144,4 +161,60 @@ test("coherent packet conserves norm, variance and energy around its classical c
         close(s.energy, (s.momentum ** 2 + (omega * s.x) ** 2 + omega) / 2);
         if (amplitude === 0) close(e.value(1, p), quantumDensity(1, 0, omega));
       }
+});
+
+test("Planck peaks move with temperature while total emittance follows the fourth power", () => {
+  const black = experimentById("blackbody")!;
+  for (const temperature of [1500, 3000, 5800, 7500]) {
+    const p = { temperature };
+    const peak = readings(black, p)[0][1];
+    close(peak * temperature, 2897.772, 1e-3);
+    close(black.value(peak, p), 1);
+    for (const scale of [0.98, 1.02])
+      assert.ok(black.value(peak * scale, p) < 1);
+    if (temperature <= 3000)
+      close(
+        readings(black, { temperature: 2 * temperature })[1][1],
+        16 * readings(black, p)[1][1],
+      );
+  }
+});
+test("projective probabilities respect the Born rule, limits and symmetry", () => {
+  for (const phase of [0, 30, 90, 120, 180, 270, 360])
+    for (const theta of [0, 30, 60, 90, 120, 180]) {
+      const phi = (phase * Math.PI) / 180,
+        t = (theta * Math.PI) / 360;
+      const amplitude =
+        ((Math.cos(t) + Math.cos(phi) * Math.sin(t)) ** 2 +
+          (Math.sin(phi) * Math.sin(t)) ** 2) /
+        2;
+      close(experimentById("qubit")!.value(theta, { phase }), amplitude);
+      const bell = experimentById("bell")!;
+      close(
+        bell.value(phase, { angle: theta }),
+        bell.value(theta, { angle: phase }),
+      );
+      close(bell.value(phase, { angle: phase }), 1);
+      close(bell.value(phase, { angle: (phase + 180) % 360 }), 0);
+    }
+});
+test("carrier populations and diode characteristics have the physical temperature and sign dependence", () => {
+  const n = experimentById("intrinsic")!,
+    f = experimentById("fermi")!,
+    i = experimentById("diode")!;
+  assert.ok(n.value(450, { gap: 1.12 }) > n.value(300, { gap: 1.12 }));
+  assert.ok(n.value(300, { gap: 1.12 }) < n.value(300, { gap: 0.7 }));
+  for (const t of [10, 100, 300, 900]) {
+    close(
+      f.value(-0.02, { temperature: t }) + f.value(0.02, { temperature: t }),
+      1,
+    );
+    assert.ok(f.value(-0.02, { temperature: t }) > 0.5);
+  }
+  close(i.value(0, { saturation: 1 }), 0);
+  assert.ok(
+    i.value(-150, { saturation: 1 }) < -0.99 &&
+      i.value(-150, { saturation: 1 }) > -1,
+  );
+  assert.ok(i.value(100, { saturation: 1 }) > 45);
 });

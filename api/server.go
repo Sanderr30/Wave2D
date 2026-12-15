@@ -26,14 +26,16 @@ type control struct {
 }
 
 type question struct {
-	ID          string       `json:"id"`
-	Prompt      string       `json:"prompt"`
-	Options     []string     `json:"options"`
-	Correct     int          `json:"-"`
-	Explanation string       `json:"-"`
-	Text        string       `json:"text,omitempty"`
-	Formula     string       `json:"formula,omitempty"`
-	Extras      []slideExtra `json:"extras,omitempty"`
+	Experiment  string                     `json:"experiment,omitempty"`
+	Parameters  map[string]json.RawMessage `json:"parameters,omitempty"`
+	ID          string                     `json:"id"`
+	Prompt      string                     `json:"prompt"`
+	Options     []string                   `json:"options"`
+	Correct     int                        `json:"-"`
+	Explanation string                     `json:"-"`
+	Text        string                     `json:"text,omitempty"`
+	Formula     string                     `json:"formula,omitempty"`
+	Extras      []slideExtra               `json:"extras,omitempty"`
 }
 
 type catalog struct {

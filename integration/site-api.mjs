@@ -31,7 +31,13 @@ export function wave2dApi({ origin, readSession, progress }) {
         (progress && (typeof csrfToken !== "string" || !csrfToken))
       )
         return reply(500);
-      if (sessionRoute) return reply(200, { user: { id, name }, csrfToken });
+      if (sessionRoute) {
+        const user = { id, name };
+        // This label only affects the interface. Server rights are checked separately.
+        if (["student", "teacher", "admin"].includes(session.role))
+          user.role = session.role;
+        return reply(200, { user, csrfToken });
+      }
       // Bind reads as well as writes to the account that opened the page.
       if (request.headers.get("x-csrf-token") !== csrfToken) return reply(403);
       if (!write)

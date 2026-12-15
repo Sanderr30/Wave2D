@@ -1,15 +1,13 @@
+import { audienceRoute } from "../tests/audienceRoute";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 
 const lecture = "/#lecture/12";
-const openPrompt = "Задание для аудитории";
+const openPrompt = "Показать QR";
 
-async function startRoom(page: Page) {
-  await page.goto(lecture);
+async function startRoom(page: Page, id = 12) {
+  await page.goto("/" + audienceRoute(id));
   await page.getByRole("button", { name: openPrompt, exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: openPrompt });
-  await dialog
-    .getByRole("button", { name: "Запустить задание", exact: true })
-    .click();
+  const dialog = page.locator(".audience-live");
   const invite = dialog.getByRole("link", { name: "Ссылка для участников" });
   await expect(invite).toBeVisible();
   return { dialog, address: (await invite.getAttribute("href"))! };
@@ -57,7 +55,7 @@ async function useSeparateAPI(page: Page) {
   );
 }
 
-test("launch offers a choice and a normal presentation never starts or shows a room", async ({
+test("one launch action opens a normal presentation without starting a room", async ({
   page,
 }) => {
   const apiRequests: string[] = [];
@@ -65,12 +63,11 @@ test("launch offers a choice and a normal presentation never starts or shows a r
     if (r.url().includes("/api/classroom")) apiRequests.push(r.url());
   });
   await page.goto(lecture);
-  await page.getByRole("button", { name: "Показать по шагам" }).click();
-  const launch = page.getByRole("dialog", { name: "Режим показа" });
   await expect(
-    launch.getByRole("radio", { name: "Без заданий для аудитории" }),
-  ).toBeChecked();
-  await launch.getByRole("button", { name: "Начать показ" }).click();
+    page.getByRole("heading", { name: "План лекции" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Запустить" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/#show\/12\/0$/);
   await expect(
     page.getByRole("button", { name: openPrompt, exact: true }),
@@ -80,41 +77,55 @@ test("launch offers a choice and a normal presentation never starts or shows a r
   expect(apiRequests).toHaveLength(0);
 });
 
-test("presentation keeps opt-in across steps and modal keyboard controls leave the step in place", async ({
+test("slide picker keyboard and QR preview do not start a class", async ({
   page,
 }) => {
+  const rooms: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/classroom/rooms")) rooms.push(r.url());
+  });
   await page.goto(lecture);
-  await page.getByRole("button", { name: "Показать по шагам" }).click();
-  const launch = page.getByRole("dialog", { name: "Режим показа" });
-  await launch
-    .getByRole("radio", { name: "С заданиями для аудитории" })
-    .check();
-  await launch.getByRole("button", { name: "Начать показ" }).click();
+  await page.getByRole("link", { name: "Запустить" }).click();
   await page.getByRole("button", { name: "Далее", exact: true }).click();
-  await expect(page).toHaveURL(/#show\/12\/1\?poll=1$/);
-  await page.getByRole("button", { name: openPrompt, exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: openPrompt });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("combobox").press("ArrowRight");
-  await expect(page).toHaveURL(/#show\/12\/1\?poll=1$/);
+  await expect(page).toHaveURL(/#show\/12\/1$/);
+  const picker = page.getByRole("button", { name: "Выбрать слайд" });
+  await picker.click();
+  const grid = page.locator("dialog .jump-grid");
+  const current = grid.locator("[aria-current]");
+  await expect(current).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(grid.getByRole("button").nth(2)).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(grid.getByRole("button").last()).toBeFocused();
+  await expect(page).toHaveURL(/#show\/12\/1$/);
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(grid).toBeHidden();
+  await expect(picker).toBeFocused();
+  await picker.click();
+  const questions = grid.getByRole("button", { name: /QR ·/ });
+  await expect(questions).toHaveCount(2);
+  await questions.first().click();
+  await expect(page.getByRole("button", { name: openPrompt })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(audienceRoute(12));
+  expect(rooms).toEqual([]);
 });
 
 test("teacher starts a room inside the lecture, gets a public QR and reopens the same room", async ({
   page,
 }) => {
   const { address, dialog } = await startRoom(page);
-  await expect(page).toHaveURL(/#lecture\/12$/);
+  expect(new URL(page.url()).hash).toBe(audienceRoute(12));
   expect(address).toMatch(/#classroom\/[0-9A-F]{6}$/);
   const qr = dialog.getByRole("img", { name: /QR-код для входа в комнату/ });
   await expect(qr).toBeVisible();
   await expect
     .poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(352);
-  await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Далее", exact: true }).click();
+  await expect(dialog).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: openPrompt, exact: true }).click();
   await expect(
     dialog.getByRole("link", { name: "Ссылка для участников" }),
   ).toHaveAttribute("href", address);
@@ -273,18 +284,15 @@ test("an unapproved origin shows a connection error and keeps the lecture open",
   page,
 }) => {
   await useSeparateAPI(page);
-  await page.goto("http://localhost:14173" + lecture);
+  await page.goto("http://localhost:14173/" + audienceRoute(12));
   await page.getByRole("button", { name: openPrompt, exact: true }).click();
-  await page
-    .getByRole("button", { name: "Запустить задание", exact: true })
-    .click();
   await expect(page.getByRole("alert")).toContainText("Не удалось связаться");
-  await expect(page).toHaveURL(/#lecture\/12$/);
+  expect(new URL(page.url()).hash).toBe(audienceRoute(12));
   await expect(
     page.getByRole("link", { name: "Ссылка для участников" }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Запустить задание", exact: true }),
+    page.getByRole("button", { name: openPrompt, exact: true }),
   ).toBeEnabled();
 });
 
@@ -329,15 +337,7 @@ test("induction task samples a partially overlapping frame and shows the expecte
   page,
   browser,
 }) => {
-  await page.goto("/#lecture/3");
-  await page.getByRole("button", { name: openPrompt, exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: openPrompt });
-  await dialog
-    .getByRole("button", { name: "Запустить задание", exact: true })
-    .click();
-  const address = (await dialog
-    .getByRole("link", { name: "Ссылка для участников" })
-    .getAttribute("href"))!;
+  const { address, dialog } = await startRoom(page, 3);
   const student = await joinAsStudent(browser, address);
   try {
     await measure(student.page, "0,3 Тл");
@@ -354,7 +354,7 @@ test("induction task samples a partially overlapping frame and shows the expecte
       .getByRole("button", { name: "Закрыть голосование и показать ответ" })
       .click();
     await dialog.getByRole("button", { name: "Новая комната" }).click();
-    await dialog.getByRole("button", { name: "Запустить задание" }).click();
+    await page.getByRole("button", { name: openPrompt }).click();
     await expect(dialog.getByText("Участников: 0 · Ответов: 0")).toBeVisible();
     await expect(
       dialog.getByRole("link", { name: "Ссылка для участников" }),

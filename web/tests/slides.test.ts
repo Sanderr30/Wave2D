@@ -20,7 +20,7 @@ import { acknowledged } from "../src/platform/slides/storage";
 test("all plots round-trip through the editor with the exact control values", () => {
   const slides = experiments.map((e) => blankSlide("experiment", e.id));
   const deck = { title: "Библиотека", slides };
-  assert.equal(slides.length, 23);
+  assert.equal(slides.length, 32);
   assert.equal(problem(deck), undefined);
   assert.deepEqual(readDeck(deck), deck);
   for (const slide of slides) {

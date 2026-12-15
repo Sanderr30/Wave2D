@@ -52,7 +52,7 @@ func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string
 			continue
 		}
 		p.order = append(p.order, questionName{page.ID, page.Title})
-		p.questions[page.ID] = question{ID: page.ID, Prompt: page.Title, Text: page.Text, Formula: page.Formula, Extras: page.Extras, Options: page.Options, Correct: *page.Correct, Explanation: page.Explanation}
+		p.questions[page.ID] = question{ID: page.ID, Prompt: page.Title, Text: page.Text, Formula: page.Formula, Extras: page.Extras, Options: page.Options, Correct: *page.Correct, Explanation: page.Explanation, Experiment: page.Experiment, Parameters: page.Parameters}
 	}
 	for len(p.codes) < in.Tickets {
 		code := strings.ToUpper(randomHex(6))

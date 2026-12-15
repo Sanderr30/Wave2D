@@ -1,241 +1,198 @@
-import { matchTerms } from "../course";
-import { useEffect, useState } from "react";
-import { PresentationLaunch } from "../LecturePoll";
-import { modules } from "../syllabus";
+import { TeacherMaterials } from "../TeacherMaterials";
+import { Mark } from "../Mark";
+import { MaterialList } from "./MaterialList";
 import { type Meta, validId } from "./deck";
-import { slidesAPI } from "./storage";
 import {
+  allCourses,
+  atomicId,
   catalog,
+  courseHref,
   itemKey,
-  itemHref,
+  sectionOf,
   type Course,
   type Resource,
 } from "./courses";
-import { LectureCover, Thumb } from "./Visuals";
+import { usePublic } from "./publicData";
+import {
+  CourseArt,
+  lectureCount,
+  testCount,
+  experimentCount,
+} from "./CourseArt";
 
-function usePublic<T>(route: string) {
-  const [state, set] = useState<{ data?: T; error?: string }>({});
-  useEffect(() => {
-    let live = true;
-    set({});
-    slidesAPI<T>(route)
-      .then((data) => {
-        if (live) set({ data });
-      })
-      .catch((e) => {
-        if (live) set({ error: e.message });
-      });
-    return () => {
-      live = false;
-    };
-  }, [route]);
-  return state;
+const tabs = [
+  ["lectures", "Лекции"],
+  ["tests", "Тесты"],
+  ["experiments", "Опыты"],
+] as const;
+function materials(row: Course, resources: Map<string, Resource>) {
+  return row.items
+    .map((i) => resources.get(itemKey(i)))
+    .filter((r): r is Resource => !!r && r.available);
 }
-function Preview({ item: r }: { item: Resource }) {
-  if (r.kind === "lecture")
-    return <LectureCover id={Number(r.id)} title={r.title} />;
+function details(items: Resource[]) {
+  const counts = tabs.map(
+    ([key]) => items.filter((i) => sectionOf(i) === key).length,
+  );
+  return [lectureCount, testCount, experimentCount]
+    .flatMap((f, i) => (counts[i] ? [f(counts[i])] : []))
+    .join(" · ");
+}
+function CourseCard({ row, items }: { row: Course; items: Resource[] }) {
   return (
-    <div className="card-diagram">
-      <Thumb slide={{ id: r.id, kind: "cover", title: "" }} />
-    </div>
+    <a className="course-tile" href={courseHref(row.id)}>
+      <CourseArt id={row.id} />
+      <div>
+        <h2>{row.title}</h2>
+        <p>{details(items)}</p>
+      </div>
+      <span>
+        Программа курса <Mark name="arrow" />
+      </span>
+    </a>
   );
 }
 
-export function Courses({ id }: { id?: string }) {
-  if (id)
-    return validId.test(id) ? (
-      <CoursePage key={id} id={id} />
-    ) : (
-      <p role="alert">Курс не найден.</p>
-    );
-  return <CourseHome />;
-}
-function CourseHome() {
+export function Courses({
+  id,
+  completed,
+  tab,
+}: {
+  id?: string;
+  completed?: number[];
+  tab?: string | null;
+}) {
   const { data: list, error } = usePublic<Course[]>("courses");
-  return (
-    <>
-      <header className="catalog-heading">
-        <div>
-          <p className="eyebrow">КУРСЫ</p>
-          <h1>Интерактивная физика</h1>
+  const { data: decks, error: deckError } = usePublic<Meta[]>("public");
+  const courses = allCourses(list);
+  const library = catalog(decks ?? []);
+  const map = new Map(library.map((r) => [itemKey(r), r]));
+  const current = courses.find((c) => c.id === id);
+  const attached = new Set(courses.flatMap((c) => c.items.map(itemKey)));
+  const loose = library.filter(
+    (r) => r.kind === "deck" && !attached.has(itemKey(r)),
+  );
+  if (!id)
+    return (
+      <>
+        <header className="catalog-heading">
+          <h1>Курсы</h1>
+          <a className="text-button course-edit-link" href="#manage">
+            <Mark name="edit" />
+            Управление курсами
+          </a>
+        </header>
+        <div className="course-tiles">
+          {courses.map((row) => (
+            <CourseCard key={row.id} row={row} items={materials(row, map)} />
+          ))}
         </div>
-        <a className="button" href="#manage">
-          Управление курсами
-        </a>
-      </header>
-      <div className="course-shelves">
-        <section className="shelf primary-course">
-          <header>
-            <span>16 лекций</span>
-            <h2>
-              <a href="#program">Атомная физика</a>
-            </h2>
-          </header>
-          <ol>
-            {modules.map((m, i) => (
-              <li key={m.title}>
-                <a href={"#program?module=" + (i + 1)}>
-                  {m.title}
-                  <span aria-hidden="true">→</span>
-                </a>
-              </li>
-            ))}
-          </ol>
-          <a className="button" href="#program">
-            Программа курса
-          </a>
-        </section>
-        {list?.map((c) => (
-          <a
-            key={c.id}
-            className="shelf shared-course"
-            href={"#course/" + c.id}
-          >
-            <div className="shelf-cover">
-              <Thumb slide={{ kind: "cover", id: c.id, title: c.title }} />
-            </div>
-            <h2>{c.title}</h2>
-            <span>Материалов — {c.items.length}</span>
-          </a>
-        ))}
+        {(list || error) && loose.length > 0 && (
+          <section className="loose-items">
+            <h2>{error ? "Материалы" : "Вне курсов"}</h2>
+            <MaterialList items={loose} />
+          </section>
+        )}
+        {(error || deckError) && (
+          <p className="catalog-warning" role="status">
+            Не удалось загрузить часть материалов с сервера.
+          </p>
+        )}
+      </>
+    );
+  if (!current)
+    return !list && !error && validId.test(id) ? (
+      <p role="status">Загрузка курса…</p>
+    ) : (
+      <div className="empty-state">
+        <h1>{error ? "Не удалось открыть курс" : "Курс не найден"}</h1>
+        <a href="#course">К курсам</a>
       </div>
+    );
+  const items = materials(current, map);
+  // A published program can replace a bundled course. Server deck metadata
+  // determines whether a row belongs to Lectures or Tests. Wait for both
+  // before making any tab clickable, including on return from an experiment.
+  const waiting =
+    (!list && !error) ||
+    (current.items.some((i) => i.kind === "deck") && !decks && !deckError);
+  return (
+    <CoursePage
+      key={id}
+      course={current}
+      items={items}
+      completed={completed}
+      tab={tab}
+      loading={waiting}
+      error={
+        !!(deckError && current.items.some((i) => i.kind === "deck")) || !!error
+      }
+    />
+  );
+}
+function CoursePage({
+  course,
+  items,
+  completed,
+  tab,
+  loading,
+  error,
+}: {
+  course: Course;
+  items: Resource[];
+  completed?: number[];
+  tab?: string | null;
+  loading: boolean;
+  error: boolean;
+}) {
+  const active = tab;
+  const available = tabs.filter(([key]) =>
+    items.some((i) => sectionOf(i) === key),
+  );
+  const selected =
+    available.find(([key]) => key === active)?.[0] ?? available[0]?.[0];
+  const filtered = items.filter((i) => sectionOf(i) === selected);
+  return (
+    <div className="course-page">
+      <div className="course-trail">
+        <a href="#course">
+          <Mark name="chevron" />
+          Курсы
+        </a>
+      </div>
+      <header className="catalog-heading">
+        <h1>{course.title}</h1>
+      </header>
+      {!loading && available.length > 1 && (
+        <nav aria-label="Материалы курса" className="course-tabs">
+          {available.map(([key, title]) => (
+            <a
+              key={key}
+              href={courseHref(course.id, key)}
+              aria-current={key === selected ? "page" : undefined}
+            >
+              {title}
+              <span>{items.filter((i) => sectionOf(i) === key).length}</span>
+            </a>
+          ))}
+        </nav>
+      )}
+      {loading ? (
+        <p role="status">Загрузка материалов…</p>
+      ) : (
+        <MaterialList items={filtered} completed={completed} from={course.id} />
+      )}
       {error && (
         <p className="catalog-warning" role="status">
-          Курсы преподавателя сейчас недоступны.
+          Некоторые материалы не загрузились.
         </p>
       )}
-    </>
-  );
-}
-function CoursePage({ id }: { id: string }) {
-  const { data: course, error } = usePublic<Course>("courses/" + id);
-  const { data: decks, error: deckError } = usePublic<Meta[]>("public");
-  const map = new Map(catalog(decks ?? []).map((r) => [itemKey(r), r]));
-  return (
-    <>
-      <a className="text-button" href="#course">
-        ← Все курсы
-      </a>
-      {!course ? (
-        <p role="status">{error || "Открываем курс…"}</p>
-      ) : (
-        <>
-          <header className="catalog-heading">
-            <h1>{course.title}</h1>
-          </header>
-          <ol className="course-order">
-            {course.items.map((it, i) => {
-              const r = map.get(itemKey(it));
-              return (
-                <li key={itemKey(it)}>
-                  <a href={itemHref(it, id)}>
-                    <span>{String(i + 1).padStart(2, "0")}</span>
-                    <div>
-                      <small>{r?.description ?? "Презентация"}</small>
-                      <h2>
-                        {r?.title ??
-                          (deckError ? "Открыть материал" : "Загрузка…")}
-                      </h2>
-                    </div>
-                    <span aria-hidden="true">→</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ol>
-          {!course.items.length && (
-            <p>В этом курсе пока нет опубликованных материалов.</p>
-          )}
-        </>
+      {!loading && !selected && !error && (
+        <p>В курсе пока нет доступных материалов.</p>
       )}
-    </>
-  );
-}
-export function Presentations() {
-  const { data: decks, error } = usePublic<Meta[]>("public");
-  const [query, search] = useState("");
-  const [filter, choose] = useState("");
-  const match = matchTerms(query);
-  const list = catalog(decks ?? []).filter(
-    (r) =>
-      r.kind !== "practice" &&
-      (!filter || r.kind === filter) &&
-      match(r.title + " " + r.description),
-  );
-  return (
-    <>
-      <header className="catalog-heading">
-        <h1>Презентации</h1>
-        <a href="#author?new=1" className="button primary">
-          Новая презентация
-        </a>
-      </header>
-      <div className="catalog-filters">
-        <input
-          type="search"
-          placeholder="Поиск по названию"
-          aria-label="Поиск презентаций"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        {!!decks?.length && (
-          <div
-            className="catalog-switch"
-            role="group"
-            aria-label="Источник презентаций"
-          >
-            {[
-              ["", "Все"],
-              ["lecture", "Встроенные"],
-              ["deck", "От преподавателя"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                aria-pressed={filter === value}
-                onClick={() => choose(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="catalog-grid">
-        {list.map((r) => (
-          <article className="presentation-card" key={itemKey(r)}>
-            <Preview item={r} />
-            <header>
-              <span>{r.description}</span>
-              <span>Слайдов — {r.count}</span>
-            </header>
-            <h2>{r.title}</h2>
-            <div className="catalog-card-actions">
-              {r.kind === "lecture" ? (
-                <>
-                  <PresentationLaunch id={Number(r.id)} library />
-                  <a
-                    className="text-button"
-                    href={"#author?template=" + itemKey(r)}
-                    aria-label={"Использовать шаблон «" + r.title + "»"}
-                  >
-                    Как шаблон
-                  </a>
-                </>
-              ) : (
-                <a className="button" href={"#deck/" + r.id}>
-                  Открыть показ
-                </a>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
-      {!list.length && <p role="status">Ничего не найдено</p>}
-      {error && (
-        <p className="catalog-warning">
-          Презентации преподавателя сейчас недоступны.
-        </p>
+      {!loading && course.id === atomicId && selected === "lectures" && (
+        <TeacherMaterials page="program" />
       )}
-    </>
+    </div>
   );
 }

@@ -294,6 +294,7 @@
   border-color: var(--accent);
 }
 .studio-thumb b {
+  flex-shrink: 0;
   position: relative;
   z-index: 1;
   overflow: hidden;
@@ -357,8 +358,33 @@
   border-radius: 2px;
 }
 .studio-thumb .studio-curve {
+  min-height: 0;
   margin-top: 5%;
   height: 62%;
+}
+.studio-thumb.thumb-question.with-model {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 4cqw 6cqw;
+  align-content: center;
+}
+.thumb-question.with-model b {
+  grid-column: 1/-1;
+}
+.thumb-question.with-model .studio-curve {
+  width: 100%;
+  height: 19cqw;
+  min-height: 12px;
+  margin: 0;
+}
+.thumb-question.with-model .thumb-options {
+  margin: 0;
+  gap: 2.5cqw;
+}
+.thumb-question.with-model .thumb-options i {
+  height: 7cqw;
 }
 .studio-body {
   min-height: 0;
@@ -452,13 +478,11 @@
 }
 .studio-mode .slide-write:is(:hover, :focus),
 .slide-description[role="button"]:hover {
-  border-color: #706b97;
+  border-color: transparent;
   outline: none;
 }
 .studio-mode .slide-write:focus {
   background: #10111b55;
-  border-color: #af9dff;
-  border-style: solid;
 }
 .studio-mode .slide-paper .slide-title {
   font-size: clamp(25px, 4.2cqw, 65px);
@@ -535,6 +559,7 @@
 .slide-error {
   color: #ffb1a3;
 }
+.slide-paper.has-experiment .slide-content:not(.arranged),
 .type-question .slide-content,
 .type-experiment .slide-content {
   padding: 4cqw 5cqw;
@@ -562,6 +587,15 @@
   background: #193431;
   border-color: #5cbd9c;
   color: #bdf4de;
+}
+.studio-mode .slide-choice:focus-within {
+  border-color: #c3b4ff;
+  box-shadow: 0 0 0 1px #c3b4ff;
+}
+.studio-mode .slide-choice textarea.slide-write {
+  margin: 0;
+  flex: 1;
+  background: none;
 }
 .slide-choice .choice-mark {
   width: 30px;
@@ -1374,4 +1408,23 @@
   .studio-mode .studio-tools {
     padding-block: 0;
   }
+}
+
+.saved-draft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.saved-draft .studio-item {
+  flex: 1;
+  min-width: 0;
+}
+.saved-draft .studio-icon-btn {
+  flex: none;
+  color: #b9b5c5;
+}
+.saved-draft .studio-icon-btn:hover {
+  color: #ffbcb7;
+  background: #54353c;
 }

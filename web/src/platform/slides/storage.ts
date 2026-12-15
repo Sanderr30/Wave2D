@@ -1,3 +1,4 @@
+import { profileKey } from "../host";
 import { uniqueId } from "../id";
 import {
   maxBytes,
@@ -8,19 +9,24 @@ import {
   type SaveMode,
 } from "./deck";
 
-const prefix = "wave2d.slides.v1.";
-const last = "wave2d.slides.last";
+const prefix = () => profileKey("wave2d.slides.v1.");
+const last = () => profileKey("wave2d.slides.last");
 const authKey = "wave2d.slides.session";
-let inMemory: Draft | undefined;
+const authOwner = authKey + ".owner";
+const inMemory = new Map<string, Draft>();
+function needsWarning() {
+  return Array.from(inMemory.values()).some((d) => d.dirty);
+}
 function warnBeforeExit(e: BeforeUnloadEvent) {
-  if (inMemory?.dirty) {
+  if (needsWarning()) {
     e.preventDefault();
     e.returnValue = true;
   }
 }
 export function holdUnsaved(d: Draft | undefined) {
-  inMemory = d;
-  if (d?.dirty) window.addEventListener("beforeunload", warnBeforeExit);
+  if (d) inMemory.set(prefix(), d);
+  else inMemory.delete(prefix());
+  if (needsWarning()) window.addEventListener("beforeunload", warnBeforeExit);
   else window.removeEventListener("beforeunload", warnBeforeExit);
 }
 export function rememberSlide(d: Draft, index: number) {
@@ -55,15 +61,26 @@ export class SlideError extends Error {
 
 export function editorKey() {
   try {
-    return sessionStorage.getItem(authKey) || "";
+    const key = sessionStorage.getItem(authKey) || "";
+    if (
+      key &&
+      (sessionStorage.getItem(authOwner) ?? authKey) !== profileKey(authKey)
+    ) {
+      rememberEditor("");
+      return "";
+    }
+    return key;
   } catch {
     return "";
   }
 }
 export function rememberEditor(key: string) {
   try {
-    if (key) sessionStorage.setItem(authKey, key);
-    else sessionStorage.removeItem(authKey);
+    sessionStorage.removeItem(authKey);
+    if (key) {
+      sessionStorage.setItem(authOwner, profileKey(authKey));
+      sessionStorage.setItem(authKey, key);
+    } else sessionStorage.removeItem(authOwner);
   } catch {
     /* Memory only when browser storage is disabled. */
   }
@@ -171,13 +188,14 @@ export function acknowledged(
 }
 
 export function getDraft(id: string): Draft | undefined {
-  const raw = localStorage.getItem(prefix + id);
+  const raw = localStorage.getItem(prefix() + id);
   if (!raw) return;
   const d = JSON.parse(raw) as Draft;
   const isId = (value: unknown) =>
     typeof value === "string" && validId.test(value);
   if (
     d.localId !== id ||
+    (d.courseId !== undefined && !isId(d.courseId)) ||
     !isId(d.id) ||
     !isId(id) ||
     !Number.isSafeInteger(d.revision) ||
@@ -199,14 +217,29 @@ export function getDraft(id: string): Draft | undefined {
     throw new Error("Повреждён статус сохранения.");
   return { ...d, deck: readDeck(d.deck) };
 }
+// The list is a snapshot. Another tab may have continued editing since it opened.
+export function removeLocalDraft(snapshot: Draft) {
+  const current = getDraft(snapshot.localId);
+  if (!current) return;
+  if (
+    current.pending ||
+    current.mutation !== snapshot.mutation ||
+    current.id !== snapshot.id ||
+    current.revision !== snapshot.revision
+  )
+    throw Error(
+      "Копия изменилась в другой вкладке. Проверьте её перед удалением.",
+    );
+  localStorage.removeItem(prefix() + snapshot.localId);
+}
 export function localList() {
   const drafts: Draft[] = [];
   let damaged = 0;
   try {
     for (const name of Object.keys(localStorage))
-      if (name.startsWith(prefix)) {
+      if (name.startsWith(prefix())) {
         try {
-          const draft = getDraft(name.slice(prefix.length));
+          const draft = getDraft(name.slice(prefix().length));
           if (draft) drafts.push(draft);
         } catch {
           damaged++;
@@ -223,15 +256,16 @@ export function localList() {
   };
 }
 export function latestDraft() {
-  if (inMemory) return inMemory;
+  const volatile = inMemory.get(prefix());
+  if (volatile) return volatile;
   try {
     let id;
     try {
-      id = sessionStorage.getItem(last);
+      id = sessionStorage.getItem(last());
     } catch {
       /* Use the shared pointer */
     }
-    id ||= localStorage.getItem(last);
+    id ||= localStorage.getItem(last());
     return id ? getDraft(id) : undefined;
   } catch {
     return undefined;
@@ -240,7 +274,7 @@ export function latestDraft() {
 // If a second tab wrote to the same draft, fork it rather than overwriting it.
 export function persist(d: Draft, previous?: Draft): Draft {
   let next = d;
-  const raw = localStorage.getItem(prefix + d.localId);
+  const raw = localStorage.getItem(prefix() + d.localId);
   if (raw) {
     const current = JSON.parse(raw) as Draft;
     if (
@@ -250,10 +284,10 @@ export function persist(d: Draft, previous?: Draft): Draft {
     )
       next = { ...d, localId: uniqueId() };
   }
-  localStorage.setItem(prefix + next.localId, JSON.stringify(next));
-  localStorage.setItem(last, next.localId);
+  localStorage.setItem(prefix() + next.localId, JSON.stringify(next));
+  localStorage.setItem(last(), next.localId);
   try {
-    sessionStorage.setItem(last, next.localId);
+    sessionStorage.setItem(last(), next.localId);
   } catch {
     /* localStorage already succeeded */
   }

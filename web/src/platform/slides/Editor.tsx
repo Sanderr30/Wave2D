@@ -1,3 +1,5 @@
+import { CreateMaterial, type MaterialKind } from "./CreateMaterial";
+import { AccountButton } from "../HostTools";
 import { useState, useRef, useEffect } from "react";
 import { download } from "../storage";
 import { CopyLink, sharedLink } from "../CopyLink";
@@ -5,7 +7,6 @@ import { uniqueId } from "../id";
 import {
   type Slide,
   type DeckIssue,
-  type Deck,
   type Draft,
   type SaveMode,
   blankSlide,
@@ -14,6 +15,7 @@ import {
   newDraft,
   problem,
   replaceExperiment,
+  validId,
 } from "./deck";
 import { slidesAPI } from "./storage";
 import { useDraft } from "./useDraft";
@@ -21,16 +23,11 @@ import { templates } from "./templates";
 import { Workspace } from "./Workspace";
 import { SlideMenu } from "./SlideMenu";
 import { Canvas } from "./Canvas";
-import {
-  Access,
-  Collections,
-  FileDeck,
-  History,
-  Library,
-  Templates,
-} from "./Dialogs";
+import { Access, Collections, History, Library, Templates } from "./Dialogs";
 import {
   Show,
+  PollButtons,
+  type PollMode,
   ProjectionFallback,
   roomKey,
   resumeProjection,
@@ -42,6 +39,7 @@ import "./workspace.css";
 
 type Dialog =
   | "gallery"
+  | "attach"
   | "new"
   | "history"
   | "collection"
@@ -57,6 +55,17 @@ export function Editor({ query = "" }: { query?: string }) {
   const { draft, index, key, saving } = d;
   const { deck } = draft;
   const slide = deck.slides[index];
+  const [creation, setCreation] = useState<{
+    type: MaterialKind;
+    course?: string;
+  }>({ type: "lecture" });
+  const titleLabel =
+    deck.kind === "test" ? "Название теста" : "Название лекции";
+  function create(type: MaterialKind, course?: string) {
+    setCreation({ type, course });
+    open("new");
+  }
+
   const [dialog, open] = useState<Dialog>(null);
   const [resume, clearResume] = useState(() => resumeProjection(query));
   // Check only on reload. Starting a vote can save the same draft as a new revision.
@@ -68,12 +77,18 @@ export function Editor({ query = "" }: { query?: string }) {
         !deck.slides.some((s) => s.id === resume.slideId)),
   );
   const [show, present] = useState(!!resume);
-  const [initialPoll, startPoll] = useState(!!resume?.room);
+  const [initialPoll, startPoll] = useState<PollMode>(
+    resume?.room ? "resume" : null,
+  );
   const [form, setForm] = useState("");
   const [pending, after] = useState<AfterLogin>("collection");
-  const [note, tell] = useState("");
+  const [notice, setNotice] = useState<{ text: string; mutation: string }>();
+  const note = notice?.mutation === draft.mutation ? notice?.text : undefined;
+  const tell = (text: string) =>
+    setNotice(text ? { text, mutation: draft.mutation } : undefined);
   const strip = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const newQuestion = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const drag = useRef(-1);
   const close = () => {
@@ -88,9 +103,6 @@ export function Editor({ query = "" }: { query?: string }) {
     const timer = setTimeout(() => tell(""), 3000);
     return () => clearTimeout(timer);
   }, [note]);
-  useEffect(() => {
-    tell("");
-  }, [draft.mutation]);
   useEffect(() => {
     const rail = strip.current;
     if (!rail) return;
@@ -145,19 +157,21 @@ export function Editor({ query = "" }: { query?: string }) {
         '[data-block="' + id + '"]',
       );
       const el =
-        id === "deck"
-          ? nameInput.current
-          : typeof part === "number"
-            ? block?.querySelectorAll<HTMLTextAreaElement>(
-                ".slide-choice textarea",
-              )[part]
-            : block?.querySelector<HTMLElement>(
-                part === "correct"
-                  ? 'input[type="radio"]'
-                  : part === "explanation"
-                    ? ".slide-feedback"
-                    : 'textarea,input,.slide-description[role="button"]',
-              );
+        id === "new-question"
+          ? newQuestion.current
+          : id === "deck"
+            ? nameInput.current
+            : typeof part === "number"
+              ? block?.querySelectorAll<HTMLTextAreaElement>(
+                  ".slide-choice textarea",
+                )[part]
+              : block?.querySelector<HTMLElement>(
+                  part === "correct"
+                    ? 'input[type="radio"]'
+                    : part === "explanation"
+                      ? ".slide-feedback"
+                      : 'textarea,input,.slide-description[role="button"]',
+                );
       if (!el) return;
       el.focus({ preventScroll: true });
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -228,8 +242,13 @@ export function Editor({ query = "" }: { query?: string }) {
     location.replace("#author");
     const template = templates.find((t) => t.id === params.get("template"));
     if (template) load(newDraft(template.create()));
-    else if (params.has("new")) open("new");
-    else if (params.has("template")) tell("Шаблон не найден");
+    else if (params.has("new")) {
+      const id = params.get("course");
+      create(
+        params.get("new") === "test" ? "test" : "lecture",
+        id && validId.test(id) ? id : undefined,
+      );
+    } else if (params.has("template")) tell("Шаблон не найден");
   }, [query, saving, show]);
   function exportDeck() {
     download(
@@ -281,7 +300,7 @@ export function Editor({ query = "" }: { query?: string }) {
     );
     return { ...result, storageKey: roomKey(version.id, version.revision) };
   };
-  function preview(qr = false) {
+  function preview(qr: PollMode = null) {
     if (!validForShow()) return;
     d.warn("");
     startPoll(qr);
@@ -384,25 +403,37 @@ export function Editor({ query = "" }: { query?: string }) {
           disabled={saving}
         >
           <Icon name="folder" />
-          Лекции
+          Материалы
         </button>
-        <button
-          className="studio-icon-btn new-deck"
-          onClick={() => open("new")}
-          disabled={saving}
-          title="Новая лекция"
-          aria-label="Новая лекция"
-        >
-          <Icon name="plus" />
-          <span>Новая лекция</span>
-        </button>
+        <div className="new-actions">
+          <button
+            type="button"
+            className="studio-link"
+            disabled={saving}
+            aria-label="Новая лекция"
+            onClick={() => create("lecture")}
+          >
+            <Icon name="plus" />
+            Лекция
+          </button>
+          <button
+            type="button"
+            className="studio-link"
+            disabled={saving}
+            aria-label="Новый тест"
+            onClick={() => create("test")}
+          >
+            <Icon name="plus" />
+            Тест
+          </button>
+        </div>
         <input
           ref={nameInput}
           className="studio-name"
           maxLength={160}
-          aria-label="Название лекции"
-          title="Название лекции"
-          placeholder="Название лекции"
+          aria-label={titleLabel}
+          title={titleLabel}
+          placeholder={titleLabel}
           value={deck.title}
           onChange={(event) =>
             d.change(
@@ -438,6 +469,7 @@ export function Editor({ query = "" }: { query?: string }) {
             Показ
           </button>
         </div>
+        <AccountButton locked={saving || (d.storageError && draft.dirty)} />
       </header>
       {(message || d.storageError || d.conflict) && (
         <div
@@ -626,14 +658,15 @@ export function Editor({ query = "" }: { query?: string }) {
               </button>
               <button
                 className="studio-btn"
-                disabled={full}
-                onClick={() => add("experiment")}
+                title="Добавить опыт на текущий или новый слайд"
+                onClick={() => open("attach")}
               >
                 <Icon name="experiment" />
                 Опыт
               </button>
               <button
                 className="studio-btn"
+                ref={newQuestion}
                 disabled={full}
                 onClick={() => add("question")}
               >
@@ -675,7 +708,7 @@ export function Editor({ query = "" }: { query?: string }) {
           {slide.kind === "question" && (
             <div className="question-actions">
               <label>
-                <span>Самопроверка</span>
+                <span>Ответы</span>
                 <select
                   aria-label="Разбор самопроверки"
                   value={deck.feedback ?? "each"}
@@ -693,14 +726,7 @@ export function Editor({ query = "" }: { query?: string }) {
                   <option value="end">Разбор в конце</option>
                 </select>
               </label>
-              <button
-                className="studio-btn primary"
-                disabled={blocked}
-                onClick={() => preview(true)}
-              >
-                <Icon name="qr" />
-                Показать QR
-              </button>
+              <PollButtons disabled={blocked} open={preview} />
             </div>
           )}
           <Workspace
@@ -724,24 +750,47 @@ export function Editor({ query = "" }: { query?: string }) {
         </div>
       </div>
       {dialog === "templates" && <Templates close={close} select={add} />}
-      {(dialog === "gallery" || dialog === "replace") && (
+      {(dialog === "gallery" ||
+        dialog === "replace" ||
+        dialog === "attach") && (
         <Library
           close={close}
-          choose={(id) => {
-            if (dialog === "gallery") insert(blankSlide("experiment", id));
+          placement={
+            dialog === "attach"
+              ? { hasModel: !!slide.experiment, full }
+              : undefined
+          }
+          choose={(id, separate) => {
+            if (dialog === "gallery" || separate)
+              insert(blankSlide("experiment", id));
             else {
               const patch = replaceExperiment(slide, id);
               if (patch) changeSlide(patch);
               close();
+              if (!slide.experiment)
+                requestAnimationFrame(() =>
+                  stage.current
+                    ?.querySelector('[data-block="model"]')
+                    ?.scrollIntoView({ block: "nearest" }),
+                );
             }
           }}
         />
       )}
       {dialog === "new" && (
-        <FileDeck close={close} create={(deck: Deck) => load(newDraft(deck))} />
+        <CreateMaterial
+          key={creation.type + "/" + (creation.course ?? "")}
+          close={close}
+          initial={creation.type}
+          courseId={creation.course}
+          credential={key}
+          login={d.login}
+          create={(deck, courseId) => load({ ...newDraft(deck), courseId })}
+        />
       )}
       {dialog === "collection" && (
         <Collections
+          currentId={draft.localId}
           close={close}
           credential={key}
           open={load}
@@ -749,7 +798,7 @@ export function Editor({ query = "" }: { query?: string }) {
             if (await d.fetchVersion(m)) close();
           }}
           example={() => load(newDraft(exampleDeck()))}
-          create={() => open("new")}
+          create={create}
           exportDeck={exportDeck}
           connect={() => login("collection")}
           logout={() => {
@@ -835,7 +884,14 @@ export function Editor({ query = "" }: { query?: string }) {
                     label="Адрес презентации"
                     className="studio-btn"
                   />
-                  <a className="studio-btn" href={"#manage?add=" + draft.id}>
+                  <a
+                    className="studio-btn"
+                    href={
+                      "#manage?add=" +
+                      draft.id +
+                      (draft.courseId ? "&course=" + draft.courseId : "")
+                    }
+                  >
                     Добавить в курс
                   </a>
                   <button
@@ -849,8 +905,9 @@ export function Editor({ query = "" }: { query?: string }) {
               </>
             ) : (
               <p>
-                Презентация появится в библиотеке. Вопросы будут доступны для
-                самопроверки.
+                {draft.courseId
+                  ? "После публикации добавьте материал в выбранный курс."
+                  : "По ссылке будет доступна текущая версия."}
               </p>
             )}
             {(!draft.published ||

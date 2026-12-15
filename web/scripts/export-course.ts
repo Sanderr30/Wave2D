@@ -1,3 +1,4 @@
+import { atomicDeck } from "../src/platform/slides/atomicDeck";
 import { classroomQuizzes } from "../src/platform/investigations";
 import { quizzes } from "../src/platform/quizData";
 import { sourceHref, syllabus } from "../src/platform/syllabus";
@@ -35,6 +36,10 @@ await writeFile(
       language: "ru",
       workshops,
       syllabus,
+      atomicLectures: syllabus.map((s) => ({
+        id: "atomic-" + s.id,
+        ...atomicDeck(s.id),
+      })),
       quizzes,
       lessons: course.map(({ legacy, ...lesson }) => ({
         ...lesson,
@@ -61,8 +66,17 @@ await writeFile(
   JSON.stringify(
     {
       version: 1,
-      lectures: course.map(({id})=> String(id)),
-      visuals: Object.entries(teachingSteps).flatMap(([lesson,steps])=>steps.filter(step=> step.kind!=="experiment"&&step.kind!=="question").map(step=>lesson+"/"+step.id)),
+      lectures: [
+        ...course.map(({ id }) => String(id)),
+        ...syllabus.map(({ id }) => "atomic-" + id),
+      ],
+      visuals: Object.entries(teachingSteps).flatMap(([lesson, steps]) =>
+        steps
+          .filter(
+            (step) => step.kind !== "experiment" && step.kind !== "question",
+          )
+          .map((step) => lesson + "/" + step.id),
+      ),
       experiments: experiments.map(({ id, controls }) => ({ id, controls })),
       workshops,
       quizzes: classroomQuizzes,

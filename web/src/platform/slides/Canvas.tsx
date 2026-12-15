@@ -81,7 +81,7 @@ function Write({
   );
 }
 
-function Model({
+export function Model({
   slide,
   change,
   choose,
@@ -545,20 +545,7 @@ export function Canvas({
     blocks.push({
       id: "visual",
       name: "Иллюстрация",
-      node: <StepVisual visual={s.visual} />,
-    });
-  if (s.kind === "experiment")
-    blocks.push({
-      id: "model",
-      name: "Опыт",
-      node: (
-        <Model
-          key={s.id + "/" + s.experiment}
-          slide={s}
-          change={change}
-          choose={choose}
-        />
-      ),
+      node: <StepVisual visual={s.visual} editing={!!change} slideId={s.id} />,
     });
   s.extras?.forEach((item, i) => {
     const update = change
@@ -588,6 +575,19 @@ export function Canvas({
         ),
     });
   });
+  if (s.experiment)
+    blocks.push({
+      id: "model",
+      name: "Опыт",
+      node: (
+        <Model
+          key={s.id + "/" + s.experiment}
+          slide={s}
+          change={change}
+          choose={choose}
+        />
+      ),
+    });
   if (s.kind === "question") {
     blocks.push({
       id: "answers",
@@ -607,18 +607,20 @@ export function Canvas({
       ),
     });
   }
-  const figure = s.visual && visuals.get(s.visual)?.step.kind === "text";
+  const figure =
+    !s.experiment && s.visual && visuals.get(s.visual)?.step.kind === "text";
   return (
     <section
       className={
         "slide-paper type-" +
         s.kind +
+        (s.experiment ? " has-experiment" : "") +
         (change ? " editable" : " presenting") +
         (s.layout ? " free-slide" : "")
       }
       aria-label="Слайд"
     >
-      {s.kind === "cover" && !s.noArt && <CoverArt />}
+      {s.kind === "cover" && !s.noArt && !s.experiment && <CoverArt />}
       <BlockPlane
         slide={s}
         blocks={blocks}

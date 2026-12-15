@@ -1,3 +1,4 @@
+import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
 import { graphContext } from "./assistantContext";
 import { MathBlock } from "./MathBlock";
@@ -365,41 +366,38 @@ export function ExperimentPanel({
                 setEvolving(false);
               }}
             />
-            <details className="action-files">
-              <summary className="button">Файлы</summary>
-              <div className="action-file-list">
-                <button
-                  className="button"
-                  onClick={() =>
-                    download(
-                      `${e.id}.csv`,
-                      csv(makeRun(e.id, parameters)),
-                      "text/csv;charset=utf-8",
-                    )
-                  }
-                >
-                  Скачать CSV
-                </button>
-                <button
-                  className="button"
-                  onClick={() =>
-                    download(
-                      `${e.id}.json`,
-                      JSON.stringify(makeRun(e.id, parameters), null, 2),
-                      "application/json",
-                    )
-                  }
-                >
-                  Файл эксперимента
-                </button>
-                <button
-                  className="button ghost"
-                  onClick={() => input.current?.click()}
-                >
-                  Загрузить файл
-                </button>
-              </div>
-            </details>
+            <ActionMenu label="Файлы">
+              <button
+                className="button"
+                onClick={() =>
+                  download(
+                    `${e.id}.csv`,
+                    csv(makeRun(e.id, parameters)),
+                    "text/csv;charset=utf-8",
+                  )
+                }
+              >
+                Скачать CSV
+              </button>
+              <button
+                className="button"
+                onClick={() =>
+                  download(
+                    `${e.id}.json`,
+                    JSON.stringify(makeRun(e.id, parameters), null, 2),
+                    "application/json",
+                  )
+                }
+              >
+                Файл эксперимента
+              </button>
+              <button
+                className="button ghost"
+                onClick={() => input.current?.click()}
+              >
+                Загрузить файл
+              </button>
+            </ActionMenu>
             <input
               ref={input}
               hidden

@@ -135,6 +135,9 @@ export function PolarizationLecture({
         event.altKey ||
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLSelectElement ||
+        event.target instanceof HTMLTextAreaElement ||
+        (event.target instanceof Element &&
+          !!event.target.closest("dialog,[popover]")) ||
         event.defaultPrevented
       )
         return;
@@ -222,6 +225,28 @@ export function PolarizationLecture({
         </div>
         <div className="polar-interaction">
           <div className="polar-controls glass-surface">
+            {controlledScene !== undefined && scene !== 5 && (
+              <div className="polar-actions">
+                {scene !== 6 && (
+                  <button
+                    className="studio-btn"
+                    aria-label={running ? en.pause : en.play}
+                    onClick={() => setRunning((v) => !v)}
+                  >
+                    <Icon name={running ? "pause" : "play"} />
+                    <span>{running ? en.pause : en.play}</span>
+                  </button>
+                )}
+                <button
+                  className="studio-btn"
+                  onClick={restart}
+                  aria-label={en.reset}
+                  title={en.reset}
+                >
+                  <Icon name="reset" />
+                </button>
+              </div>
+            )}
             {scene === 0 && (
               <>
                 <Slider
@@ -362,7 +387,7 @@ export function PolarizationLecture({
           <p className="polar-note">{data.note}</p>
         </div>
       </Content>
-      <footer className="lecture-footer">
+      <footer hidden={controlledScene !== undefined} className="lecture-footer">
         <div className="playback-controls glass-surface">
           {scene !== 5 && scene !== 6 && (
             <button

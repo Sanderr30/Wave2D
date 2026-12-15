@@ -88,3 +88,16 @@ test("a login-only site does not need a progress store or expose provider tokens
     404,
   );
 });
+
+test("the optional account role comes only from the site and unknown roles stay hidden", async () => {
+  for (const role of ["student", "teacher", "admin", "other", undefined]) {
+    const handle = wave2dApi({
+      origin,
+      readSession: () => ({ id: "course-user", name: "Имя", role }),
+    });
+    const response = await handle(new Request(origin + "/api/wave2d/session"));
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.user.role, role === "other" ? undefined : role);
+  }
+});

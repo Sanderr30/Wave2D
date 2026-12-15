@@ -1,3 +1,4 @@
+import { profileKey } from "./host";
 import { uniqueId } from "./id";
 import {
   experimentById,
@@ -60,7 +61,7 @@ export function parseRun(text: string): Run {
 }
 export function loadRuns(): Run[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
+    const raw = JSON.parse(localStorage.getItem(profileKey(KEY)) || "[]");
     if (!Array.isArray(raw)) return [];
     return raw.slice(0, 20).flatMap((value) => {
       try {
@@ -86,7 +87,7 @@ export function loadRuns(): Run[] {
 }
 export function saveRuns(runs: Run[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(runs.slice(0, 20)));
+    localStorage.setItem(profileKey(KEY), JSON.stringify(runs.slice(0, 20)));
   } catch {
     throw new Error(
       "Браузер не смог сохранить запуск. Скачайте файл эксперимента, чтобы не потерять его.",

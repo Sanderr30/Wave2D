@@ -1,16 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { rememberEditor } from "./slides/storage";
 import { course } from "./course";
-import { getHost, hostConfig, sameOriginPath, type Session } from "./host";
+import { Popup } from "./Popup";
+import {
+  profiles,
+  type Profile,
+  getHost,
+  hostConfig,
+  sameOriginPath,
+  type Session,
+} from "./host";
 
-export function HostTools({
-  lessonId,
-  session,
-  onDemoToggle,
-}: {
-  lessonId?: number;
+export const AccountContext = createContext<{
   session: Session;
-  onDemoToggle?: () => void;
-}) {
+  lessonId?: number;
+  onSwitch?: (role: Profile | null) => void;
+}>({ session: { user: null } });
+function safePath(url?: string) {
+  try {
+    return url ? sameOriginPath(url, location.origin) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export function AccountButton({ locked = false }: { locked?: boolean }) {
+  const { session, lessonId, onSwitch } = useContext(AccountContext);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const config = hostConfig(),
@@ -22,7 +36,7 @@ export function HostTools({
     return () => {
       request.current++;
     };
-  }, [lessonId]);
+  }, [lessonId, session]);
   const exam = async () => {
     if (!lesson || busy) return;
     const current = ++request.current;
@@ -39,43 +53,101 @@ export function HostTools({
       if (current === request.current) setBusy(false);
     }
   };
-  let login: string | undefined;
-  try {
-    if (config.loginPath)
-      login = sameOriginPath(config.loginPath, location.origin);
-  } catch {
-    /* Invalid host config doesn't expose a login link. */
-  }
-  if (onDemoToggle) {
-    return (
-      <div className="host-tools">
-        {session.user && (
-          <span>{session.user.name} · профиль в этом браузере</span>
-        )}
-        <button className="button" type="button" onClick={onDemoToggle}>
-          {session.user ? "Выйти из демо" : "Демо-вход"}
-        </button>
-      </div>
-    );
-  }
-  if (!login && !session.user && !config.exam) return null;
+  const login = safePath(config.loginPath);
+  const logout = safePath(config.logoutPath);
+  const { user } = session;
+  const role = profiles.find((p) => p.role === user?.role)?.title;
+  const name = user?.name.trim() || (user ? "Пользователь" : "Гость");
   return (
-    <div className="host-tools">
-      {session.user ? (
-        <span>{session.user.name}</span>
-      ) : (
-        login && (
-          <a className="button" href={login}>
-            Войти
-          </a>
+    <Popup
+      buttonClass="account-avatar"
+      label="Аккаунт"
+      title={name + " · Аккаунт"}
+      trigger={
+        user ? (
+          name
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((p) => p[0])
+            .join("")
+            .toUpperCase()
+        ) : (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            width="21"
+            height="21"
+          >
+            <circle cx="12" cy="8" r="3.75" />
+            <path d="M4.6 20c.4-3.7 3.2-5.8 7.4-5.8s7 2.1 7.4 5.8" />
+          </svg>
         )
+      }
+      className="account-popup"
+      closeOnSelect={false}
+    >
+      <div className="account-id">
+        <strong>{name}</strong>
+        {role && <span>{role}</span>}
+      </div>
+      {onSwitch && (
+        <>
+          <small>ITMO ID · тестовый режим</small>
+          {profiles.map((p) => (
+            <button
+              type="button"
+              key={p.role}
+              aria-pressed={p.role === user?.role}
+              disabled={locked || p.role === user?.role}
+              onClick={(e) => {
+                e.currentTarget
+                  .closest<HTMLElement>("[popover]")
+                  ?.hidePopover();
+                onSwitch(p.role);
+              }}
+            >
+              {p.title}
+              {p.role === user?.role ? <span aria-hidden>✓</span> : null}
+            </button>
+          ))}
+          {user && (
+            <button
+              className="account-exit"
+              disabled={locked}
+              type="button"
+              onClick={(e) => {
+                e.currentTarget
+                  .closest<HTMLElement>("[popover]")
+                  ?.hidePopover();
+                onSwitch(null);
+              }}
+            >
+              Выйти
+            </button>
+          )}
+        </>
       )}
+      {!onSwitch && !locked && !user && login && (
+        <a href={login} onClick={() => rememberEditor("")}>
+          Войти
+        </a>
+      )}
+      {!onSwitch && !locked && user && logout && (
+        <a href={logout} onClick={() => rememberEditor("")}>
+          Выйти
+        </a>
+      )}
+      {locked && <small>Перед сменой профиля сохраните изменения.</small>}
       {lesson && config.exam && (
-        <button className="button" disabled={busy} onClick={() => void exam()}>
+        <button type="button" disabled={busy} onClick={() => void exam()}>
           Перейти к экзамену
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-    </div>
+    </Popup>
   );
 }

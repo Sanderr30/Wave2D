@@ -749,25 +749,6 @@
 .action-toolbar .context-assistant {
   margin: 0;
 }
-.action-files summary {
-  cursor: pointer;
-  list-style: none;
-}
-.action-files summary::-webkit-details-marker {
-  display: none;
-}
-.action-files summary::after {
-  content: "▾";
-  margin-left: 4px;
-}
-.action-file-list {
-  display: grid;
-  gap: 5px;
-  margin-top: 6px;
-}
-.action-file-list .button {
-  justify-content: flex-start;
-}
 .experiment-visual .compare-control {
   margin: 12px 0 0;
   color: var(--ink);
@@ -939,9 +920,11 @@
   color: #e4b8a4;
 }
 .room-parameters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(114px, 100%), 1fr));
+  gap: 10px 12px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
 }
 .room-parameters dt {

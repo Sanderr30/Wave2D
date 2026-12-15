@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { quizzes, quizById, gradeQuiz, type QuizSet } from "./quizData";
+import { quizById, gradeQuiz, type QuizSet } from "./quizData";
 import { generatePractice, useStudyAvailable } from "./study";
 import { Show } from "./slides/Show";
 import { quizDeck } from "./slides/templates";
-import { validId, problem, readDeck } from "./slides/deck";
-import { CourseIndex } from "./slides/CourseIndex";
+import { problem, readDeck } from "./slides/deck";
+import { MaterialList } from "./slides/MaterialList";
+import { catalog, courseHref, fromCourse, withCourse } from "./slides/courses";
+import { usePublic } from "./slides/publicData";
+import type { Meta } from "./slides/deck";
 
 export function QuizForm({
   quiz,
@@ -152,8 +155,8 @@ function PracticeSet({ original }: { original: QuizSet }) {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  const from = new URLSearchParams(location.hash.split("?")[1]).get("course");
-  const back = from && validId.test(from) ? "course/" + from : "practice";
+  const from = fromCourse();
+  const back = from ? courseHref(from, "tests") : "practice";
   const deck = quizDeck(attempt.quiz);
   if (attempt.generation) deck.title += " · ИИ-вариант";
   return (
@@ -168,7 +171,7 @@ function PracticeSet({ original }: { original: QuizSet }) {
       modeChoice
       tools={
         <>
-          <a className="studio-link" href={original.href}>
+          <a className="studio-link" href={withCourse(original.href, from)}>
             Открыть опыт
           </a>
           {available && (
@@ -213,22 +216,24 @@ export function Practice({ id }: { id?: string }) {
         <a href="#practice">Все задания</a>
       </>
     );
+  return <TestLibrary />;
+}
+function TestLibrary() {
+  const { data: decks } = usePublic<Meta[]>("public");
+  const materials = catalog(decks ?? []);
+  const items = [
+    ...materials.filter((r) => r.kind === "practice"),
+    ...materials.filter((r) => r.kind === "deck" && !!r.questions),
+  ];
   return (
-    <CourseIndex practice>
-      <h1>Тесты по опытам</h1>
-      <p className="page-description">
-        Выберите, когда смотреть разбор — после каждого вопроса или в конце
-        теста.
-      </p>
-      <div className="practice-grid">
-        {quizzes.map((q) => (
-          <a className="practice-card" key={q.id} href={`#practice/${q.id}`}>
-            <span className="eyebrow">{q.questions.length} ВОПРОСА</span>
-            <h2>{q.title}</h2>
-            <span className="practice-start">Пройти тест →</span>
-          </a>
-        ))}
-      </div>
-    </CourseIndex>
+    <>
+      <header className="catalog-heading">
+        <h1>Тесты</h1>
+        <a className="button primary" href="#author?new=test">
+          + Новый тест
+        </a>
+      </header>
+      <MaterialList items={items} tests />
+    </>
   );
 }

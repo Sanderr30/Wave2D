@@ -1,3 +1,4 @@
+import { profileKey } from "../host";
 import { InlineMath } from "../MarkdownWithMath";
 import { useEffect, useState } from "react";
 import type { Slide, Deck } from "./deck";
@@ -22,6 +23,7 @@ function restore(key: string, deck: Deck, remote: boolean) {
     submitted: [] as Slide[],
     position: 0,
     summary: false,
+    finishing: false,
   };
   if (!key) return empty;
   try {
@@ -47,6 +49,10 @@ function restore(key: string, deck: Deck, remote: boolean) {
       deck.slides.findIndex((s) => s.id === stored.slide),
     );
     empty.summary = stored.summary === true;
+    empty.finishing =
+      stored.finishing === true &&
+      empty.feedback === "end" &&
+      !empty.submitted.length;
   } catch {
     /* Storage may be disabled or damaged. */
   }
@@ -107,7 +113,7 @@ function dict<T>(...values: Record<string, T>[]): Record<string, T> {
 }
 export function useAttempt(deck: Deck, source?: Source, session?: string) {
   const questions = deck.slides.filter((s) => s.kind === "question");
-  const key = source
+  const storage = source
     ? "wave2d.practice.deck." +
       source.id +
       "." +
@@ -117,6 +123,7 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
     : session
       ? "wave2d.practice." + session
       : "";
+  const key = storage ? profileKey(storage) : "";
   const [saved] = useState(() => restore(key, deck, !!source));
   const [choices, save] = useState(saved.choices);
   const [feedback, mode] = useState(saved.feedback);
@@ -126,6 +133,7 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
   const [restoring, finish] = useState(saved.submitted.length > 0);
   const [error, warn] = useState("");
   const [summary, review] = useState(false);
+  const [finishing, finishPage] = useState(saved.finishing);
   const total = questions.length;
   const answered = questions.filter((q) =>
     Number.isInteger(choices[q.id]),
@@ -168,13 +176,23 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
           feedback,
           submitted: Object.keys(results),
           summary,
+          finishing,
           slide: deck.slides[position]?.id,
         }),
       );
     } catch {
       /* This attempt remains available in memory. */
     }
-  }, [key, choices, feedback, results, summary, position, restoring]);
+  }, [
+    key,
+    choices,
+    feedback,
+    results,
+    summary,
+    finishing,
+    position,
+    restoring,
+  ]);
   function choose(s: Slide, choice: number) {
     if (busy || restoring || results[s.id]) return;
     save(dict(choices, { [s.id]: choice }));
@@ -183,6 +201,7 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
   function switchMode(next: Feedback) {
     if (busy || restoring || graded || source) return;
     mode(next);
+    finishPage(false);
     warn("");
   }
   async function grade(one?: Slide) {
@@ -199,7 +218,10 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
     try {
       const report = await grades(pages, choices, source, !one);
       set((prev) => dict(prev, report));
-      if (!one) review(true);
+      if (!one) {
+        finishPage(false);
+        review(true);
+      }
     } catch (e) {
       warn((e as Error).message);
     } finally {
@@ -217,6 +239,7 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
     set(s ? report : dict());
     warn("");
     review(false);
+    finishPage(false);
   }
   return {
     questions,
@@ -226,6 +249,8 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
     busy: busy || restoring,
     error,
     summary,
+    finishing,
+    finishPage,
     total,
     answered,
     graded,
@@ -254,7 +279,6 @@ export function Question({
   const result = a.results[s.id],
     selected = a.choices[s.id];
   const last = s.id === a.questions.at(-1)?.id;
-  const missing = a.questions.find((q) => !Number.isInteger(a.choices[q.id]));
   const unchecked = a.questions.find((q) => !a.results[q.id]);
   return (
     <div className="question-attempt">
@@ -338,17 +362,12 @@ export function Question({
               <span role="status">
                 Отвечено {a.answered} из {a.total}
               </span>
-              {last && missing && missing !== s ? (
-                <button className="studio-btn" onClick={() => go(missing)}>
-                  К пропущенному вопросу
-                </button>
-              ) : (
+              {a.total === a.answered && !last && (
                 <button
-                  className="studio-btn primary"
-                  disabled={!!missing || a.busy}
-                  onClick={() => void a.grade()}
+                  className="studio-btn"
+                  onClick={() => a.finishPage(true)}
                 >
-                  Проверить ответы
+                  К завершению
                 </button>
               )}
             </>
@@ -364,6 +383,72 @@ export function Question({
   );
 }
 
+export function FinishTest({
+  attempt: a,
+  go,
+}: {
+  attempt: Attempt;
+  go: (q: Slide) => void;
+}) {
+  const missing = a.questions.find((q) => !Number.isInteger(a.choices[q.id]));
+  return (
+    <section
+      className="slide-paper test-results finish-test"
+      aria-label="Завершение теста"
+    >
+      <div className="slide-content">
+        <h1 className="slide-title">Завершение теста</h1>
+        <div className="finish-actions">
+          <span role="status">
+            Отвечено {a.answered} из {a.total}
+          </span>
+          {missing ? (
+            <button className="studio-btn primary" onClick={() => go(missing)}>
+              К пропущенному вопросу
+            </button>
+          ) : (
+            <button
+              className="studio-btn primary"
+              disabled={a.busy}
+              onClick={() => void a.grade()}
+            >
+              {a.busy ? "Проверяем…" : "Проверить ответы"}
+            </button>
+          )}
+        </div>
+        {a.error && (
+          <p role="alert" className="slide-error">
+            {a.error}
+          </p>
+        )}
+        {a.questions.map((q, i) => {
+          const value = a.choices[q.id];
+          const answered = Number.isInteger(value);
+          return (
+            <button
+              key={q.id}
+              type="button"
+              className={"review-row" + (answered ? "" : " unanswered")}
+              disabled={a.busy}
+              onClick={() => go(q)}
+            >
+              <b>
+                {i + 1}. <InlineMath text={q.title} />
+              </b>
+              <span>
+                {answered ? (
+                  <InlineMath text={q.options![value]} />
+                ) : (
+                  "Без ответа"
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 export function Results({
   attempt: a,
   go,

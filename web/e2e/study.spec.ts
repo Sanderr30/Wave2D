@@ -1,24 +1,23 @@
 import { expect, test } from "@playwright/test";
 
-test("home opens the selected course module and links to the presentation catalog", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: "Основы квантовой механики", exact: true })
-    .click();
-  await expect(page).toHaveURL(/#program\?module=2$/);
-  await expect(page.locator(".roadmap-module")).toHaveCount(1);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Основы квантовой механики",
-  );
-  await page.getByRole("link", { name: "Показать всю программу" }).click();
-  await expect(page.locator(".roadmap-lesson")).toHaveCount(16);
-  await page.goto("/");
-  await page
-    .getByRole("link", { name: "Презентации" })
-    .click();
-  await expect(page).toHaveURL(/#presentations$/);
+test("courses expose all lectures and consistent plans, even via older bookmarks",async({page})=>{
+  for(const [program,title] of [["program","Атомная физика"],["topics","Общая физика"]]){
+    await page.goto("/#presentations");
+    await page.locator(".course-tile").filter({hasText:title}).click();
+    await expect(page).toHaveURL(new RegExp("#"+program+"$"));
+    await expect(page.getByRole("heading",{level:1})).toHaveText(title);
+    const lectures=page.locator(".course-materials .lectures");
+    await expect(lectures).toHaveCount(16);
+    await expect(lectures.last()).toBeVisible();
+    await lectures.nth(1).click();
+    await expect(page.getByRole("heading",{name:"План лекции"})).toBeVisible();
+    await expect(page.locator(".lecture-plan .primary")).toHaveCount(1);
+    await page.getByRole("link",{name:"Запустить"}).click();
+    await expect(page.locator(".slide-paper")).toBeVisible();
+    await page.getByRole("button",{name:"К плану"}).click();
+    await page.getByRole("link",{name:"К программе"}).click();
+    await expect(page).toHaveURL(new RegExp("#"+program+"$"));
+  }
 });
 
 test("graph overlays a saved run and identifies overlap and parameter differences", async ({
@@ -194,7 +193,7 @@ test("quantum file actions and assistant are usable on a phone", async ({
   await page.goto("/#sandbox/quantum");
   const toolbar = page.locator(".action-toolbar");
   await expect(
-    toolbar.getByRole("link", { name: "Самопроверка" }),
+    toolbar.getByRole("link", { name: "Пройти тест" }),
   ).toBeVisible();
   await toolbar.getByText("Файлы", { exact: true }).click();
   await expect(
@@ -263,6 +262,7 @@ test("generated practice grades and explains an answer and returns to the course
     if(i)await page.getByRole("button",{name:"Далее"}).click();
     await page.getByRole("radio",{name:"Второй",exact:true}).check();
   }
+  await page.getByRole("button", { name: "Завершить тест" }).click();
   await page.getByRole("button", { name: "Проверить ответы" }).click();
   await expect(page.getByText("Верно 3 из 3")).toBeVisible();
   await expect(page.getByText("Разбор: Интенсивность")).toBeVisible();

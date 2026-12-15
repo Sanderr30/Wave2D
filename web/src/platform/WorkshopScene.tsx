@@ -1,3 +1,5 @@
+import { courseHref, fromCourse, withCourse } from "./slides/courses";
+import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
 import { workshopContext } from "./assistantContext";
 import { useEffect, useState } from "react";
@@ -220,8 +222,8 @@ export function WorkshopScene({
             </p>
           </details>
           <div className="action-toolbar workshop-export">
-            <a className="button" href={`#practice/${id}`}>
-              Самопроверка
+            <a className="button" href={withCourse("#practice/" + id)}>
+              Пройти тест
             </a>
             <AssistantPanel
               onCapture={() => clock.setRunning(false)}
@@ -229,18 +231,15 @@ export function WorkshopScene({
                 workshopContext(id, p, clock.time, source, inserted, initial)
               }
             />
-            <details className="action-files">
-              <summary className="button">Поделиться</summary>
-              <div className="action-file-list">
-                <button className="button" onClick={() => void share()}>
-                  Ссылка на настройки
-                </button>
-                <button className="button" onClick={exportCsv}>
-                  Скачать CSV
-                </button>
-              </div>
-            </details>
-            <a className="button" href={`#lecture/${w.lesson}`}>
+            <ActionMenu label="Поделиться">
+              <button className="button" onClick={() => void share()}>
+                Ссылка на настройки
+              </button>
+              <button className="button" onClick={exportCsv}>
+                Скачать CSV
+              </button>
+            </ActionMenu>
+            <a className="button" href={withCourse("#lecture/" + w.lesson)}>
               К объяснению
             </a>
           </div>
@@ -270,7 +269,15 @@ export function Sandbox({ id, query }: { id?: string; query: string }) {
     return (
       <>
         <div className="page-eyebrow">
-          <a href="#sandbox">Песочницы</a>
+          <a
+            href={
+              fromCourse()
+                ? courseHref(fromCourse()!, "experiments")
+                : "#sandbox"
+            }
+          >
+            {fromCourse() ? "К опытам курса" : "Опыты"}
+          </a>
           <span>/</span>
           <span>{w.category}</span>
         </div>

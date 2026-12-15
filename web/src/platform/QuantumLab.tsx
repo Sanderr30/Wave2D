@@ -1,3 +1,5 @@
+import { courseHref, fromCourse, withCourse } from "./slides/courses";
+import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
 import { quantumContext } from "./assistantContext";
 import { QuantumSurface } from "./QuantumSurface";
@@ -275,7 +277,13 @@ export function QuantumLab({ runId }: { runId: string | null }) {
   return (
     <>
       <div className="page-eyebrow">
-        <a href="#sandbox">Песочницы</a>
+        <a
+          href={
+            fromCourse() ? courseHref(fromCourse()!, "experiments") : "#sandbox"
+          }
+        >
+          {fromCourse() ? "К опытам курса" : "Опыты"}
+        </a>
         <span>/</span>
         <span>Квантовая физика</span>
       </div>
@@ -343,8 +351,9 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             onEnd={finish}
           />
           <p className="plot-explanation">
-            Фиолетовый — плотность вероятности ρ, охристый — область потенциала. Яркость ∝ √ρ, шкала
-            0…1. Координаты и время в условных единицах, ℏ = m = 1.
+            Фиолетовый — плотность вероятности ρ, охристый — область потенциала.
+            Яркость ∝ √ρ, шкала 0…1. Координаты и время в условных единицах, ℏ =
+            m = 1.
           </p>
           <div className="quantum-readings">
             <span>
@@ -480,43 +489,37 @@ export function QuantumLab({ runId }: { runId: string | null }) {
                 getContext={() => quantumContext(settings, potential, frame)}
               />
             )}
-            <a className="button" href="#practice/quantum">
-              Самопроверка
+            <a className="button" href={withCourse("#practice/quantum")}>
+              Пройти тест
             </a>
-            <details className="action-files">
-              <summary className="button">Файлы</summary>
-              <div className="action-file-list">
-                <button
-                  className="button"
-                  disabled={!ready || painting}
-                  onClick={() => capture("file")}
-                >
-                  Файл состояния
-                </button>
-                <button
-                  className="button"
-                  disabled={!ready || painting || !frame}
-                  onClick={() => {
-                    if (frame) {
-                      pause();
-                      download(
-                        "wave2d-density.csv",
-                        waveCSV(frame.density, potential, frame.time, settings),
-                        "text/csv;charset=utf-8",
-                      );
-                    }
-                  }}
-                >
-                  Скачать плотность CSV
-                </button>
-                <button
-                  className="button"
-                  onClick={() => file.current?.click()}
-                >
-                  Загрузить состояние
-                </button>
-              </div>
-            </details>
+            <ActionMenu label="Файлы">
+              <button
+                className="button"
+                disabled={!ready || painting}
+                onClick={() => capture("file")}
+              >
+                Файл состояния
+              </button>
+              <button
+                className="button"
+                disabled={!ready || painting || !frame}
+                onClick={() => {
+                  if (frame) {
+                    pause();
+                    download(
+                      "wave2d-density.csv",
+                      waveCSV(frame.density, potential, frame.time, settings),
+                      "text/csv;charset=utf-8",
+                    );
+                  }
+                }}
+              >
+                Скачать плотность CSV
+              </button>
+              <button className="button" onClick={() => file.current?.click()}>
+                Загрузить состояние
+              </button>
+            </ActionMenu>
             <input
               ref={file}
               hidden

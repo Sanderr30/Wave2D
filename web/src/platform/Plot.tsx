@@ -175,10 +175,12 @@ export function Plot({
           );
         })}
         <text x={small ? 10 : 65} y="18" className="axis-label">
-          {e.yLabel}, {e.yUnit}
+          {e.yLabel}
+          {e.yUnit && ", " + e.yUnit}
         </text>
         <text x={width / 2} y="333" textAnchor="middle" className="axis-label">
-          {e.xLabel}, {e.xUnit}
+          {e.xLabel}
+          {e.xUnit && ", " + e.xUnit}
         </text>
         {markers.map((position, index) => (
           <g key={index} data-position={position}>
@@ -259,6 +261,66 @@ export function MiniScene({
   parameters: Parameters;
   point: Point;
 }) {
+  if (e.id === "qubit") {
+    // Orthographic projection. The vector is r=(sin θ cos φ, sin θ sin φ, cos θ).
+    const theta = (point[0] * Math.PI) / 180,
+      phi = (p.phase * Math.PI) / 180;
+    const x = Math.sin(theta) * Math.cos(phi),
+      y = Math.sin(theta) * Math.sin(phi),
+      z = Math.cos(theta);
+    const u = 136 + 56 * x,
+      v = 86 - 56 * (0.96 * z + 0.28 * y);
+    return (
+      <svg
+        viewBox="0 0 500 170"
+        className="mini-scene"
+        role="img"
+        aria-label="Сфера Блоха и вероятности измерения вдоль оси X"
+      >
+        <g fill="none" stroke="#847f9f">
+          <circle cx="136" cy="86" r="56" fill="#262438" />
+          <ellipse cx="136" cy="86" rx="56" ry="15.68" strokeDasharray="4 3" />
+          <path d="M66 86h140M136 17v139" />
+        </g>
+        <path
+          d={"M136 86 L" + u + " " + v}
+          stroke="#76e2cb"
+          strokeWidth="3"
+          strokeDasharray={0.96 * y - 0.28 * z > 0 ? "4 3" : undefined}
+        />
+        <circle cx={u} cy={v} r="5" fill="#76e2cb" />
+        <g fill="#c5c2df" fontSize="16">
+          <text x="144" y="21">
+            +Z
+          </text>
+          <text x="144" y="160">
+            −Z
+          </text>
+          <text x="210" y="92">
+            +X
+          </text>
+          <text x="39" y="92">
+            −X
+          </text>
+          <text x="290" y="49">
+            P(+) = {number(point[1])}
+          </text>
+          <text x="290" y="118">
+            P(−) = {number(1 - point[1])}
+          </text>
+        </g>
+        <rect x="290" y="65" width="172" height="22" rx="2" fill="#b09bff" />
+        <rect
+          x="290"
+          y="65"
+          width={172 * point[1]}
+          height="22"
+          rx="2"
+          fill="#76e2cb"
+        />
+      </svg>
+    );
+  }
   if (e.id === "malus")
     return (
       <svg

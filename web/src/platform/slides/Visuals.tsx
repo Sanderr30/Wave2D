@@ -10,6 +10,7 @@ import {
 import type { Slide } from "./deck";
 
 const paths = {
+  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   more: "M5 12h.01M12 12h.01M19 12h.01M5 11v2m7-2v2m7-2v2",
   minus: "M5 12h14",
   fit: "M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M8 9h8v6H8z",
@@ -196,13 +197,18 @@ export const templateName = {
 export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
   const model = experimentById(s.experiment || "");
   return (
-    <span aria-hidden="true" className={"studio-thumb thumb-" + s.kind}>
+    <span
+      aria-hidden="true"
+      className={"studio-thumb thumb-" + s.kind + (model ? " with-model" : "")}
+    >
       <b>{s.title || templateName[s.kind]}</b>
-      {s.kind === "cover" && !s.noArt && <CoverArt />}
-      {s.kind === "experiment" && model && (
-        <Curve model={model} parameters={s.parameters} />
-      )}
-      {s.kind === "text" &&
+      {s.kind === "cover" && !model && !s.noArt && <CoverArt />}
+      {model && <Curve model={model} parameters={s.parameters} />}
+      {s.visual?.includes("/audience/") ? (
+        <Icon name="qr" />
+      ) : (
+        s.kind === "text" &&
+        !model &&
         (s.text || s.formula || s.extras?.length ? (
           <span className="thumb-excerpt">
             {s.text?.slice(0, 100) || s.extras?.[0]?.value.slice(0, 100)}
@@ -214,10 +220,11 @@ export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
             <i />
             <i />
           </span>
-        ))}
+        ))
+      )}
       {s.kind === "question" && (
         <span className="thumb-options">
-          {s.options?.map((_, i) => (
+          {s.options?.slice(0, 4).map((_, i) => (
             <i key={i} />
           ))}
         </span>

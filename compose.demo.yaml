@@ -1,0 +1,25 @@
+# Add a single public HTTPS origin to the normal two-container setup.
+# Keep WAVE2D_BIND=127.0.0.1 for the internal nginx listener.
+services:
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      wave2d:
+        condition: service_healthy
+      classroom:
+        condition: service_healthy
+    environment:
+      WAVE2D_DOMAIN: "${WAVE2D_DOMAIN:?Specify the hostname without https or a path}"
+    ports:
+      - "${WAVE2D_DEMO_BIND:-0.0.0.0}:${WAVE2D_HTTP_PORT:-80}:80"
+      - "${WAVE2D_DEMO_BIND:-0.0.0.0}:${WAVE2D_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./integration/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  certificates:
+  caddy_config:

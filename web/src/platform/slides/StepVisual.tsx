@@ -1,3 +1,4 @@
+import { AudienceTask } from "../Classroom";
 import { lazy, Suspense } from "react";
 import { visuals } from "./templates";
 import { MotionScene } from "../MotionScene";
@@ -20,7 +21,15 @@ const Polar = lazy(() =>
   })),
 );
 
-export function StepVisual({ visual }: { visual: string }) {
+export function StepVisual({
+  visual,
+  editing,
+  slideId,
+}: {
+  visual: string;
+  editing: boolean;
+  slideId: string;
+}) {
   const entry = visuals.get(visual);
   if (!entry) return null;
   const { step: data, lesson } = entry;
@@ -29,6 +38,20 @@ export function StepVisual({ visual }: { visual: string }) {
       return <LessonFigure kind={data.visual ?? visualFor(lesson)} compact />;
     case "motion":
       return <MotionScene kind={data.motion} />;
+    case "audience":
+      return (
+        <AudienceTask
+          key={visual}
+          model={data.workshop}
+          question={data.question}
+          editing={editing}
+          roomScope={
+            location.hash.split("?")[0].split("/").slice(0, 2).join(".") +
+            "." +
+            slideId
+          }
+        />
+      );
     case "workshop":
       return <WorkshopScene id={data.workshop} presentation />;
     case "scene":

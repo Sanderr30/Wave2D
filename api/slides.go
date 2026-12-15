@@ -47,11 +47,13 @@ type slide struct {
 	Layout      map[string]blockBox        `json:"layout,omitempty"`
 }
 type deck struct {
+	Kind     string  `json:"kind,omitempty"`
 	Title    string  `json:"title"`
 	Slides   []slide `json:"slides"`
 	Feedback string  `json:"feedback,omitempty"`
 }
 type deckMeta struct {
+	Kind      string `json:"kind,omitempty"`
 	ID        string `json:"id"`
 	Revision  int    `json:"revision"`
 	Published int    `json:"published"`
@@ -118,7 +120,12 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 	for _, q := range c.Practice {
 		s.builtins["practice/"+q.ID] = true
 	}
+	s.builtins["sandbox/quantum"] = true
+	for _, w := range c.Workshops {
+		s.builtins["sandbox/"+w.ID] = true
+	}
 	for _, g := range c.Experiments {
+		s.builtins["lab/"+g.ID] = true
 		controls := map[string]control{}
 		for _, k := range g.Controls {
 			controls[k.Key] = k
@@ -129,6 +136,10 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 }
 
 func (s *slideStore) validate(d deck, complete bool) error {
+	if d.Kind != "" && d.Kind != "lecture" && d.Kind != "test" {
+		return apiError{400, "Выберите лекцию или тест."}
+	}
+	hasQuestion := false
 	if d.Feedback != "" && d.Feedback != "each" && d.Feedback != "end" {
 		return apiError{400, "Выберите время проверки ответов."}
 	}
@@ -158,15 +169,7 @@ func (s *slideStore) validate(d deck, complete bool) error {
 		if p.Kind != "question" && (len(p.Options) > 0 || p.Correct != nil || p.Explanation != "") {
 			return bad("Варианты ответа допустимы только в вопросе.")
 		}
-		if p.Kind != "experiment" && (p.Experiment != "" || len(p.Parameters) > 0) {
-			return bad("Параметры опыта не подходят к этому слайду.")
-		}
-		switch p.Kind {
-		case "text", "cover":
-			if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" && p.Visual == "" && !p.hasExtraContent() {
-				return bad("Заполните или удалите пустой слайд.")
-			}
-		case "experiment":
+		if p.Experiment != "" || p.Kind == "experiment" || len(p.Parameters) > 0 {
 			graph, ok := s.graphs[p.Experiment]
 			if !ok {
 				return bad("Выберите опыт из библиотеки.")
@@ -179,7 +182,14 @@ func (s *slideStore) validate(d deck, complete bool) error {
 					return bad("Проверьте параметры опыта.")
 				}
 			}
+		}
+		switch p.Kind {
+		case "text", "cover", "experiment":
+			if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" && p.Visual == "" && p.Experiment == "" && !p.hasExtraContent() {
+				return bad("Заполните или удалите пустой слайд.")
+			}
 		case "question":
+			hasQuestion = true
 			if len(p.Options) < 2 || len(p.Options) > 6 || (p.Correct != nil && (*p.Correct < 0 || *p.Correct >= len(p.Options))) {
 				return bad("Нужно от двух до шести вариантов ответа.")
 			}
@@ -197,6 +207,9 @@ func (s *slideStore) validate(d deck, complete bool) error {
 		default:
 			return bad("Неизвестный тип слайда.")
 		}
+	}
+	if complete && d.Kind == "test" && !hasQuestion {
+		return apiError{400, "Добавьте в тест хотя бы один вопрос."}
 	}
 	return nil
 }
@@ -367,7 +380,7 @@ func (s *slideStore) save(id string, c deckChange) (deckVersion, error) {
 	} else if c.Mode == "unpublish" {
 		published = 0
 	}
-	meta := deckMeta{ID: id, Revision: rev, Published: published, Title: c.Deck.Title, Count: len(c.Deck.Slides), Updated: time.Now().UnixMilli()}
+	meta := deckMeta{ID: id, Kind: c.Deck.Kind, Revision: rev, Published: published, Title: c.Deck.Title, Count: len(c.Deck.Slides), Updated: time.Now().UnixMilli()}
 	for _, p := range c.Deck.Slides {
 		if p.Kind == "question" {
 			meta.Questions++
@@ -440,6 +453,19 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 	}
 	missing := apiError{404, "Страница не найдена."}
+	if private && len(parts) == 3 && r.Method == http.MethodDelete && slideID.MatchString(parts[1]) {
+		rev, err := strconv.Atoi(parts[2])
+		if err != nil || rev < 1 || strconv.Itoa(rev) != parts[2] {
+			return nil, missing
+		}
+		var in struct {
+			Base int `json:"base"`
+		}
+		if err := slideBody(w, r, &in); err != nil {
+			return nil, err
+		}
+		return s.removeRevision(parts[1], rev, in.Base, parts[0] == "editor-courses")
+	}
 	if parts[0] == "courses" || parts[0] == "editor-courses" {
 		return s.courseRequest(w, r, parts, private)
 	}
@@ -520,6 +546,48 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		v.Deck.Slides[i].Explanation = ""
 	}
 	return v, nil
+}
+
+// Compare the head observed in the history dialog under the same lock as
+// publication. Removing a historical snapshot never renumbers later files.
+func (s *slideStore) removeRevision(id string, rev, base int, course bool) (any, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dir := filepath.Join(s.dir, id)
+	var latest, published int
+	if course {
+		v, err := s.courseVersion(id, 0)
+		if err != nil {
+			return nil, err
+		}
+		dir, latest, published = s.courseDir(id), v.Revision, v.Published
+	} else {
+		v, err := s.read(id, 0)
+		if err != nil {
+			return nil, err
+		}
+		latest, published = v.Revision, v.Published
+	}
+	if base != latest {
+		return nil, apiError{409, "История изменилась. Откройте версии заново."}
+	}
+	if rev == latest || rev == published {
+		return nil, apiError{409, "Текущая и опубликованная версии защищены."}
+	}
+	if rev > latest {
+		return nil, apiError{404, "Версия не найдена."}
+	}
+	if err := os.Remove(versionPath(dir, rev)); err != nil {
+		if os.IsNotExist(err) {
+			return nil, apiError{404, "Версия не найдена."}
+		}
+		return nil, err
+	}
+	if parent, err := os.Open(dir); err == nil {
+		_ = parent.Sync()
+		_ = parent.Close()
+	}
+	return map[string]int{"deleted": rev}, nil
 }
 
 func writeVersion(dir, path string, v any) error {

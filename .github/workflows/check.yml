@@ -55,6 +55,7 @@ jobs:
         with:
           node-version: 24
       - run: docker compose -f compose.yaml -f compose.site.yaml -f compose.lessons.yaml config -q
+      - run: WAVE2D_DOMAIN=localhost docker compose -f compose.yaml -f compose.demo.yaml config -q
       - run: docker compose up -d --wait --wait-timeout 120 --build
       - run: node integration/smoke.mjs
       - run: node integration/classroom-check.mjs
@@ -69,7 +70,13 @@ jobs:
           WAVE2D_TEST_KEY="$key" node integration/classroom-check.mjs
           docker compose restart classroom
           docker compose up -d --wait --no-build --wait-timeout 60 classroom
-          WAVE2D_TEST_KEY="$key" npm --prefix web run test:classroom -- --browser=${{ matrix.browser }}
+          # Each suite starts with an empty set of temporary rooms. Keep the
+          # same ten-rooms/minute limit as an ordinary deployment.
+          authors='(editor|studio)\.spec\.ts'
+          WAVE2D_TEST_KEY="$key" npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep="$authors"
+          docker compose restart classroom
+          docker compose up -d --wait --no-build --wait-timeout 60 classroom
+          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep-invert="$authors"
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()

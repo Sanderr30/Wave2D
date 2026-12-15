@@ -100,7 +100,7 @@ test("a decoded QR opens the current question, reload never projects the key, an
   const name = "QR " + randomUUID().slice(0, 8);
   await host.setViewportSize({ width: 1024, height: 600 });
   await host.goto("./?from=teacher#author?template=practice/polarizers");
-  await field(host, "Название лекции").fill(name);
+  await field(host, "Название теста").fill(name);
   await expect(
     host.getByRole("combobox", { name: "Разбор самопроверки" }),
   ).toHaveValue("end");
@@ -124,8 +124,7 @@ test("a decoded QR opens the current question, reload never projects the key, an
   await btn(host, "Закрыть").click();
   await expect(btn(host, "Показать QR")).toBeInViewport();
   await btn(host, "Показать QR").click();
-  await expect(host.getByLabel("Вход по QR-коду")).toBeChecked();
-  await btn(host, "Открыть голосование").click();
+  await expect(btn(host, "Открыть голосование")).toHaveCount(0);
   const address = await scan(host);
   expect(address).toMatch(/#classroom\/[0-9A-F]{6}\/lecture$/);
   expect(address.split("#")[0]).toBe(baseURL);
@@ -180,6 +179,8 @@ test("a decoded QR opens the current question, reload never projects the key, an
         guest.locator(".quiz-explanation,.slide-result"),
       ).toHaveCount(0);
     }
+    await expect(btn(guest, "Проверить ответы")).toHaveCount(0);
+    await btn(guest, "Завершить тест").click();
     await btn(guest, "Проверить ответы").click();
     await expect(guest.getByRole("alert")).toContainText("Идёт голосование");
     await expect(guest.locator(".quiz-explanation,.slide-result")).toHaveCount(
@@ -221,12 +222,14 @@ test("use a lecture as a template, inspect older versions without restoring and 
   page,
 }) => {
   const name = "Атом " + randomUUID().slice(0, 7);
-  await page.goto("./#presentations");
+  await page.goto("./#author");
+  await btn(page, "Новая лекция").click();
+  await btn(page, "Общая физика").click();
   await page
-    .getByRole("link", { name: /Использовать шаблон «Магнитное поле»/ })
+    .getByRole("button", { name: /^Магнитное поле · Общая физика/ })
     .click();
   await expect(page).toHaveURL(/#author$/);
-  await expect(page.locator(".slide-mini")).toHaveCount(15);
+  await expect(page.locator(".slide-mini")).toHaveCount(16);
   await field(page, "Название лекции").fill(name);
   await btn(page, "Сохранить").click();
   await login(page);
@@ -258,7 +261,7 @@ test("use a lecture as a template, inspect older versions without restoring and 
   await expect(page.locator(".studio-state")).toHaveText("На сервере · v1");
   await page.reload();
   await expect(field(page, "Название лекции")).toHaveValue(name + " · v1");
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   const list = page
     .locator(".studio-lists section")
     .last()
@@ -293,13 +296,15 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
   await btn(page, "Лекции").click();
   await search.fill("шредингер уравнение");
   const result = page.locator(".resource-entry");
-  await expect(result).toHaveCount(1);
-  await result.click();
+  const schrodinger = result.filter({ hasText: "Общая физика" });
+  await expect(schrodinger).toHaveCount(1);
+  await schrodinger.click();
   await btn(page, "Поднять материал 2").click();
   await search.fill("");
   await btn(page, "Тесты").click();
-  const title = await result.first().locator("b").innerText();
-  await result.first().click();
+  const practice = result.filter({ hasText: "Третий поляризатор" }).last();
+  const title = await practice.locator("b").innerText();
+  await practice.click();
   await expect(list).toHaveCount(3);
   await expect(list.nth(1)).toContainText(deck);
   await expect(list.nth(2)).toContainText(title);
@@ -348,20 +353,28 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
     await student.goto(baseURL + "#course");
     await student.getByRole("link", { name: new RegExp(name) }).click();
     await expect(student).toHaveURL(url);
-    const items = student.locator(".course-order a");
-    await expect(items).toHaveCount(3);
+    const items = student.locator(".course-materials a");
+    await expect(items).toHaveCount(2);
     await expect(items.first()).toContainText("Уравнение Шрёдингера");
     await expect(items.nth(1)).toContainText(deck);
-    await expect(items.nth(2)).toContainText(title);
-    for (const i of [0, 1, 2]) {
+    for (const i of [0, 1]) {
       await items.nth(i).click();
+      await student.getByRole("link", { name: "Запустить" }).click();
       await expect(student.locator(".slide-paper")).toBeVisible();
-      await student
-        .locator(".studio-bar")
-        .getByRole("button", { name: "К курсу" })
-        .click();
+      await btn(student, i ? "К курсу" : "К плану").click();
+      if (!i) await student.getByRole("link", { name: "К программе" }).click();
       await expect(student).toHaveURL(url);
     }
+    const tests = student
+      .locator(".course-tabs a")
+      .filter({ hasText: "Тесты" });
+    await tests.click();
+    await expect(items).toHaveCount(1);
+    await expect(items).toContainText(title);
+    await items.first().click();
+    await expect(student.locator(".slide-paper")).toBeVisible();
+    await btn(student, "К курсу").click();
+    await expect(student).toHaveURL(url + "?tab=tests");
     await btn(page, "Убрать материал 3").click();
     await field(page, "Название курса").fill("Другое название " + suffix);
     await btn(page, "Сохранить").click();
@@ -372,7 +385,8 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
     await expect(
       student.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
-    await expect(items).toHaveCount(3);
+    await expect(items).toHaveCount(1);
+    await expect(items).toContainText(title);
     await btn(page, "Обновить публикацию").click();
     await expect(
       page.getByRole("link", { name: /Открыть курс · v3/ }),
@@ -488,4 +502,255 @@ test("two teachers changing a program can keep both versions without overwriting
   } finally {
     await other.close();
   }
+});
+
+test("an experiment belongs to a question through save, deletion of an older version and the scanned QR", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("./#author");
+  await page.getByRole("button", { name: /^Слайд 4\./ }).click();
+  await btn(page, "Опыт").click();
+  await expect(btn(page, "На этот слайд")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByLabel("Поиск опыта").fill("пружина");
+  await page
+    .locator(".model-card")
+    .filter({ hasText: "Гармонический осциллятор" })
+    .first()
+    .click();
+  await expect(page.locator(".slide-mini")).toHaveCount(4);
+  const exp = page.locator("[data-block=model]");
+  await exp.hover();
+  await btn(page, "Заполнить свободное место · Опыт").click();
+  await expect(exp).toHaveClass(/filled/);
+  const mass = page.getByRole("slider", { name: "Масса", exact: true });
+  await mass.fill("2");
+  await btn(page, "Сохранить").click();
+  await login(page);
+  const status = page.locator(".studio-state");
+  await expect(status).toHaveText("На сервере · v1");
+  await mass.fill("4");
+  await btn(page, "Сохранить").click();
+  await expect(status).toHaveText("На сервере · v2");
+  await page.reload();
+  await expect(exp).toHaveClass(/filled/);
+  await expect(mass).toHaveValue("4");
+  await btn(page, "Версии").click();
+  const list = page.locator("dialog .version-list button");
+  await expect(list).toHaveCount(2);
+  await expect(btn(page, "Удалить версию")).toHaveCount(0);
+  await list.last().click();
+  await btn(page, "Удалить версию").click();
+  await btn(page, "Отмена").click();
+  await expect(list).toHaveCount(2);
+  await btn(page, "Удалить версию").click();
+  await page.route("**/api/slides/editor/*/1", async (route) => {
+    if (route.request().method() === "DELETE") {
+      await route.fetch();
+      await route.abort("connectionreset");
+    } else await route.continue();
+  });
+  await btn(page, "Удалить навсегда").click();
+  await expect(list).toHaveCount(1);
+  await expect(list).toContainText("Версия 2");
+  await btn(page, "Закрыть").click();
+  await btn(page, "Показать QR").click();
+  const address = await scan(page);
+  const guest = await browser.newPage({
+    viewport: { width: 360, height: 740 },
+  });
+  try {
+    await guest.goto(address);
+    await btn(guest, "Участвовать").click();
+    const remote = guest.getByRole("slider", { name: "Масса", exact: true });
+    await expect(remote).toHaveValue("4");
+    await remote.fill("1");
+    await expect(guest.getByRole("radio")).toHaveCount(4);
+    await guest.getByRole("radio").first().check();
+    await btn(guest, "Отправить ответ").click();
+    await expect(guest.getByText("Ответ принят.")).toBeVisible();
+    await expect(page.locator(".vote-count")).toHaveText(["1", "0", "0", "0"]);
+    expect(
+      await guest
+        .locator("body")
+        .evaluate((el) => el.scrollWidth <= window.innerWidth + 1),
+    ).toBeTruthy();
+  } finally {
+    await guest.close();
+  }
+});
+
+test("creation keeps a new course selected through a template, reload, publication and grading", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const suffix = randomUUID().slice(0, 7);
+  const course = "Оптика " + suffix,
+    testName = "Контроль света " + suffix;
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("./#manage");
+  await login(page);
+  await btn(page, "Создать курс").click();
+  await field(page, "Название курса").fill(course);
+  await btn(page, "Лекции").click();
+  await page
+    .locator(".resource-entry")
+    .filter({ hasText: "Поляризация света и фазовые пластинки" })
+    .click();
+  await btn(page, "Опыты").click();
+  await page
+    .locator(".resource-entry")
+    .filter({ hasText: "Закон Малюса" })
+    .first()
+    .click();
+  await btn(page, "Новый тест").click();
+  const dialog = page.getByRole("dialog", { name: "Новый тест" });
+  await expect(dialog.getByRole("button", { name: course })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await dialog.getByRole("button", { name: "Все шаблоны" }).click();
+  await dialog.getByRole("textbox", { name: "Название теста" }).fill(testName);
+  await dialog
+    .getByRole("button", { name: /Третий поляризатор · Встроенный тест/ })
+    .click();
+  await expect(field(page, "Название теста")).toHaveValue(testName);
+  await page.reload();
+  await expect(field(page, "Название теста")).toHaveValue(testName);
+  await btn(page, "Публикация").click();
+  await btn(page, "Опубликовать").click();
+  await page.getByRole("link", { name: "Добавить в курс" }).click();
+  await expect(field(page, "Название курса")).toHaveValue(course);
+  await expect(page.locator(".course-sequence li")).toHaveCount(3);
+  await expect(page.locator(".course-sequence li").last()).toContainText(
+    testName,
+  );
+  await btn(page, "Опубликовать").click();
+  const link = page.getByRole("link", { name: /Открыть курс · v1/ });
+  await expect(link).toBeVisible();
+  const url = baseURL + (await link.getAttribute("href"))!;
+  const reader = await browser.newPage({
+    viewport: { width: 375, height: 720 },
+  });
+  try {
+    await reader.goto(url);
+    const tabs = reader.locator(".course-tabs a");
+    await expect(tabs).toHaveCount(3);
+    await tabs.nth(2).click();
+    await reader.locator(".course-materials a").click();
+    const polarization = reader.getByRole("slider", {
+      name: "Доля линейной поляризации",
+    });
+    await expect(reader.getByRole("heading", { level: 1 })).toHaveText(
+      "Закон Малюса",
+    );
+    const curve = reader.locator(".plot-wrap svg path[fill='none']").first();
+    const path = await curve.getAttribute("d");
+    await polarization.press("Home");
+    await expect(polarization).toHaveValue("0");
+    await expect(curve).not.toHaveAttribute("d", path!);
+    await reader.getByRole("link", { name: "К опытам курса" }).click();
+    await expect(reader).toHaveURL(url + "?tab=experiments");
+    await expect(tabs).toHaveCount(3);
+    await reader
+      .locator(".course-tabs")
+      .getByRole("link", { name: /^Тесты/ })
+      .click();
+    await expect(reader).toHaveURL(url + "?tab=tests");
+    await reader
+      .locator(".course-materials a")
+      .filter({ hasText: testName })
+      .click();
+    for (const [i, name] of ["Да, I / I₀ = 1/8", "I₀/2", "Ноль"].entries()) {
+      if (i) await btn(reader, "Далее").click();
+      await reader.getByRole("radio", { name, exact: true }).check();
+    }
+    await btn(reader, "Завершить тест").click();
+    await reader.reload();
+    await btn(reader, "Проверить ответы").click();
+    await expect(reader.getByText("Верно 3 из 3")).toBeVisible();
+    await btn(reader, "К курсу").click();
+    await expect(reader).toHaveURL(url + "?tab=tests");
+  } finally {
+    await reader.close();
+  }
+});
+
+test("mobile program filters keep other rows in place and only obsolete versions can be deleted", async ({
+  page,
+}) => {
+  const name = "Практикум " + randomUUID().slice(0, 7);
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("./#manage");
+  await login(page);
+  await btn(page, "Создать курс").click();
+  await field(page, "Название курса").fill(name);
+  const lib = page.getByRole("group", { name: "Показать в библиотеке" });
+  const filter = async (name: string) =>
+    lib.getByRole("button", { name, exact: true }).click();
+  const entries = page.locator(".resource-entry");
+  await filter("Опыты");
+  await entries.nth(0).click();
+  const lectures = entries.filter({ hasText: "Общая физика" });
+  await filter("Лекции");
+  await lectures.nth(0).click();
+  await filter("Опыты");
+  await entries.nth(1).click();
+  await filter("Лекции");
+  for (let i = 1; i < 7; i++) await lectures.nth(i).click();
+  await btn(page, "К программе").click();
+  const list = page.locator(".course-sequence li b");
+  await expect(list).toHaveCount(9);
+  const original = await list.allTextContents();
+  const group = page.getByRole("group", { name: "Состав курса" });
+  await btn(page, "Опубликовать").click();
+  await expect(
+    page.getByRole("link", { name: /Открыть курс · v1/ }),
+  ).toBeVisible();
+  await group.getByRole("button", { name: /Опыты/ }).click();
+  await expect(list).toHaveCount(2);
+  await btn(page, "Опустить материал 1").click();
+  await expect(list.first()).toHaveText(original[2]);
+  await group.getByRole("button", { name: "Все" }).click();
+  await expect(list).toHaveText([
+    original[2],
+    original[1],
+    original[0],
+    ...original.slice(3),
+  ]);
+  await btn(page, "Сохранить").click();
+  await expect(btn(page, "Сохранить")).toBeDisabled();
+  await field(page, "Название курса").fill(name + " — дополнение");
+  await btn(page, "Сохранить").click();
+  await expect(btn(page, "Сохранить")).toBeDisabled();
+  const bar = page.locator(".course-actions");
+  expect(await bar.evaluate((el) => el.clientHeight)).toBeLessThan(122);
+  expect(
+    await bar.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await btn(page, "Версии").click();
+  const versions = page.locator(".version-list button");
+  await expect(versions).toHaveCount(3);
+  await expect(btn(page, "Удалить версию")).toHaveCount(0);
+  await versions.last().click();
+  await expect(btn(page, "Удалить версию")).toHaveCount(0);
+  await expect(page.locator(".version-preview li").first()).toHaveText(
+    original[0],
+  );
+  await versions.nth(1).click();
+  await expect(page.locator(".version-preview li").first()).toHaveText(
+    original[2],
+  );
+  await btn(page, "Удалить версию").click();
+  await btn(page, "Удалить навсегда").click();
+  await expect(versions).toHaveCount(2);
+  await btn(page, "Закрыть").click();
+  await btn(page, "Версии").click();
+  await expect(versions).toHaveCount(2);
+  await expect(versions.first()).toContainText("Версия 3");
+  await expect(versions.last()).toContainText("Версия 1 · опубликована");
 });

@@ -1,12 +1,18 @@
+import { AccountButton } from "../HostTools";
 import { matchTerms } from "../course";
 import { CopyLink, sharedLink } from "../CopyLink";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Access, Stamp } from "./Dialogs";
+import { Access, Stamp, RevisionDelete } from "./Dialogs";
 import { Icon, Modal } from "./Visuals";
 import { validId, type Meta, type SaveMode } from "./deck";
 import { slidesAPI, editorKey, rememberEditor, SlideError } from "./storage";
 import { uniqueId } from "../id";
 import {
+  allCourses,
+  sectionOf,
+  courseHref,
+  atomicId,
+  generalId,
   arrangeCourse,
   catalog,
   itemKey,
@@ -39,7 +45,7 @@ function restored(d: CourseDraft, current?: Course) {
   }
   return d;
 }
-export function Manage({ add }: { add?: string }) {
+export function Manage({ add, target }: { add?: string; target?: string }) {
   const [credential, login] = useState(editorKey);
   const [error, warn] = useState("");
   const [refresh, load] = useState(0);
@@ -60,7 +66,7 @@ export function Manage({ add }: { add?: string }) {
       slidesAPI<Course[]>("editor-courses", credential),
     ])
       .then(([decks, courses]) => {
-        if (live) set({ decks, courses });
+        if (live) set({ decks, courses: allCourses(courses) });
       })
       .catch((e) => {
         if (live) {
@@ -106,11 +112,21 @@ export function Manage({ add }: { add?: string }) {
     }
     choose({ draft: next, local: changed });
   }
+  const routed = useRef(false);
+  useEffect(() => {
+    if (!list || !target || routed.current) return;
+    routed.current = true;
+    const cached = local.drafts.find((c) => c.id === target);
+    const course = list.courses.find((c) => c.id === target);
+    if (cached) edit(cached, true);
+    else if (course && !course.damaged) edit(newCourse(course));
+    else warn("Курс не найден. Выберите курс из списка.");
+  }, [list, target]);
   function done() {
     choose(undefined);
     set(undefined);
     load((x) => x + 1);
-    if (add) location.hash = "manage";
+    if (add || target) location.hash = "manage";
   }
   if (entry && list)
     return (
@@ -152,6 +168,7 @@ export function Manage({ add }: { add?: string }) {
             Выйти
           </button>
         )}
+        <AccountButton />
       </header>
       <div className="manager-list">
         {!credential ? (
@@ -220,7 +237,12 @@ export function Manage({ add }: { add?: string }) {
                     </button>
                     <button
                       className="studio-icon-btn"
-                      title="Удалить локальную копию"
+                      disabled={!!d.pending}
+                      title={
+                        d.pending
+                          ? "Сначала проверьте сохранение"
+                          : "Удалить локальную копию"
+                      }
                       aria-label={"Удалить локальную копию «" + d.title + "»"}
                       onClick={() => {
                         if (!confirm("Удалить черновик с этого устройства?"))
@@ -241,7 +263,7 @@ export function Manage({ add }: { add?: string }) {
             )}
             {list.courses.length > 0 ? (
               <section>
-                <h2>На сервере</h2>
+                <h2>Курсы</h2>
                 {list.courses.map((c) => (
                   <button
                     key={c.id}
@@ -252,18 +274,20 @@ export function Manage({ add }: { add?: string }) {
                   >
                     <b>{c.title}</b>
                     <span>
-                      {c.damaged
-                        ? "Открыть копию v" + c.revision
-                        : c.published
-                          ? "Опубликована v" + c.published
-                          : "Черновик"}{" "}
-                      · {c.items.length} мат.
+                      {!c.revision
+                        ? "Встроенный курс"
+                        : c.damaged
+                          ? "Открыть копию v" + c.revision
+                          : c.published
+                            ? "Опубликован v" + c.published
+                            : "Черновик"}{" "}
+                      · {c.items.length}
                     </span>
                   </button>
                 ))}
               </section>
             ) : (
-              <p className="subtle">Соберите курс из презентаций и тестов.</p>
+              <p className="subtle">Добавьте в курс лекции, тесты и опыты.</p>
             )}
           </>
         )}
@@ -301,15 +325,44 @@ function CourseBuilder({
   const [conflict, block] = useState(false);
   const [search, query] = useState("");
   const [kind, pick] = useState("");
+  const [program, filterProgram] = useState("");
+  const programTop = useRef<HTMLElement>(null);
+  const libraryTop = useRef<HTMLElement>(null);
   const lock = useRef(false);
   const builder = useRef<HTMLDivElement>(null);
   const lookup = new Map(resources.map((r) => [itemKey(r), r]));
   const included = new Set(draft.items.map(itemKey));
   const match = matchTerms(search);
   const matches = resources.filter(
-    (r) => (!kind || r.kind === kind) && match(r.title + " " + r.description),
+    (r) =>
+      (!kind ||
+        (kind === "deck" ? r.kind === "deck" : sectionOf(r) === kind)) &&
+      match(r.title + " " + r.description),
   );
-  const publicUrl = "#course/" + draft.id;
+  const numbered = draft.items.map((it, i) => ({
+    it,
+    i,
+    r: lookup.get(itemKey(it)),
+  }));
+  const sections = [
+    ["lectures", "Лекции"],
+    ["tests", "Тесты"],
+    ["experiments", "Опыты"],
+  ] as const;
+  const tabs = sections
+    .map(([key, label]) => ({
+      key,
+      label,
+      count: numbered.filter(({ r }) => r && sectionOf(r) === key).length,
+    }))
+    .filter((t) => t.count);
+  const showTabs = numbered.length > 8 && tabs.length > 1;
+  const activeSection =
+    showTabs && tabs.some((t) => t.key === program) ? program : "";
+  const visible = activeSection
+    ? numbered.filter(({ r }) => r && sectionOf(r) === activeSection)
+    : numbered;
+  const publicUrl = courseHref(draft.id);
   const missing = draft.items.some((it) => !lookup.get(itemKey(it))?.available);
   // The publish and save buttons stay pinned while the library scrolls.
   // Reveal the new public link or the recovery action, even on a phone.
@@ -450,16 +503,20 @@ function CourseBuilder({
                   : "На устройстве"
                 : draft.revision
                   ? "На сервере · v" + draft.revision
-                  : "Новый курс")}
+                  : draft.id === atomicId || draft.id === generalId
+                    ? "Встроенный курс"
+                    : "Новый курс")}
         </span>
         {draft.revision > 0 && (
           <button
-            className="studio-link"
+            className="studio-link course-history"
+            aria-label="Версии"
+            title="Версии"
             disabled={busy || !credential}
             onClick={() => browse(true)}
           >
             <Icon name="history" />
-            Версии
+            <span>Версии</span>
           </button>
         )}
         <div className="studio-primary">
@@ -493,6 +550,7 @@ function CourseBuilder({
             {draft.published ? "Обновить публикацию" : "Опубликовать"}
           </button>
         </div>
+        <AccountButton locked={busy || (dirty && !!disk)} />
       </header>
       {!credential && <Access close={leave} enter={login} />}
       {history && (
@@ -571,12 +629,48 @@ function CourseBuilder({
           </div>
         )}
         <div className="course-columns">
-          <section>
-            <h2>Программа · {draft.items.length}</h2>
+          <section ref={programTop} aria-label="Программа курса">
+            <div className="builder-heading">
+              <h2>Программа · {draft.items.length}</h2>
+              <button
+                type="button"
+                className="studio-link course-jump"
+                onClick={() =>
+                  libraryTop.current?.scrollIntoView({ block: "start" })
+                }
+              >
+                К библиотеке <Icon name="down" />
+              </button>
+            </div>
+            {showTabs && (
+              <div
+                className="model-filters"
+                role="group"
+                aria-label="Состав курса"
+              >
+                <button
+                  type="button"
+                  className="studio-btn"
+                  aria-pressed={!activeSection}
+                  onClick={() => filterProgram("")}
+                >
+                  Все
+                </button>
+                {tabs.map(({ label, key, count }) => (
+                  <button
+                    type="button"
+                    key={key}
+                    className="studio-btn"
+                    aria-pressed={activeSection === key}
+                    onClick={() => filterProgram(key)}
+                  >
+                    {label} · {count}
+                  </button>
+                ))}
+              </div>
+            )}
             {!draft.items.length && (
-              <p className="empty-course">
-                Выберите презентации и тесты в библиотеке.
-              </p>
+              <p className="empty-course">Выберите материалы в библиотеке.</p>
             )}
             {missing && (
               <p className="slide-error">
@@ -584,31 +678,42 @@ function CourseBuilder({
               </p>
             )}
             <ol className="course-sequence">
-              {draft.items.map((it, i) => {
-                const r = lookup.get(itemKey(it));
+              {visible.map(({ it, i, r }, row) => {
                 return (
                   <li key={itemKey(it)}>
-                    <span>{i + 1}</span>
+                    <span>{row + 1}</span>
                     <div>
                       <b>{r?.title || "Материал недоступен"}</b>
                       <small>{r?.description}</small>
                     </div>
                     <button
                       className="studio-icon-btn"
-                      disabled={busy || !i}
-                      aria-label={"Поднять материал " + (i + 1)}
+                      disabled={busy || !row}
+                      aria-label={"Поднять материал " + (row + 1)}
                       onClick={() =>
-                        change({ items: arrangeCourse(draft.items, i, i - 1) })
+                        change({
+                          items: arrangeCourse(
+                            draft.items,
+                            i,
+                            visible[row - 1].i,
+                          ),
+                        })
                       }
                     >
                       <Icon name="up" />
                     </button>
                     <button
                       className="studio-icon-btn"
-                      disabled={busy || i === draft.items.length - 1}
-                      aria-label={"Опустить материал " + (i + 1)}
+                      disabled={busy || row === visible.length - 1}
+                      aria-label={"Опустить материал " + (row + 1)}
                       onClick={() =>
-                        change({ items: arrangeCourse(draft.items, i, i + 1) })
+                        change({
+                          items: arrangeCourse(
+                            draft.items,
+                            i,
+                            visible[row + 1].i,
+                          ),
+                        })
                       }
                     >
                       <Icon name="down" />
@@ -616,7 +721,7 @@ function CourseBuilder({
                     <button
                       className="studio-icon-btn"
                       disabled={busy}
-                      aria-label={"Убрать материал " + (i + 1)}
+                      aria-label={"Убрать материал " + (row + 1)}
                       onClick={() =>
                         change({ items: draft.items.filter((_, k) => k !== i) })
                       }
@@ -628,8 +733,43 @@ function CourseBuilder({
               })}
             </ol>
           </section>
-          <section>
-            <h2>Библиотека</h2>
+          <section ref={libraryTop} aria-label="Библиотека материалов">
+            <button
+              type="button"
+              className="studio-link course-jump"
+              onClick={() =>
+                programTop.current?.scrollIntoView({ block: "start" })
+              }
+            >
+              К программе <Icon name="up" />
+            </button>
+            <div className="builder-library-head">
+              <h2>Библиотека</h2>
+              <div>
+                {(["lecture", "test"] as const).map((type) => (
+                  <button
+                    type="button"
+                    className="studio-btn"
+                    key={type}
+                    disabled={busy || (dirty && disk) || !draft.title.trim()}
+                    onClick={() => {
+                      if (
+                        !draft.revision &&
+                        !dirty &&
+                        !draft.items.length &&
+                        volatileCourse(record(draft))
+                      )
+                        return;
+                      location.hash =
+                        "author?new=" + type + "&course=" + draft.id;
+                    }}
+                  >
+                    <Icon name="plus" />
+                    {type === "test" ? "Новый тест" : "Новая лекция"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
               type="search"
               className="studio-input"
@@ -638,12 +778,17 @@ function CourseBuilder({
               value={search}
               onChange={(e) => query(e.target.value)}
             />
-            <div className="model-filters">
+            <div
+              className="model-filters"
+              role="group"
+              aria-label="Показать в библиотеке"
+            >
               {[
                 ["", "Все"],
                 ["deck", "Мои"],
-                ["lecture", "Лекции"],
-                ["practice", "Тесты"],
+                ["lectures", "Лекции"],
+                ["tests", "Тесты"],
+                ["experiments", "Опыты"],
               ].map(([value, label]) => (
                 <button
                   className="studio-btn"
@@ -769,6 +914,19 @@ function ProgramHistory({
               >
                 Открыть копию
               </button>
+              {list?.[0] && (
+                <RevisionDelete
+                  key={active.revision}
+                  path={"editor-courses/" + draft.id}
+                  credential={credential}
+                  head={list[0]}
+                  revision={active.revision}
+                  removed={() => {
+                    set(list.filter((v) => v.revision !== active.revision));
+                    select(0);
+                  }}
+                />
+              )}
             </div>
             {!canRestore && (
               <p>Перед восстановлением сохраните текущие изменения.</p>

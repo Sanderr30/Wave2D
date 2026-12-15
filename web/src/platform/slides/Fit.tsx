@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   useLayoutEffect,
   useRef,
@@ -113,9 +114,11 @@ export function ScaledSheet({
 export function Screen({
   children,
   review = false,
+  toolbar,
 }: {
   children: ReactNode;
   review?: boolean;
+  toolbar: HTMLElement | null;
 }) {
   const stage = useRef<HTMLDivElement>(null),
     sheet = useRef<HTMLDivElement>(null);
@@ -136,26 +139,32 @@ export function Screen({
           {children}
         </ScaledSheet>
       </div>
-      {!review && (auto > fit + 0.01 || showAll) && (
-        <button
-          aria-label={showAll ? "Читать крупнее" : "Весь слайд"}
-          title={showAll ? "Читать крупнее" : "Весь слайд"}
-          className="studio-icon-btn fit-screen"
-          onClick={() => change((v) => !v)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            width="18"
-            height="18"
-            aria-hidden="true"
+      {toolbar &&
+        !review &&
+        (auto > fit + 0.01 || showAll) &&
+        createPortal(
+          <button
+            aria-label={showAll ? "Читать крупнее" : "Весь слайд"}
+            title={showAll ? "Читать крупнее" : "Весь слайд"}
+            className="studio-icon-btn fit-screen"
+            onClick={() => change((v) => !v)}
           >
-            <path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M8 9h8v6H8z" />
-          </svg>
-        </button>
-      )}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              width="18"
+              height="18"
+              aria-hidden="true"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6M6.5 10h7" />
+              {showAll && <path d="M10 6.5v7" />}
+            </svg>
+          </button>,
+          toolbar,
+        )}
     </div>
   );
 }

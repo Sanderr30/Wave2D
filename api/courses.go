@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-// A course links to a lecture, a built-in exercise, or the current public
+// A course links to a lecture, a built-in exercise or experiment, or the current public
 // revision of a deck. It never contains a second copy of the answer keys.
 type courseItem struct {
 	Kind string `json:"kind"`
@@ -153,10 +153,10 @@ func (s *slideStore) saveCourse(id string, in courseChange) (courseVersion, erro
 		if it.Kind == "deck" {
 			if in.Mode == "publish" {
 				if _, err := s.public(it.ID); err != nil {
-					return current, apiError{400, "Сначала опубликуйте все лекции курса."}
+					return current, apiError{400, "Сначала опубликуйте все материалы курса."}
 				}
 			} else if _, err := s.read(it.ID, 0); err != nil {
-				return current, apiError{400, "Лекция не найдена в библиотеке."}
+				return current, apiError{400, "Материал не найден в библиотеке."}
 			}
 		} else if !s.builtins[k] {
 			return current, apiError{400, "Неизвестный материал курса."}

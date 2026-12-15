@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Icon } from "./Visuals";
-import { adjust, arrange, positions, removeBlock } from "./blocks";
+import { adjust, arrange, positions, removeBlock, fillBlock } from "./blocks";
 import type { Slide, Layout } from "./deck";
 
 export type ContentBlock = {
@@ -213,6 +213,7 @@ export function BlockPlane({
             className={
               "slide-block" +
               (b ? " placed" : "") +
+              (b?.h ? " filled" : "") +
               (selected === id ? " selected" : "")
             }
             style={
@@ -221,6 +222,7 @@ export function BlockPlane({
                     left: b.x / 10 + "%",
                     top: "calc(" + b.y / 10 + "cqw + var(--shift, 0px))",
                     width: b.w / 10 + "%",
+                    minHeight: b.h ? b.h / 10 + "cqw" : undefined,
                   }
                 : undefined
             }
@@ -254,6 +256,17 @@ export function BlockPlane({
               >
                 {handle(block)}
                 {handle(block, true)}
+                <button
+                  type="button"
+                  className="studio-icon-btn"
+                  title="Заполнить свободное место"
+                  aria-label={"Заполнить свободное место · " + name}
+                  onClick={() =>
+                    change({ layout: fillBlock(ref.current!, id, layout) })
+                  }
+                >
+                  <Icon name="screen" />
+                </button>
                 {!block.required && (
                   <button
                     className="studio-icon-btn delete-block"

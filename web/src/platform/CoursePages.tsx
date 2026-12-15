@@ -1,197 +1,222 @@
-import { PresentationLaunch } from "./LecturePoll";
+import type { ReactNode } from "react";
 import { sourceFigures } from "./sourceRefinements";
 import { SourceFigure } from "./SourceFigure";
 import { course } from "./course";
-import { modules, syllabus, sourceHref } from "./syllabus";
-import { CourseIndex } from "./slides/CourseIndex";
+import { syllabus, sourceHref } from "./syllabus";
+import { Mark } from "./Mark";
+import { builtInDeck } from "./slides/templates";
+import { type Version, validId } from "./slides/deck";
+import { atomicId, generalId, courseHref, fromCourse } from "./slides/courses";
+import { CourseArt, slideCount } from "./slides/CourseArt";
+import { usePublic } from "./slides/publicData";
+import { slideLabel } from "./slides/SlidePicker";
 
-export function Program({
-  completed,
-  selectedModule,
+function Plan({
+  title,
+  description,
+  outline,
+  total,
+  start,
+  actions,
+  courseId,
+  number,
 }: {
-  completed: number[];
-  selectedModule: number;
+  title: string;
+  description?: string;
+  outline: string[];
+  total: number;
+  start: string;
+  actions?: ReactNode;
+  courseId?: string;
+  number?: number;
 }) {
-  const showAll = !modules[selectedModule - 1];
   return (
-    <CourseIndex skip={!showAll}>
-      <h1>{showAll ? "Атомная физика" : modules[selectedModule - 1].title}</h1>
-      <p className="page-description">
-        Порядок тем из лекций вашего курса. Откройте материал занятия или
-        перейдите к связанному интерактивному разбору.
-      </p>
-      <nav className="roadmap-legend" aria-label="Обозначения программы">
-        {!showAll && <a href="#program">Показать всю программу</a>}
-        <span>
-          <i className="ready-dot" /> Есть интерактивный разбор
-        </span>
-        <span>
-          <i /> Пока только план занятия
-        </span>
-        <a href="#topics">Все интерактивные темы</a>
-      </nav>
-      <div className="course-roadmap">
-        {modules.map(
-          (m, i) =>
-            (showAll || selectedModule === i + 1) && (
-              <section className="roadmap-module" key={m.title}>
-                <div className="module-station" aria-hidden="true">
-                  {i + 1}
-                </div>
-                <header>
-                  <p className="eyebrow">РАЗДЕЛ {i + 1}</p>
-                  <h2>{m.title}</h2>
-                  <p>{m.description}</p>
-                </header>
-                <div className="roadmap-lessons">
-                  {syllabus
-                    .filter((s) => s.module === i)
-                    .map((s) => {
-                      const done =
-                        s.topics.length > 0 &&
-                        s.topics.every((t) => completed.includes(t));
-                      return (
-                        <a
-                          key={s.id}
-                          className={`roadmap-lesson ${s.topics.length ? "has-interactive" : "source-only"}`}
-                          href={`#materials/${s.id}`}
-                        >
-                          <span className="roadmap-number">
-                            {String(s.id).padStart(2, "0")}
-                          </span>
-                          <div>
-                            <span className="roadmap-kicker">
-                              Лекция {s.id}
-                            </span>
-                            <h3>{s.title}</h3>
-                            <p>{s.outline.join(" · ")}</p>
-                            <span className="roadmap-status">
-                              {done
-                                ? "Связанные темы отмечены изученными"
-                                : s.topics.length
-                                  ? "План занятия и интерактив"
-                                  : "План занятия"}
-                            </span>
-                          </div>
-                        </a>
-                      );
-                    })}
-                </div>
-              </section>
-            ),
-        )}
+    <article className="lecture-plan">
+      <div className="course-trail">
+        <a href={courseId ? courseHref(courseId) : "#course"}>
+          <Mark name="chevron" />
+          {courseId ? "К программе" : "К курсам"}
+        </a>
       </div>
-      <p className="quiet-note">
-        Отметки относятся к просмотру интерактивных тем и не являются оценкой
-        знаний. Магнетизм и общие колебания доступны в дополнительных темах.
-      </p>
-    </CourseIndex>
+      <div className="lecture-intro">
+        <div>
+          <p>
+            {number ? "Лекция " + number + " · " : ""}
+            {slideCount(total)}
+          </p>
+          <h1>{title}</h1>
+          {description && <p className="lecture-description">{description}</p>}
+          <a className="button primary launch-lecture" href={start}>
+            <Mark name="play" />
+            Запустить
+          </a>
+        </div>
+        <CourseArt id={courseId ?? title} />
+      </div>
+      <section className="outline">
+        <h2>План лекции</h2>
+        <ol>
+          {outline.map((line, i) => (
+            <li key={i}>
+              <span>{String(i + 1).padStart(2, "0")}</span>
+              {line}
+            </li>
+          ))}
+        </ol>
+      </section>
+      {actions && <div className="plan-actions">{actions}</div>}
+    </article>
   );
 }
-export function SourceLesson({ id }: { id: number }) {
+
+export function LecturePlan({
+  id,
+  atomic = false,
+  actions,
+}: {
+  id: number;
+  atomic?: boolean;
+  actions?: ReactNode;
+}) {
   const source = syllabus.find((s) => s.id === id);
-  if (!source)
-    return (
-      <>
-        <h1>Материал не найден</h1>
-        <a href="#program">Программа курса</a>
-      </>
-    );
+  const lesson = course.find((s) => s.id === id);
+  const key = atomic ? "atomic-" + id : String(id);
+  const deck = builtInDeck(key);
+  if (!source || !lesson || !deck) return <Missing />;
+  const from = fromCourse();
+  const context = from ? "?course=" + from : "";
   return (
-    <>
-      <div className="page-eyebrow">
-        <a href="#program">Программа курса</a>
-        <span>/</span>
-        <span>Лекция {id}</span>
-      </div>
-      <h1>{source.title}</h1>
-      <p className="page-description">
-        Темы занятия по программе атомной физики.
-      </p>
-      <div className="source-lesson-layout">
-        <section className="source-outline">
-          <h2>На этом занятии</h2>
-          <ol>
-            {source.outline.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ol>
-        </section>
-        <section className="source-related">
-          <h2>Разобрать на модели</h2>
-          {source.topics.length ? (
-            source.topics.map((id) => {
-              const topic = course.find((l) => l.id === id)!;
-              return (
-                <div key={id}>
-                  <h3>{topic.title}</h3>
-                  <p>{topic.summary}</p>
-                  <div className="button-row">
-                    <a className="button" href={`#lecture/${id}`}>
-                      Открыть тему
-                    </a>
-                    <PresentationLaunch id={id} />
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <p>Интерактивный разбор для этого занятия пока не добавлен.</p>
-          )}
-        </section>
-      </div>
-      {Object.values(sourceFigures)
-        .flat()
-        .filter((f) => f.lecture === id)
-        .map((f) => (
-          <SourceFigure key={f.page} {...f} />
-        ))}
-      {id === 12 && (
-        <SourceFigure
-          lecture={12}
-          page={16}
-          caption="Схемы подготовки двух состояний Белла из исходной лекции."
-        />
-      )}
-      {id === 16 && (
-        <SourceFigure
-          lecture={16}
-          page={6}
-          caption="Диффузия, пространственный заряд и электрическое поле p–n-перехода."
-        />
-      )}
-      <div className="lesson-end">
-        {id > 1 && (
-          <a className="button" href={`#materials/${id - 1}`}>
-            Предыдущая лекция
-          </a>
-        )}
-        {id < 16 && (
-          <a className="button" href={`#materials/${id + 1}`}>
-            Следующая лекция
-          </a>
-        )}
-      </div>
-    </>
+    <Plan
+      title={deck.title}
+      number={!from || from === atomicId || from === generalId ? id : undefined}
+      total={deck.slides.length}
+      start={"#show/" + key + "/0" + context}
+      courseId={from ?? (atomic ? atomicId : generalId)}
+      description={atomic ? undefined : lesson.summary}
+      outline={atomic ? source.outline : lesson.sections.map((s) => s.title)}
+      actions={
+        atomic ? undefined : (
+          <>
+            <a
+              href={
+                "#lecture/" + id + "?read=1" + (from ? "&course=" + from : "")
+              }
+            >
+              <Mark name="book" />
+              Конспект
+            </a>
+            {actions}
+          </>
+        )
+      }
+    />
   );
 }
+function Missing() {
+  return (
+    <div className="empty-state">
+      <h1>Лекция не найдена</h1>
+      <a href="#course">К курсам</a>
+    </div>
+  );
+}
+export function PublishedPlan({ id }: { id: string }) {
+  const { data: v, error } = usePublic<Version>(
+    validId.test(id) ? "public/" + id : undefined,
+  );
+  if (error || !validId.test(id)) return <Missing />;
+  if (!v) return <p role="status">Загрузка лекции…</p>;
+  const from = fromCourse();
+  const outline = v.deck.slides
+    .filter((s) => s.kind !== "cover")
+    .map(slideLabel);
+  return (
+    <Plan
+      title={v.deck.title}
+      outline={outline.length ? outline : [v.deck.title]}
+      total={v.count}
+      start={"#deck/" + id + (from ? "?course=" + from : "")}
+      courseId={from}
+    />
+  );
+}
+const references = [
+  [
+    "Кванты и тепловое излучение",
+    "https://openstax.org/books/university-physics-volume-3/pages/6-1-blackbody-radiation",
+  ],
+  [
+    "Фотоэффект",
+    "https://openstax.org/books/university-physics-volume-3/pages/6-2-photoelectric-effect",
+  ],
+  [
+    "Комптоновское рассеяние",
+    "https://openstax.org/books/university-physics-volume-3/pages/6-3-the-compton-effect",
+  ],
+  [
+    "Волны де Бройля",
+    "https://openstax.org/books/university-physics-volume-3/pages/6-5-de-broglies-matter-waves",
+  ],
+  [
+    "Спин электрона",
+    "https://openstax.org/books/university-physics-volume-3/pages/8-3-electron-spin",
+  ],
+  [
+    "Измерения кубита",
+    "https://quantum.cloud.ibm.com/learning/en/modules/quantum-mechanics/superposition-with-qiskit",
+  ],
+  [
+    "Корреляции пары кубитов",
+    "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/entanglement-in-action/chsh-game",
+  ],
+  [
+    "Квантовая телепортация",
+    "https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/entanglement-in-action/quantum-teleportation",
+  ],
+  [
+    "Потенциал Морзе",
+    "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/Quantum_Mechanics__in_Chemistry_%28Simons_and_Nichols%29/03%3A_Nuclear_Motion/3.07%3A_The_Morse_Oscillator",
+  ],
+  [
+    "Молекулярные спектры",
+    "https://openstax.org/books/university-physics-volume-3/pages/9-2-molecular-spectra",
+  ],
+  [
+    "Квантовая статистика",
+    "https://phys.libretexts.org/Bookshelves/Thermodynamics_and_Statistical_Mechanics/Essential_Graduate_Physics_-_Statistical_Mechanics_%28Likharev%29/02%3A_Principles_of_Physical_Statistics/2.08%3A_Systems_of_independent_particles",
+  ],
+  [
+    "Зонная теория",
+    "https://openstax.org/books/university-physics-volume-3/pages/9-5-band-theory-of-solids",
+  ],
+  [
+    "Легирование",
+    "https://openstax.org/books/university-physics-volume-3/pages/9-6-semiconductors-and-doping",
+  ],
+  [
+    "Полупроводниковые приборы",
+    "https://openstax.org/books/university-physics-volume-3/pages/9-7-semiconductor-devices",
+  ],
+];
 export function Credits() {
+  const figures = [
+    ...Object.values(sourceFigures).flat(),
+    { lecture: 12, page: 16, caption: "Подготовка состояний Белла" },
+    {
+      lecture: 16,
+      page: 6,
+      caption: "Диффузия, пространственный заряд и поле p–n-перехода",
+    },
+  ];
   return (
     <>
-      <p className="eyebrow">ИСТОЧНИКИ И АВТОРСТВО</p>
-      <h1>На чём основан курс</h1>
+      <h1>Источники и авторство</h1>
       <section className="credits-block">
-        <h2>Лекции по атомной физике</h2>
+        <h2>Атомная физика</h2>
         <p>
-          Основной комплект — 16 PDF-лекций, предоставленных командой проекта.
-          Дорожная карта следует их порядку. Авторы исходных текстов, рисунков и
-          фотографий сохраняют авторство; Wave2D — отдельная интерактивная
-          адаптация.
-        </p>
-        <p>
-          Полные сведения об авторах и условиях распространения в переданном
-          комплекте не указаны. Имя в метаданных PDF не считается подтверждённой
-          подписью автора.
+          Порядок тем взят из 16 лекций, предоставленных командой проекта.
+          Веб-версии сокращены и дополнены опытами. Сведения об авторстве
+          исходных материалов указаны в комплекте не полностью.
         </p>
         <div className="source-register">
           {syllabus.map((s) => (
@@ -204,18 +229,30 @@ export function Credits() {
         </div>
       </section>
       <section className="credits-block">
-        <h2>Дополнительные источники</h2>
-        <p>
-          При подготовке интерактивных тем использовали OpenStax University
-          Physics и конспект курса физики ИТМО.
-        </p>
+        <h2>Иллюстрации из лекций</h2>
+        {figures.map((f) => (
+          <SourceFigure key={f.lecture + "-" + f.page} {...f} />
+        ))}
       </section>
       <section className="credits-block">
-        <h2>Работа команды Wave2D</h2>
+        <h2>Литература</h2>
         <p>
-          Структура сайта, сценарии показа, интерактивные модели, оформление,
-          задания и проверки расчётов. Заимствованные фрагменты слайдов
-          подписаны с указанием номера лекции и страницы.
+          Конспект курса физики ИТМО, OpenStax University Physics, IBM Quantum
+          Learning и LibreTexts.
+        </p>
+        <div className="reference-sources">
+          {references.map(([label, href]) => (
+            <a key={href} href={href} target="_blank" rel="noreferrer">
+              {label} ↗
+            </a>
+          ))}
+        </div>
+      </section>
+      <section className="credits-block">
+        <h2>Wave2D</h2>
+        <p>
+          Команда проекта разработала редактор, сценарии показа, симуляции,
+          задания и проверки расчётов.
         </p>
       </section>
     </>

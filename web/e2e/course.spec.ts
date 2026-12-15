@@ -5,16 +5,20 @@ test("roadmap opens the original lecture outline without a direct presentation d
   request,
 }) => {
   await page.goto("/#program");
-  await expect(page.locator(".roadmap-lesson")).toHaveCount(16);
-  await page.locator('a[href="#materials/1"]').click();
+  await expect(page.locator(".course-materials .lectures")).toHaveCount(16);
+  await page.locator('a[href^="#materials/1?"]').click();
   await expect(
     page.getByRole("heading", {
       name: "Поляризация света и фазовые пластинки",
     }),
   ).toBeVisible();
   await expect(page.locator('main a[href$=".pdf"]')).toHaveCount(0);
-  await page.locator(".source-figure summary").click();
-  await expect(page.locator(".source-figure img")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Запустить" })).toHaveCount(1);
+  await expect(page.locator(".source-figure")).toHaveCount(0);
+  await expect(page.locator(".outline li").first()).toBeVisible();
+  await page.goto("/#credits");
+  await page.locator(".source-figure summary").first().click();
+  await expect(page.locator(".source-figure img").first()).toBeVisible();
   const old = await request.get("/sources/lecture-01.pdf");
   expect(old.headers()["content-type"]).not.toContain("application/pdf");
 });
@@ -24,13 +28,21 @@ test("home and main navigation no longer have a standalone room section", async 
 }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Интерактивная физика" }),
+    page.getByRole("heading", { name: "Курсы", level: 1 }),
   ).toBeVisible();
   await expect(page.locator('a[href="#classroom"]')).toHaveCount(0);
-  await expect(page.getByRole("button",{name:/Найти в курсе/})).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Найти в курсе/ })).toHaveCount(
+    1,
+  );
   await expect(page.locator("nav a[href='#reference']")).toHaveCount(0);
+  await expect(page.locator(".course-tile")).toHaveCount(2);
+  await expect(
+    page.locator(".course-tile").getByText("Программа курса"),
+  ).toHaveCount(2);
+  await expect(page.locator("nav a[href='#presentations']")).toHaveCount(0);
   await page
-    .getByRole("link", { name: "Программа курса", exact: true })
+    .locator(".course-tile")
+    .filter({ hasText: "Атомная физика" })
     .click();
   await expect(page).toHaveURL(/#program$/);
 });
@@ -40,18 +52,19 @@ test("self-check grades a complete attempt and resets both explanations and choi
 }) => {
   await page.goto("/#practice/polarizers");
   const submit = page.getByRole("button", { name: "Проверить ответы" });
-  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveCount(0);
   await page.locator('input[name="predict"][value="0"]').check();
-  await page.getByRole("button",{name:"Далее"}).click();
+  await page.getByRole("button", { name: "Далее" }).click();
   await page.locator('input[name="first"][value="0"]').check();
-  await page.getByRole("button",{name:"Далее"}).click();
+  await page.getByRole("button", { name: "Далее" }).click();
   await page.locator('input[name="aligned"][value="2"]').check();
+  await page.getByRole("button", { name: "Завершить тест" }).click();
   await submit.click();
   await expect(page.getByText("Верно 2 из 3")).toBeVisible();
   await expect(page.locator(".quiz-explanation")).toHaveCount(3);
   await page.getByRole("button", { name: "Пройти ещё раз" }).click();
   await expect(page.locator("input:checked")).toHaveCount(0);
-  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveCount(0);
 });
 
 test("polarizer link restores a removed filter and the actual output changes when the filter is inserted", async ({
@@ -92,15 +105,19 @@ test("legacy scene links open the integrated lecture player", async ({
     page.getByRole("heading", { level: 1, name: "Конечный импульс" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Этап лекции" }),
+    page.getByRole("button", { name: "Выбрать слайд" }),
   ).toBeVisible();
 });
 
-test("potential editor keeps playback and simulation settings separate", async ({ page }) => {
+test("potential editor keeps playback and simulation settings separate", async ({
+  page,
+}) => {
   await page.goto("/#show/15/3");
   const scene = page.locator(".embedded-quantum");
   const settings = scene.locator(".simulation-controls");
-  await expect(settings.getByRole("spinbutton", { name: "Конечное t" })).toBeVisible();
+  await expect(
+    settings.getByRole("spinbutton", { name: "Конечное t" }),
+  ).toBeVisible();
 
   for (const width of [1280, 320]) {
     await page.setViewportSize({ width, height: 800 });
@@ -165,7 +182,9 @@ test("importing a running wave freezes the animation at the saved moment", async
   // Browsers round the range value to its step, even for an incorrect frame.
   await expect(time).toHaveAttribute("value", "0.4");
   await expect(cursor).toHaveAttribute("value", "0");
-  await expect(page.getByRole("button", { name: "Пройти по графику" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Пройти по графику" }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Изменять время" }),
   ).toBeVisible();
@@ -182,4 +201,77 @@ test("a real Worker advances the quantum packet and keeps its time when switchin
   await page.getByRole("button", { name: "2D", exact: true }).click();
   await page.getByRole("button", { name: "Оба вида", exact: true }).click();
   await expect(clock).toHaveText("t = 0,006");
+});
+
+test("no partial tabs while an updated course and the new test metadata arrive separately", async ({
+  page,
+}) => {
+  const next = () => {
+    let release!: () => void;
+    const pending = new Promise<void>((ok) => (release = ok));
+    return { pending, release };
+  };
+  const programs = next(),
+    decks = next();
+  const title = "Практикум по оптике";
+  await page.route("**/api/slides/courses", async (route) => {
+    await programs.pending;
+    await route.fulfill({
+      json: [
+        {
+          id: "wave2d-atomic",
+          title,
+          published: 1,
+          revision: 1,
+          updated: 123,
+          items: [
+            { kind: "lecture", id: "atomic-1" },
+            { kind: "deck", id: "three-filters" },
+            { kind: "lab", id: "malus" },
+          ],
+        },
+      ],
+    });
+  });
+  await page.route("**/api/slides/public", async (route) => {
+    await decks.pending;
+    await route.fulfill({
+      json: [
+        {
+          id: "three-filters",
+          title: "Три фильтра",
+          kind: "test",
+          count: 3,
+          questions: 3,
+          revision: 1,
+          published: 1,
+          updated: 123,
+        },
+      ],
+    });
+  });
+  try {
+    await page.goto("/#program?tab=experiments");
+    await expect(page.getByText("Загрузка материалов…")).toBeVisible();
+    const tabs = page.locator(".course-tabs a");
+    await expect(tabs).toHaveCount(0);
+    programs.release();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expect(tabs).toHaveCount(0);
+    await expect(page.locator(".course-materials a")).toHaveCount(0);
+    decks.release();
+    await expect(tabs).toHaveCount(3);
+    await expect(tabs.nth(2)).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".course-materials a")).toContainText(
+      "Закон Малюса",
+    );
+    await tabs.nth(1).click();
+    await expect(page.locator(".course-materials a")).toContainText(
+      "Три фильтра",
+    );
+    await expect(tabs.nth(1)).toHaveAttribute("aria-current", "page");
+  } finally {
+    programs.release();
+    decks.release();
+  }
 });

@@ -4,8 +4,10 @@ const btn = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) =>
   page.getByRole("textbox", { name, exact: true });
-const picker = (page: Page) =>
-  page.getByRole("combobox", { name: "Этап лекции" });
+const step = (page: Page, id: number) =>
+  expect(page.locator(".slide-counter")).toHaveText(
+    new RegExp("^" + (id + 1) + " /"),
+  );
 
 async function drag(
   page: Page,
@@ -216,35 +218,50 @@ for (const mode of ["each", "end"])
         name: "Когда показывать разбор",
       });
       await select.selectOption(mode);
-      await picker(page).selectOption("2");
+      await btn(page, "Выбрать слайд").click();
+      const last = page.locator(".jump-grid button").nth(2);
+      await expect(last.locator(".studio-thumb")).toBeVisible();
+      await expect(last.locator(".jump-caption")).toContainText("3");
+      await expect(last.locator(".jump-caption")).toBeVisible();
+      await last.click();
       await page.getByRole("radio", { name: "Ноль", exact: true }).check();
       if (mode === "each") await btn(page, "Проверить ответ").click();
+      if (mode === "end") {
+        await expect(btn(page, "Проверить ответы")).toHaveCount(0);
+        await btn(page, "Завершить тест").click();
+        await expect(page.locator(".finish-test .unanswered")).toHaveCount(2);
+        await page.reload();
+        await expect(page.locator(".finish-test .unanswered")).toHaveCount(2);
+      }
       await btn(page, "К пропущенному вопросу").click();
-      await expect(picker(page)).toHaveValue("0");
+      await step(page, 0);
       await page
         .getByRole("radio", { name: "Да, I / I₀ = 1/8", exact: true })
         .check();
       if (mode === "each") await btn(page, "Проверить ответ").click();
       await btn(page, "Далее").click();
       await page.reload();
-      await expect(picker(page)).toHaveValue("1");
+      await step(page, 1);
       await expect(select).toHaveValue(mode);
       await page.getByRole("radio", { name: "I₀/2", exact: true }).check();
       if (mode === "each") {
         await btn(page, "Проверить ответ").click();
         await btn(page, "Итоги").click();
-      } else await btn(page, "Проверить ответы").click();
+      } else {
+        await btn(page, "К завершению").click();
+        await btn(page, "Проверить ответы").click();
+      }
       await expect(page.locator(".review-row.right")).toHaveCount(3);
       await page.reload();
       await expect(page.locator(".review-row.right")).toHaveCount(3);
       await page.locator(".review-row").last().click();
-      await expect(picker(page)).toHaveValue("2");
+      await step(page, 2);
       await expect(
         page.getByRole("radio", { name: "Ноль", exact: true }),
       ).toBeChecked();
       await btn(page, "Итоги").click();
       await btn(page, "Пройти ещё раз").click();
-      await expect(picker(page)).toHaveValue("0");
+      await step(page, 0);
       await expect(page.locator("input:checked,.slide-result")).toHaveCount(0);
     },
   );
@@ -346,14 +363,17 @@ test("tablet menu, keyword-only search and going back leave no stale AI results"
 test("keyword filters ignore word order and spelling with е or ё across the catalog", async ({
   page,
 }) => {
-  await page.goto("/#presentations");
-  const search = page.getByRole("searchbox", { name: "Поиск презентаций" });
+  await page.goto("/#author?new=lecture");
+  await btn(page, "Общая физика").click();
+  const search = page.getByRole("searchbox", { name: "Поиск шаблонов" });
   for (const phrase of ["шредингер уравнение", "Шрёдингер"]) {
     await search.fill(phrase);
-    await expect(page.locator(".presentation-card > h2")).toHaveText([
+    await expect(page.locator(".template-deck")).toHaveCount(1);
+    await expect(page.locator(".template-deck")).toContainText(
       "Уравнение Шрёдингера",
-    ]);
+    );
   }
+  await btn(page, "Закрыть").click();
   await page.goto("/#lab");
   await field(page, "Найти эксперимент").fill("туннелирование барьер");
   await expect(page.locator('a[href="#lab/tunnel"]')).toBeVisible();
@@ -365,12 +385,12 @@ test("refresh in teacher preview never shows the answer key, even if the device 
   await page.goto("/#author?template=practice/polarizers");
   await btn(page, "Показ").click();
   await btn(page, "Далее").click();
-  await expect(picker(page)).toHaveValue("1");
+  await step(page, 1);
   // Simulate Firefox's new navigation on reload, without history state.
   await expect(page).toHaveURL(/#author\?projector=/);
   await page.evaluate(() => history.replaceState(null, ""));
   await page.reload();
-  await expect(picker(page)).toHaveValue("1");
+  await step(page, 1);
   await expect(page.locator(".editable,.answer-key")).toHaveCount(0);
   await page.evaluate(() => {
     localStorage.clear();
@@ -437,13 +457,13 @@ test("opening successive template links keeps earlier edits and never clones on 
   await expect(name).toHaveValue("Поток и циркуляция магнитного поля");
   await name.fill("Мой конспект о потоке");
   await page.goto("/#author?template=practice/polarizers");
-  await expect(name).toHaveValue("Третий поляризатор");
-  await name.fill("Черновик о свете");
+  await expect(field(page, "Название теста")).toHaveValue("Третий поляризатор");
+  await field(page, "Название теста").fill("Черновик о свете");
   await page.goto("/#author?template=practice/polarizers");
-  await expect(name).toHaveValue("Третий поляризатор");
+  await expect(field(page, "Название теста")).toHaveValue("Третий поляризатор");
   await expect(page).toHaveURL(/#author$/);
   await page.reload();
-  await btn(page, "Лекции").click();
+  await btn(page, "Материалы").click();
   const local = page
     .locator(".studio-lists section")
     .first()
@@ -451,4 +471,174 @@ test("opening successive template links keeps earlier edits and never clones on 
   await expect(local).toHaveCount(3);
   await local.filter({ hasText: "Мой конспект о потоке" }).click();
   await expect(name).toHaveValue("Мой конспект о потоке");
+});
+
+test("rapid input survives editing, switching and reload on a quiz with a model", async ({
+  page,
+}) => {
+  await page.goto("/#author?template=practice/polarizers");
+  await btn(page, "Опыт").click();
+  await page
+    .locator(".model-card")
+    .filter({ hasText: "Гармонический осциллятор" })
+    .first()
+    .click();
+  const header = page.locator(".slide-mini").first().locator(".studio-thumb b");
+  await expect
+    .poll(() =>
+      header.evaluate(
+        (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+      ),
+    )
+    .toBeGreaterThanOrEqual(0.9);
+  await page.locator(".slide-mini").nth(1).click();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const rapid = "1234567890".repeat(7);
+  const russian = "Влияет ли на период малых колебаний начальное смещение?";
+  const fields = [
+    "Название теста",
+    "Текст вопроса",
+    "Вариант 2",
+    "Разбор ответа",
+  ];
+  for (const [i, name] of fields.entries()) {
+    const input = field(page, name);
+    await input.clear();
+    await input.pressSequentially(rapid);
+    await expect(input).toHaveValue(rapid);
+    await input.clear();
+    await input.pressSequentially(russian + i);
+    await expect(input).toHaveValue(russian + i);
+  }
+  // Input methods, including accessibility keyboards, can deliver a burst in
+  // one browser task. Separate Playwright keystrokes leave time for effects.
+  const text = rapid.repeat(4);
+  const prompt = field(page, "Текст вопроса");
+  await prompt.clear();
+  await prompt.evaluate((el, text) => {
+    const area = el as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )!.set!;
+    for (const c of text) {
+      setter.call(area, area.value + c);
+      area.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          data: c,
+          inputType: "insertText",
+        }),
+      );
+    }
+  }, text);
+  await expect(prompt).toHaveValue(text);
+  await page.reload();
+  for (const [i, name] of fields.entries())
+    await expect(field(page, name)).toHaveValue(i === 1 ? text : russian + i);
+  expect(errors).toEqual([]);
+});
+
+test("deletion asks first, protects the current file and refuses to discard edits in another tab", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/#author?template=lecture/2");
+  const first = "Разбор индукции";
+  const current = "Тест о свете";
+  await field(page, "Название лекции").fill(first);
+  await expect(page).toHaveURL(/#author$/);
+  const other = await context.newPage();
+  await other.goto("/#author");
+  await expect(field(other, "Название лекции")).toHaveValue(first);
+  await page.goto("/#author?template=practice/polarizers");
+  await field(page, "Название теста").fill(current);
+  await btn(page, "Материалы").click();
+  const remove = (title: string) =>
+    btn(page, "Удалить локальную копию «" + title + "»");
+  await expect(remove(current)).toHaveCount(0);
+  await remove(first).click();
+  const confirm = btn(page, "Удалить с устройства");
+  await expect(confirm).toBeVisible();
+  await btn(page, "Отмена").click();
+  await expect(remove(first)).toBeVisible();
+  await remove(first).click();
+  const corrected = first + " с иллюстрациями";
+  await field(other, "Название лекции").fill(corrected);
+  await confirm.click();
+  await expect(
+    page.getByText(/Копия изменилась в другой вкладке/),
+  ).toBeVisible();
+  await expect(remove(corrected)).toBeVisible();
+  await other.reload();
+  await expect(field(other, "Название лекции")).toHaveValue(corrected);
+  await other.close();
+  await remove(corrected).click();
+  await confirm.click();
+  await expect(remove(corrected)).toHaveCount(0);
+  await page
+    .getByRole("dialog")
+    .locator(".studio-item")
+    .filter({ hasText: current })
+    .first()
+    .click();
+  await expect(field(page, "Название теста")).toHaveValue(current);
+  await page.reload();
+  await btn(page, "Материалы").click();
+  const files = page.locator(".saved-draft");
+  await expect(files).toHaveCount(1);
+  await expect(files.first()).toContainText(current);
+});
+
+test("mobile author changes course and kind in-place and reviews a model quiz before grading", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 686 });
+  await page.goto("/#author?new=lecture");
+  const popup = page.getByRole("dialog").first();
+  await expect(
+    popup.getByRole("heading", { name: "Новая лекция" }),
+  ).toBeVisible();
+  await page.goto("/#author?new=test&course=wave2d-atomic");
+  await expect(
+    popup.getByRole("heading", { name: "Новый тест" }),
+  ).toBeVisible();
+  await expect(popup.getByRole("combobox", { name: "Курс" })).toHaveValue(
+    "wave2d-atomic",
+  );
+  await popup
+    .locator(".template-deck")
+    .filter({ hasText: "Третий поляризатор" })
+    .click();
+  await expect(field(page, "Название теста")).toHaveValue("Третий поляризатор");
+  await btn(page, "Опыт").click();
+  await page.getByRole("searchbox", { name: "Поиск опыта" }).fill("пружина");
+  await page.getByRole("button", { name: /Гармонический осциллятор/ }).click();
+  const thumb = page.locator(".slide-mini").first();
+  await expect(thumb.locator(".studio-curve")).toBeVisible();
+  await expect(thumb.locator(".studio-thumb b")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Разбор самопроверки" })
+    .selectOption("end");
+  await btn(page, "Показ").click();
+  await expect(btn(page, "Показать QR")).toBeInViewport();
+  await expect(btn(page, "Вход по личным кодам")).toBeInViewport();
+  await expect(page.locator(".studio-bar")).toBeVisible();
+  expect(
+    await page
+      .locator(".studio-bar")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await btn(page, "Далее").click();
+  await btn(page, "Далее").click();
+  await btn(page, "Завершить тест").click();
+  await expect(
+    page.getByRole("heading", { name: "Завершение теста" }),
+  ).toBeVisible();
+  await expect(btn(page, "Показать QR")).toHaveCount(0);
+  await expect(btn(page, "Проверить ответы")).toHaveCount(0);
+  await btn(page, "К пропущенному вопросу").click();
+  await step(page, 0);
+  await expect(btn(page, "Показать QR")).toBeVisible();
 });

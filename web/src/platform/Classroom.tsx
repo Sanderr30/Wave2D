@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { profileKey } from "./host";
+import { AccountContext } from "./HostTools";
+import { withCourse } from "./slides/courses";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
-  workshops,
   workshopById,
   workshopDefaults,
   type Workshop,
@@ -23,8 +25,10 @@ import { InlineMath, MarkdownWithMath } from "./MarkdownWithMath";
 import { MathBlock } from "./MathBlock";
 import { download } from "./storage";
 import { CopyLink, sharedLink } from "./CopyLink";
+import { Model } from "./slides/Canvas";
+import { experimentById } from "./models";
 
-const lectureRooms = new Map<number, string>();
+const lectureRooms = new Map<string, string>();
 
 function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
   const address = sharedLink("classroom/" + code + (lecture ? "/lecture" : ""));
@@ -82,19 +86,28 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
   );
 }
 
-export function LessonClassroom({ lesson }: { lesson: number }) {
-  const models = workshops.filter((w) => w.lesson === lesson);
-  const [model, setModel] = useState<WorkshopId>(models[0].id);
-  const [question, setQuestion] = useState(investigations[model][0].id);
+export function AudienceTask({
+  model,
+  question,
+  editing = false,
+  roomScope,
+}: {
+  model: WorkshopId;
+  question: string;
+  editing?: boolean;
+  roomScope: string;
+}) {
+  const { session } = useContext(AccountContext);
+  const learner = session.user?.role === "student";
+  const task = investigations[model].find((q) => q.id === question)!;
+  const roomKey = profileKey(
+    "wave2d.lecture.room." + roomScope + "." + model + "." + question,
+  );
   const [code, setCode] = useState(() => {
     try {
-      return (
-        lectureRooms.get(lesson) ??
-        sessionStorage.getItem(`wave2d.lecture.room.${lesson}`) ??
-        ""
-      );
+      return lectureRooms.get(roomKey) ?? sessionStorage.getItem(roomKey) ?? "";
     } catch {
-      return lectureRooms.get(lesson) ?? "";
+      return lectureRooms.get(roomKey) ?? "";
     }
   });
   const [busy, setBusy] = useState(false);
@@ -107,11 +120,11 @@ export function LessonClassroom({ lesson }: { lesson: number }) {
 
   const saveCode = (next: string) => {
     setCode(next);
-    if (next) lectureRooms.set(lesson, next);
-    else lectureRooms.delete(lesson);
+    if (next) lectureRooms.set(roomKey, next);
+    else lectureRooms.delete(roomKey);
     try {
-      if (next) sessionStorage.setItem(`wave2d.lecture.room.${lesson}`, next);
-      else sessionStorage.removeItem(`wave2d.lecture.room.${lesson}`);
+      if (next) sessionStorage.setItem(roomKey, next);
+      else sessionStorage.removeItem(roomKey);
     } catch {
       /* The open tab keeps its room in memory. */
     }
@@ -127,7 +140,6 @@ export function LessonClassroom({ lesson }: { lesson: number }) {
       const signature = `${model}/${question}`;
       if (request.current?.signature !== signature)
         request.current = { signature, id: uniqueId() };
-      const task = investigations[model].find((q) => q.id === question)!;
       const result = await roomRequest<{ code: string; teacherToken: string }>(
         "/rooms",
         {
@@ -155,55 +167,56 @@ export function LessonClassroom({ lesson }: { lesson: number }) {
     }
   };
 
-  if (code)
-    return <Classroom key={code} code={code} onReset={() => saveCode("")} />;
+  if (code && !editing && !learner)
+    return (
+      <div className="audience-live">
+        <Classroom key={code} code={code} onReset={() => saveCode("")} />
+      </div>
+    );
   return (
-    <form
-      className="room-start"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void create();
-      }}
-    >
-      {models.length > 1 && (
-        <label>
-          Установка
-          <select
-            value={model}
-            onChange={(e) => {
-              const next = e.target.value as WorkshopId;
-              setModel(next);
-              setQuestion(investigations[next][0].id);
-            }}
+    <div className="audience-task">
+      <strong>{workshopById(model)!.title}</strong>
+      <p>{task.prompt}</p>
+      <ol>
+        {task.options.map((answer, i) => (
+          <li key={i}>
+            <span>{String.fromCharCode(65 + i)}</span>
+            {answer}
+          </li>
+        ))}
+      </ol>
+      {editing ? (
+        <span>QR · {task.reading}</span>
+      ) : learner ? (
+        <a className="studio-btn" href={withCourse("#sandbox/" + model)}>
+          Открыть опыт
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="studio-btn primary"
+          disabled={busy}
+          onClick={() => void create()}
+        >
+          <svg
+            className="studio-icon"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
           >
-            {models.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.title}
-              </option>
-            ))}
-          </select>
-        </label>
+            <path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 13v4h4v4M21 13v4M13 21h2" />
+          </svg>
+          {busy ? "Открываем…" : "Показать QR"}
+        </button>
       )}
-      <label>
-        Задание
-        <select value={question} onChange={(e) => setQuestion(e.target.value)}>
-          {investigations[model].map((q) => (
-            <option value={q.id} key={q.id}>
-              {q.prompt}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p>Участники откроют модель, снимут два показания и отправят ответ.</p>
-      <button className="button primary" disabled={busy}>
-        {busy ? "Запускаем…" : "Запустить задание"}
-      </button>
       {error && (
-        <p className="room-error" role="alert">
+        <p role="alert" className="room-error">
           {error}
         </p>
       )}
-    </form>
+    </div>
   );
 }
 
@@ -295,7 +308,7 @@ export function Classroom({
         <p role="status">{connectionError || "Подключаемся к заданию…"}</p>
         {onReset && (
           <button className="button" onClick={onReset}>
-            К выбору задания
+            Вернуться к заданию
           </button>
         )}
         {!onReset && <a href="#program">Программа курса</a>}
@@ -310,7 +323,7 @@ export function Classroom({
       <div className="room-pending">
         <p role="status">В этой вкладке нет доступа к управлению комнатой.</p>
         <button className="button" onClick={onReset}>
-          К выбору задания
+          Вернуться к заданию
         </button>
       </div>
     );
@@ -559,6 +572,21 @@ function Round({
         </p>
         {room.question.text && <MarkdownWithMath text={room.question.text} />}
         {room.question.formula && <MathBlock value={room.question.formula} />}
+        {room.question.experiment &&
+          experimentById(room.question.experiment) && (
+            <div className="studio-mode poll-experiment">
+              <Model
+                key={room.code + "-" + room.round}
+                slide={{
+                  id: room.question.id,
+                  kind: "experiment",
+                  title: room.question.prompt,
+                  experiment: room.question.experiment,
+                  parameters: room.question.parameters,
+                }}
+              />
+            </div>
+          )}
         {room.question.extras?.map((e) =>
           e.kind === "formula" ? (
             <MathBlock key={e.id} value={e.value} />
@@ -567,7 +595,7 @@ function Round({
           ),
         )}
       </div>
-      {task && workshop ? (
+      {teacher && workshop && onReset ? null : task && workshop ? (
         <RoomInvestigation
           task={task}
           workshop={workshop}

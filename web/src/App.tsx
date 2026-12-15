@@ -10,6 +10,7 @@ import "./platform/revision.css";
 import "./platform/review-v4.css";
 import "./platform/slides/player.css";
 import "./platform/slides/catalog.css";
+import "./platform/course-ui.css";
 export function App() {
   const read = () => migrateHash(window.location.hash.slice(1));
   const [hash, setHash] = useState(read);
