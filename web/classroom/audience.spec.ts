@@ -5,6 +5,7 @@ import { localRole } from "../tests/localRole";
 import { reloadTest } from "../tests/reloadTest";
 import { scan } from "../tests/scan";
 import { gif } from "../tests/imageFixtures";
+import { atomicDeck } from "../src/platform/slides/atomicDeck";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -271,4 +272,57 @@ test("changing audience mode after a lost response starts a new vote once", asyn
   expect(ids).toHaveLength(3);
   expect(ids[0]).not.toBe(ids[1]);
   expect(ids[1]).toBe(ids[2]);
+});
+
+test("adjacent built-in QR slides keep one roster and invitation", async ({
+  page: host,
+  browser,
+  baseURL,
+}) => {
+  await localRole(host, "teacher");
+  const first = atomicDeck(1).slides.findIndex(
+    (slide) => slide.visual === "12/audience/measure-filter",
+  );
+  expect(first).toBeGreaterThanOrEqual(0);
+  await host.goto("./#show/atomic-1/" + first);
+  await enableDemo(host);
+  await button(host, "Показать QR").click();
+  const link = host.getByRole("link", { name: "Ссылка для участников" });
+  const address = await scan(host);
+  await expect(link).toHaveAttribute("href", address);
+  const student = await browser.newPage({ baseURL });
+  try {
+    await student.goto(address);
+    await button(student, "Войти как студент").click();
+    await answer(student, 0);
+    await expect(host.getByText("Участников: 1 · Ответов: 1")).toBeVisible();
+    await button(host, reveal).click();
+    await expect(button(host, "Скачать результаты")).toBeVisible();
+    await button(host, "Далее").click();
+    await expect
+      .poll(() => new URL(host.url()).hash)
+      .toBe("#show/atomic-1/" + (first + 1));
+    await expect(link).toHaveAttribute("href", address);
+    await expect(host.getByLabel("Следующее задание")).toHaveValue(
+      "measure-symmetry",
+    );
+    await button(host, "Начать следующий вопрос").click();
+    await expect(
+      student.getByText(/При каком угле среднего поляризатора/),
+    ).toBeVisible();
+    await expect(host.getByText("Участников: 1 · Ответов: 0")).toBeVisible();
+    await reloadTest(host);
+    await expect(link).toHaveAttribute("href", address);
+    await expect(host.locator(".room-state")).toContainText("Задание 2");
+    expect(await scan(host)).toBe(address);
+    await answer(student, 2);
+    await expect(host.getByText("Участников: 1 · Ответов: 1")).toBeVisible();
+    await button(host, reveal).click();
+    const rows = await report(host);
+    expect(rows).toHaveLength(3);
+    for (const line of rows.slice(1))
+      expect(line).toMatch(/"900001";.*"Верно";"Демо"$/);
+  } finally {
+    await student.close();
+  }
 });
