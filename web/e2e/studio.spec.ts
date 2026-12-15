@@ -38,8 +38,22 @@ test("a real drag, resize, keyboard adjustment and undo survive reload", async (
   const size = btn(page, "Изменить ширину · Заголовок слайда");
   await btn(page, "Масштаб 100%").click();
   await title.click();
+  const subtitle = field(page, "Текст слайда");
+  const panel = page.getByRole("group", { name: /^Действия ·/ });
+  await subtitle.hover();
+  await expect(panel).toHaveCount(1);
+  await expect(move).toBeVisible();
+  await subtitle.click();
+  await expect(panel).toHaveCount(1);
+  await expect(move).toBeHidden();
+  const line = (await subtitle.boundingBox())!;
+  expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(
+    line.y + line.height,
+  );
+  await title.click();
   const before = (await block.boundingBox())!;
   await drag(page, size, -160, 0);
+  await expect(title).not.toBeFocused();
   await expect(btn(page, "Авторасстановка")).toBeVisible();
   const after = (await block.boundingBox())!;
   expect(Math.abs(after.width - before.width + 160)).toBeLessThan(3);

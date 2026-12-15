@@ -155,11 +155,29 @@ export function BlockPlane({
       items.forEach((tools, i) => {
         const { rect, width, height } = boxes[i];
         const gap = 6;
-        const below = rect.top - height - gap < top;
-        const y = below
-          ? Math.max(top, Math.min(rect.bottom + gap, bottom - height))
-          : rect.top - height - gap;
         const x = Math.max(left + width, Math.min(right, rect.right));
+        const above = rect.top - height - gap;
+        const under = rect.bottom + gap;
+        // Adjacent rows often touch, particularly on title slides. Prefer
+        // empty paper on the other side over covering a neighbouring block.
+        const clear = (y: number) =>
+          y >= top &&
+          y + height <= bottom &&
+          boxes.every(
+            ({ rect: b }, j) =>
+              j === i ||
+              !b.width ||
+              !b.height ||
+              b.left >= x ||
+              b.right <= x - width ||
+              b.top >= y + height ||
+              b.bottom <= y,
+          );
+        const below = above < top || (!clear(above) && clear(under));
+        const y = Math.max(
+          top,
+          Math.min(below ? under : above, bottom - height),
+        );
         tools.style.top = (y - rect.top) / zoom + "px";
         tools.style.right = (rect.right - x) / zoom + "px";
         tools.style.transform = "scale(" + factor / zoom + ")";
@@ -220,6 +238,9 @@ export function BlockPlane({
     e.preventDefault();
     const scale = 1000 / root.getBoundingClientRect().width;
     const block = e.currentTarget.closest<HTMLElement>("[data-block]")!;
+    // Transfer focus from the text field before capturing the drag. This
+    // removes the insertion caret and leaves arrow keys on the active grip.
+    e.currentTarget.focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
       key,

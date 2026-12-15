@@ -199,7 +199,7 @@
 .editable .slide-block.selected,
 .editable .slide-content:not(.moving) .slide-block.selected:hover {
   outline: 1.5px solid #bca9ff;
-  z-index: 2;
+  z-index: 4;
 }
 .editable .slide-block[data-block="answers"] {
   padding-inline: 1.15cqw;
@@ -370,10 +370,9 @@
 }
 .studio-mode .slide-block.selected > :is(.block-edge, .block-actions),
 .studio-mode
-  .slide-content:not(.moving)
-  .slide-block:hover
-  > :is(.block-actions, .block-edge),
-.studio-mode .slide-block:focus-within > .block-actions {
+  .slide-content:not(.moving):not(:has(> .selected))
+  > .slide-block:hover
+  > :is(.block-actions, .block-edge) {
   visibility: visible;
 }
 .studio-mode .moving .block-actions {
