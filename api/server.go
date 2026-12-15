@@ -79,6 +79,7 @@ type room struct {
 	owner, requestID, fingerprint           string
 	people                                  []participant
 	history                                 []closedRound
+	pending                                 *roomBatch
 }
 
 type creation struct {
@@ -145,6 +146,8 @@ type apiError struct {
 }
 
 func (e apiError) Error() string { return e.message }
+
+var errRoomGone = apiError{404, "Комната не найдена или время занятия истекло."}
 
 type command struct {
 	identity   identity
@@ -605,7 +608,7 @@ func (s *classroom) handle(w http.ResponseWriter, r *http.Request) (int, any, er
 	}
 	room := s.rooms[match[1]]
 	if room == nil {
-		return 0, nil, apiError{404, "Комната не найдена или время занятия истекло."}
+		return 0, nil, errRoomGone
 	}
 	if !room.matchesIdentity(token, in.identity) {
 		return 0, nil, apiError{403, "Для этой комнаты войдите в прежнюю учётную запись ITMO ID."}

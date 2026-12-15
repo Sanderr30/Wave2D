@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -187,6 +189,107 @@ func TestRoomStorageFailureDoesNotAnnounceChanges(t *testing.T) {
 			t.Fatal("failed write took effect")
 		}
 	}
+}
+
+func TestRoomBatchCommitsVotesBeforeAnyReceipt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		c := restoredClass(t, dir, settings{})
+		made := decode(t, call(c, "POST", "/rooms", testCreate, "", ""), 201)
+		code, owner := made["code"].(string), made["teacherToken"].(string)
+		path := "/rooms/" + code
+		post := func(action, body, token string) <-chan *httptest.ResponseRecorder {
+			t.Helper()
+			result := make(chan *httptest.ResponseRecorder, 1)
+			go func() { result <- call(c, "POST", path+action, body, token, "") }()
+			synctest.Wait()
+			if len(result) != 0 {
+				t.Fatal("sent a response before the pending batch was durable")
+			}
+			return result
+		}
+		first := `{"clientId":"first-guest-identity-000"}`
+		join1 := post("/join", first, "")
+		batch := c.rooms[code].pending
+		again := post("/join", first, "")
+		join2 := post("/join", `{"clientId":"other-guest-identity-000"}`, "")
+		if batch == nil || batch != c.rooms[code].pending || len(batch.next.people) != 2 {
+			t.Fatal("simultaneous joins did not share one snapshot")
+		}
+		v := decode(t, call(c, "GET", path, "", owner, ""), 200)
+		if v["participants"] != float64(0) {
+			t.Fatal("uncommitted seats visible")
+		}
+		time.Sleep(roomWriteWindow)
+		p := decode(t, <-join1, 201)["participantToken"].(string)
+		q := decode(t, <-join2, 201)["participantToken"].(string)
+		if p == q || decode(t, <-again, 201)["participantToken"] != p {
+			t.Fatal("lost seat or duplicate join")
+		}
+
+		// Fail the whole snapshot. No vote or answer key may leak, even via
+		// another request in the same batch or after restarting the API.
+		broken := filepath.Join(dir, "bad-path")
+		if err := os.WriteFile(broken, []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for _, fail := range []bool{true, false} {
+			c.dir = dir
+			if fail {
+				c.dir = broken
+			}
+			a := post("/answer", `{"round":1,"choice":0}`, p)
+			b := post("/answer", `{"round":1,"choice":1}`, q)
+			reveal := post("/action", closeFirst, owner)
+			late := post("/answer", `{"round":1,"choice":2}`, p)
+			view := decode(t, call(c, "GET", path, "", p, ""), 200)
+			if view["answered"] != float64(0) || view["phase"] != "open" || view["correct"] != nil {
+				t.Fatal("saw an uncommitted vote or reveal")
+			}
+			time.Sleep(roomWriteWindow)
+			if fail {
+				for _, response := range []*httptest.ResponseRecorder{<-a, <-b, <-reveal, <-late} {
+					decode(t, response, 503)
+				}
+				for _, s := range []*classroom{c, restoredClass(t, dir, settings{})} {
+					v := decode(t, call(s, "GET", path, "", owner, ""), 200)
+					if v["answered"] != float64(0) || v["phase"] != "open" || v["sequence"] != float64(2) {
+						t.Fatal("failed batch changed the tally")
+					}
+				}
+				continue
+			}
+			decode(t, <-a, 200)
+			decode(t, <-b, 200)
+			decode(t, <-reveal, 200)
+			decode(t, <-late, 409)
+		}
+		restored := restoredClass(t, dir, settings{})
+		results := decode(t, call(restored, "GET", path+"/results", "", owner, ""), 200)
+		answers := results["rounds"].([]any)[0].(map[string]any)["answers"].([]any)
+		if len(answers) != 2 || answers[0] != float64(0) || answers[1] != float64(1) {
+			t.Fatal("last batch missing after restart")
+		}
+	})
+}
+
+func TestExpiringRoomCannotBeRecreatedByPendingWrite(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := t.TempDir()
+		c := restoredClass(t, dir, settings{ttl: roomWriteWindow / 2})
+		made := decode(t, call(c, "POST", "/rooms", testCreate, "", ""), 201)
+		code := made["code"].(string)
+		path := "/rooms/" + code
+		done := make(chan *httptest.ResponseRecorder, 1)
+		go func() { done <- call(c, "POST", path+"/join", `{"clientId":"first-guest-identity-000"}`, "", "") }()
+		synctest.Wait()
+		time.Sleep(roomWriteWindow / 2)
+		decode(t, call(c, "GET", path, "", "", ""), 404)
+		decode(t, <-done, 404)
+		if _, err := os.Stat(c.roomPath(code)); !os.IsNotExist(err) {
+			t.Fatal("pending update restored an expired room on disk")
+		}
+	})
 }
 
 func TestBuiltInRecoveryAndCorruptNeighbor(t *testing.T) {

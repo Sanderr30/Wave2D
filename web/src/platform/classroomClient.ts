@@ -1,6 +1,5 @@
-import { profileKey } from "./host";
+import { hostConfig, profileKey } from "./host";
 import { uniqueId } from "./id";
-import { hostConfig } from "./host";
 
 export type Room = {
   version: 1;
@@ -91,26 +90,38 @@ export async function roomRequest<T>(
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     };
-    const send = () => fetch(url, options);
-    // A ticket might already be consumed if the connection dropped after the
-    // server accepted the join. The same clientId reclaims that exact seat.
-    // Don't replay answers, teacher actions or any HTTP rejection.
-    const res = await send().catch(async (error: unknown) => {
-      if (!path.endsWith("/join") || !body || controller.signal.aborted)
-        throw error;
-      await new Promise((resolve) =>
-        setTimeout(resolve, 60 + Math.random() * 160),
-      );
-      if (controller.signal.aborted) throw error;
-      return send();
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data || typeof data !== "object")
-      throw new RoomError(
-        res.ok || !data?.error ? 503 : res.status,
-        data?.error ?? "Сервер голосования временно недоступен.",
-      );
-    return data;
+    // Reusing this exact join body reclaims the original seat even when a
+    // ticket was consumed before the response was lost. Stagger the retries
+    // across the audience, within the same timeout. Never replay a vote.
+    const joining = path.endsWith("/join") && body !== undefined;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await fetch(url, options);
+        const data = await res.json().catch((error: unknown) => {
+          // A connection can break between the headers and the JSON body.
+          if (res.ok && error instanceof TypeError) throw error;
+          return null;
+        });
+        if (!res.ok || !data || typeof data !== "object")
+          throw new RoomError(
+            res.ok || !data?.error ? 503 : res.status,
+            data?.error ?? "Сервер голосования временно недоступен.",
+          );
+        return data;
+      } catch (error) {
+        if (
+          !joining ||
+          attempt >= 2 ||
+          !(error instanceof TypeError) ||
+          controller.signal.aborted
+        )
+          throw error;
+        const delay =
+          attempt === 0 ? 80 + Math.random() * 170 : 320 + Math.random() * 420;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (controller.signal.aborted) throw error;
+      }
+    }
   } catch (e) {
     if (e instanceof RoomError || signal?.aborted) throw e;
     throw new RoomError(

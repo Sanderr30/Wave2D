@@ -522,10 +522,13 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
       ).toHaveCount(0);
       await expect(p.locator(".room-prompt .katex")).toBeVisible();
     }
-    let joins = 0;
+    const joins: string[] = [];
     await student.route("**/api/classroom/rooms/*/join", async (route) => {
-      joins++;
-      if (joins === 2) {
+      joins.push(route.request().postData()!);
+      // The first valid attempt never reaches Go. The second consumes the
+      // ticket but loses its response. The final attempt must reclaim it.
+      if (joins.length === 2) await route.abort("connectionreset");
+      else if (joins.length === 3) {
         const accepted = await route.fetch();
         expect(accepted.status()).toBe(201);
         await route.abort("internetdisconnected");
@@ -534,32 +537,33 @@ test("ticketed voting on an authored slide, reveal and separate public self-chec
     await student.getByLabel("Личный код").fill("0");
     await btn(student, "Участвовать").click();
     await expect(student.getByRole("alert")).toContainText("Код неверный");
-    expect(joins).toBe(1);
+    expect(joins).toHaveLength(1);
     await student.getByLabel("Личный код").fill(codes[0].toLowerCase());
     await btn(student, "Участвовать").click();
     await expect(btn(student, "Отправить ответ")).toBeDisabled();
-    expect(joins).toBe(3);
+    expect(joins).toHaveLength(4);
+    expect(new Set(joins.slice(1)).size).toBe(1);
     await peer.getByLabel("Личный код").fill(codes[0]);
     await btn(peer, "Участвовать").click();
     await expect(peer.getByRole("alert")).toContainText("уже использован");
-    // Both connections fail before reaching the server. Keep the ticket
+    // All attempts fail before reaching the server. Keep the ticket
     // available for a manual retry, using the same identity throughout.
     const identities: string[] = [];
     await peer.route("**/api/classroom/rooms/*/join", async (route) => {
       const { clientId } = route.request().postDataJSON();
       identities.push(clientId);
-      if (identities.length <= 2) await route.abort("connectionreset");
+      if (identities.length <= 3) await route.abort("connectionreset");
       else await route.continue();
     });
     await peer.getByLabel("Личный код").fill(codes[1]);
     await btn(peer, "Участвовать").click();
     await expect(peer.getByRole("alert")).toContainText("Не удалось связаться");
     await expect(peer.getByLabel("Личный код")).toHaveValue(codes[1]);
-    expect(identities).toHaveLength(2);
+    expect(identities).toHaveLength(3);
     await expect(host.getByText("Участников: 1 · Ответов: 0")).toBeVisible();
     await btn(peer, "Участвовать").click();
     await expect(btn(peer, "Отправить ответ")).toBeDisabled();
-    expect(identities).toHaveLength(3);
+    expect(identities).toHaveLength(4);
     expect(identities[0]).toBeTruthy();
     expect(new Set(identities).size).toBe(1);
     await expect(host.getByText("Участников: 2 · Ответов: 0")).toBeVisible();

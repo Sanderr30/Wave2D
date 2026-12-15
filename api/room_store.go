@@ -8,7 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -68,31 +70,69 @@ func (s *classroom) saveRoom(r *room) error {
 	return nil
 }
 
-// Mutate a working copy. A failed disk write must not appear successful on the
-// next poll, consume a ticket, or erase the previous question's results.
+// Simultaneous joins and votes share one atomic write instead of queueing up
+// to 250 fsyncs. The timer starts on the first change and is never extended.
+// Readers always see the previous committed state until the write succeeds.
+const roomWriteWindow = 5 * time.Millisecond
+
+type roomBatch struct {
+	next  room
+	ready *sync.Cond
+	err   error
+}
+
+func (r *room) workingCopy() room {
+	next := *r
+	next.participants = maps.Clone(r.participants)
+	next.joinKeys = maps.Clone(r.joinKeys)
+	next.people = slices.Clone(r.people)
+	next.history = slices.Clone(r.history)
+	if r.poll != nil {
+		poll := *r.poll
+		poll.unused = maps.Clone(r.poll.unused)
+		next.poll = &poll
+	}
+	return next
+}
+
+// Called with s.mu held. Wait releases it so other requests can enter the
+// same batch. Each response reflects the order in which update ran.
 func (s *classroom) commitUpdate(r *room, action, token string, in command) (any, error) {
 	if s.dir == "" {
 		return s.update(r, action, token, in)
 	}
-	next := *r
-	next.participants = maps.Clone(r.participants)
-	if action == "join" {
-		next.joinKeys = maps.Clone(r.joinKeys)
-		if r.poll != nil {
-			poll := *r.poll
-			poll.unused = maps.Clone(r.poll.unused)
-			next.poll = &poll
+	b := r.pending
+	if b == nil {
+		b = &roomBatch{next: r.workingCopy(), ready: sync.NewCond(&s.mu)}
+	}
+	result, err := s.update(&b.next, action, token, in)
+	if r.pending == nil {
+		if err != nil || b.next.sequence == r.sequence {
+			return result, err
 		}
+		r.pending = b
+		time.AfterFunc(roomWriteWindow, func() { s.flushRoom(r, b) })
 	}
-	result, err := s.update(&next, action, token, in)
-	if err != nil || next.sequence == r.sequence {
-		return result, err
+	// Even a repeat join may depend on a ticket consumed in this batch.
+	for r.pending == b {
+		b.ready.Wait()
 	}
-	if err = s.saveRoom(&next); err != nil {
-		return nil, err
+	if b.err != nil {
+		return nil, b.err
 	}
-	*r = next
-	return result, nil
+	return result, err
+}
+
+func (s *classroom) flushRoom(r *room, b *roomBatch) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r.pending = nil
+	if s.rooms[r.code] != r || !s.now().Before(r.expires) {
+		b.err = errRoomGone
+	} else if b.err = s.saveRoom(&b.next); b.err == nil {
+		*r = b.next
+	}
+	b.ready.Broadcast()
 }
 
 func (s *classroom) removeRoom(code string) {
