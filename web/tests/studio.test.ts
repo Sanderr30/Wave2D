@@ -25,6 +25,9 @@ import {
   catalog,
   itemKey,
   arrangeCourse,
+  assignTests,
+  removeMaterial,
+  lectureTests,
   itemHref,
   keepCourse,
   dropCourse,
@@ -397,4 +400,85 @@ test("course programs use the same resources and isolate local changes", () => {
   const updated = allCourses([changed]);
   assert.equal(updated.length, 2);
   assert.deepEqual(updated[0], changed);
+});
+
+test("built-in programs link their own tests and respect an edited program with no assignments", () => {
+  const [atomic, general] = allCourses();
+  const library = new Map(catalog([]).map((r) => [itemKey(r), r]));
+  for (const program of [atomic, general]) {
+    const assigned = program.items.flatMap((i) =>
+      lectureTests(program, itemKey(i), library).map(itemKey),
+    );
+    const available = program.items
+      .filter((i) => i.kind === "practice")
+      .map(itemKey);
+    assert.deepEqual(new Set(assigned), new Set(available));
+    assert.equal(assigned.length, available.length);
+  }
+  for (const q of quizzes) {
+    assert.ok(
+      lectureTests(general, "lecture/" + q.topic, library).some(
+        (r) => r.id === q.id,
+      ),
+    );
+  }
+  const first = "lecture/atomic-1";
+  assert.deepEqual(lectureTests(atomic, first, library).map(itemKey), [
+    "practice/polarizers",
+  ]);
+  atomic.items[0].tests!.length = 0;
+  assert.equal(lectureTests(allCourses()[0], first, library).length, 1);
+  assert.deepEqual(lectureTests(allCourses([atomic])[0], first, library), []);
+});
+
+test("a shared test survives reordering and unlinking, and removing it clears all references in just this course", () => {
+  const library = new Map(
+    catalog([
+      {
+        id: "rl",
+        kind: "test",
+        title: "Тест",
+        count: 1,
+        questions: 1,
+        updated: 0,
+        revision: 1,
+        published: 1,
+      },
+    ]).map((r) => [itemKey(r), r]),
+  );
+  const deck = library.get("deck/rl")!;
+  const builtIn = library.get("practice/rl")!;
+  const original = allCourses()[1]
+    .items.filter((i) => i.kind === "lecture")
+    .slice(1, 3);
+  const added = assignTests(original, "lecture/2", [deck, builtIn, deck]);
+  const both = assignTests(added, "lecture/3", [deck]);
+  assert.deepEqual(both.map(itemKey), [
+    "lecture/2",
+    "lecture/3",
+    "deck/rl",
+    "practice/rl",
+  ]);
+  assert.deepEqual(both[0].tests, ["deck/rl", "practice/rl"]);
+  const moved = arrangeCourse(both, 0, 1);
+  const unlinked = assignTests(moved, "lecture/2", []);
+  assert.equal(unlinked.length, 4);
+  assert.deepEqual(unlinked[0].tests, ["deck/rl"]);
+  assert.equal(unlinked[1].tests, undefined);
+  const removed = removeMaterial(both, "deck/rl");
+  assert.equal(removed.length, 3);
+  assert.deepEqual(removed[0].tests, ["practice/rl"]);
+  assert.equal(removed[1].tests, undefined);
+  assert.deepEqual(both[0].tests, ["deck/rl", "practice/rl"]);
+  const program = { ...newCourse(), items: both };
+  library.set("deck/rl", { ...deck, available: false });
+  assert.deepEqual(lectureTests(program, "lecture/2", library).map(itemKey), [
+    "practice/rl",
+  ]);
+  library.set("deck/rl", { ...deck, format: "lecture" });
+  assert.deepEqual(lectureTests(program, "lecture/3", library), []);
+  assert.equal(
+    itemHref(builtIn, program.id, true, "lecture/2"),
+    "#practice/rl?course=" + program.id + "&lecture=lecture%2F2",
+  );
 });

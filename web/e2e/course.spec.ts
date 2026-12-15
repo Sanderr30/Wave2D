@@ -40,11 +40,179 @@ test("home and main navigation no longer have a standalone room section", async 
     page.locator(".course-tile").getByText("Программа курса"),
   ).toHaveCount(2);
   await expect(page.locator("nav a[href='#presentations']")).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("navigation", { name: "Основная навигация" })
+      .getByRole("link"),
+  ).toHaveText(["Курсы", "Опыты", "Сохранённое", "Редактор"]);
   await page
     .locator(".course-tile")
     .filter({ hasText: "Атомная физика" })
     .click();
   await expect(page).toHaveURL(/#program$/);
+});
+
+test("linked tests return to their exact lecture after a reload and an experiment, course tests return to the tab", async ({
+  page,
+}) => {
+  for (const [path, plan, program] of [
+    ["#program", "#materials/1", "wave2d-atomic"],
+    ["#topics", "#lecture/12", "wave2d-general"],
+  ]) {
+    const url = plan + "?course=" + program;
+    await page.goto("/" + path);
+    await page.locator('a[href="' + url + '"]').click();
+    const testLink = page
+      .locator(".plan-tests a")
+      .filter({ hasText: "Третий поляризатор" });
+    await expect(testLink).toHaveCount(1);
+    await testLink.click();
+    await page.getByRole("link", { name: "Открыть опыт" }).click();
+    await page.getByRole("link", { name: "Пройти тест" }).click();
+    await page.reload();
+    await page.getByRole("button", { name: "К лекции" }).click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(url);
+    await page.getByRole("link", { name: "К программе" }).click();
+    await page.locator(".course-tabs a").filter({ hasText: "Тесты" }).click();
+    await page
+      .locator(".course-materials .tests")
+      .filter({ hasText: "Третий поляризатор" })
+      .click();
+    await page.getByRole("button", { name: "К курсу" }).click();
+    await expect.poll(() => new URL(page.url()).hash).toBe(path + "?tab=tests");
+  }
+});
+
+test("programs can detach a built-in test, unassigned tests stay out of the course directory, and the old index still works", async ({
+  page,
+}) => {
+  const test = {
+    id: "standalone",
+    title: "Задача про свет",
+    kind: "test",
+    count: 1,
+    questions: 1,
+    revision: 1,
+    published: 1,
+    updated: 1,
+  };
+  await page.route("**/api/slides/public", (r) => r.fulfill({ json: [test] }));
+  await page.route("**/api/slides/courses", (r) =>
+    r.fulfill({
+      json: [
+        {
+          id: "wave2d-atomic",
+          title: "Моя программа",
+          items: [
+            { kind: "lecture", id: "atomic-1" },
+            { kind: "practice", id: "polarizers" },
+          ],
+          revision: 1,
+          published: 1,
+          updated: 1,
+        },
+      ],
+    }),
+  );
+  await page.goto("/#course");
+  await page.getByRole("link", { name: /Моя программа/ }).waitFor();
+  await expect(page.locator("main")).not.toContainText(test.title);
+  await page.getByRole("link", { name: /Моя программа/ }).click();
+  await page.locator(".course-materials .lectures").click();
+  await expect(
+    page.getByRole("heading", { name: "План лекции" }),
+  ).toBeVisible();
+  await expect(page.locator(".plan-tests")).toHaveCount(0);
+  await page.goto("/#reference");
+  await page
+    .getByRole("textbox", { name: "Поиск по материалам курса" })
+    .fill(test.title);
+  await expect(page.locator('a[href^="#deck/standalone"]')).toHaveCount(0);
+  await page.goto("/#practice");
+  await expect(
+    page.getByRole("link", { name: /Задача про свет/ }),
+  ).toHaveAttribute("href", "#deck/standalone");
+  await page.goto(
+    "/#practice/rl?course=wave2d-general&lecture=deck%2F..%2Finvalid",
+  );
+  await page.getByRole("button", { name: "К курсу" }).click();
+  await expect(page).toHaveURL(/#topics\?tab=tests$/);
+});
+
+test("an experiment selected without a test avoids links to another program", async ({
+  page,
+}) => {
+  const course = {
+    id: "session",
+    title: "Практикум",
+    revision: 1,
+    published: 1,
+    updated: 1,
+    items: [
+      { kind: "sandbox", id: "polarizers" },
+      { kind: "sandbox", id: "quantum" },
+    ],
+  };
+  await page.route("**/api/slides/courses", (r) =>
+    r.fulfill({ json: [course] }),
+  );
+  await page.goto("/#course/session");
+  for (const id of ["polarizers", "quantum"]) {
+    await page.locator('a[href="#sandbox/' + id + '?course=session"]').click();
+    await expect(
+      page.getByRole("button", {
+        name: id === "quantum" ? "Файлы" : "Поделиться",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Пройти тест|К объяснению/ }),
+    ).toHaveCount(0);
+    await page.getByRole("link", { name: "К опытам курса" }).click();
+    await expect(page.locator(".course-materials .experiments")).toHaveCount(2);
+  }
+  await page.goto("/#sandbox/polarizers?course=wave2d-atomic");
+  await expect(
+    page.getByRole("link", { name: "К объяснению" }),
+  ).toHaveAttribute("href", "#materials/1?course=wave2d-atomic");
+  await page.goto("/#sandbox/polarizers");
+  await expect(page.getByRole("link", { name: "Пройти тест" })).toBeVisible();
+});
+
+test("the experiment library searches graphs and workshops together, keeps filters and clears an empty result", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/#sandbox");
+  const scenes = page.locator(".sandbox-card");
+  const graphs = page.locator(".lab-card");
+  const query = page.getByRole("searchbox", { name: "Найти эксперимент" });
+  const category = page.getByRole("combobox", { name: "Раздел физики" });
+  const nav = page.getByRole("navigation", { name: "Вид опытов" });
+  await expect(scenes).toHaveCount(8);
+  await expect(graphs).toHaveCount(32);
+  await query.fill("барьер");
+  await expect(scenes).toHaveCount(1);
+  await expect(graphs).toHaveCount(1);
+  await category.selectOption({ label: "Квантовая физика" });
+  await nav.getByRole("link", { name: "Графики" }).click();
+  await expect(scenes).toHaveCount(0);
+  await expect(graphs).toHaveCount(1);
+  await graphs.click();
+  await expect(page.locator(".plot-run")).toBeVisible();
+  await page.goBack();
+  await expect(query).toHaveValue("барьер");
+  await expect(category).toHaveValue("Квантовая физика");
+  await nav.getByRole("link", { name: "Интерактивные опыты" }).click();
+  await expect(scenes).toHaveCount(1);
+  await expect(graphs).toHaveCount(0);
+  await category.selectOption({ label: "Оптика" });
+  await expect(scenes).toHaveCount(0);
+  await page.getByRole("button", { name: "Сбросить фильтры" }).click();
+  await expect(scenes).toHaveCount(8);
+  await expect(query).toHaveValue("");
+  await expect(category).toHaveValue("");
+  await nav.getByRole("link", { name: "Все", exact: true }).click();
+  await expect(graphs).toHaveCount(32);
 });
 
 test("self-check grades a complete attempt and resets both explanations and choices", async ({

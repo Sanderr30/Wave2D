@@ -93,6 +93,103 @@
 .course-tile:hover > span svg {
   transform: translateX(4px);
 }
+.experiment-library .catalog-heading {
+  margin-bottom: 20px;
+}
+.experiment-library .catalog-heading span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.experiment-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.experiment-search label,
+.experiment-search select {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 10px;
+  background-color: #1b1c25;
+  color: #e7e2f1;
+  border: 1px solid #414350;
+  border-radius: 9px;
+  min-width: 0;
+  min-height: 46px;
+  font: inherit;
+}
+.experiment-search label:focus-within {
+  border-color: var(--accent);
+}
+.experiment-search label .mark {
+  color: var(--muted);
+  flex: none;
+}
+.experiment-search select {
+  color-scheme: dark;
+  cursor: pointer;
+  padding-right: 28px;
+}
+.experiment-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 10px 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.experiment-search input:focus-visible {
+  outline: 0;
+}
+.experiment-library .sandbox-grid {
+  margin-top: 0;
+  gap: 16px;
+}
+.experiment-library .sandbox-card {
+  display: flex;
+  flex-direction: column;
+}
+.experiment-library .sandbox-card p {
+  font-size: 15px;
+  margin-bottom: 18px;
+}
+.experiment-library :is(.sandbox-open, .lab-card-meta) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  font-size: 14px;
+  color: #c3b9ff;
+}
+.experiment-library .lab-card {
+  border-radius: 12px;
+}
+.experiment-library .studio-curve {
+  width: 100%;
+  height: 72px;
+  margin-bottom: 24px;
+  color: #bcacff;
+}
+.experiment-library .lab-card:nth-child(3n + 2) .studio-curve {
+  color: #83d6c3;
+}
+.experiment-library .lab-card:nth-child(3n) .studio-curve {
+  color: #dfab76;
+}
+.experiment-library .graphs-heading {
+  margin: 36px 0 18px;
+}
+@media (max-width: 610px) {
+  .experiment-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .platform .experiment-library .catalog-switch a {
+    padding: 9px 8px;
+    font-size: 13px;
+  }
+}
 .loose-items {
   margin-top: 42px;
 }
@@ -283,11 +380,27 @@
   font-size: 16px;
   font-weight: 550;
 }
-.lecture-plan .outline {
+.plan-content {
   margin: 30px 0 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 36px;
 }
-.platform .outline h2 {
+@media (min-width: 1040px) {
+  .plan-content:has(.plan-tests) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+.platform .plan-content h2 {
   font-size: 22px;
+}
+.plan-tests .course-materials {
+  margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.platform .plan-tests .material-row {
+  padding: 14px 6px;
+  font-size: 16px;
 }
 .outline ol {
   list-style: none;
@@ -523,6 +636,83 @@
 .course-columns b {
   font-weight: 500;
   line-height: 1.3;
+}
+.studio-mode .course-sequence .assign-tests {
+  max-width: 100%;
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  min-height: 32px;
+  background: #28263b;
+  color: #d3c8ff;
+  font-size: 13px;
+  gap: 5px;
+}
+.assign-tests .studio-icon {
+  width: 15px;
+  height: 15px;
+}
+.assign-tests span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lecture-test-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.lecture-test-picker > p {
+  font-size: 14px;
+  color: #c6c6d9;
+}
+.lecture-test-picker > p:first-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.assignment-options {
+  max-height: clamp(136px, 100dvh - 360px, 390px);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.assignment-options label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.assignment-options input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: #b7a5ff;
+}
+.assignment-options label:is(:focus-within, :hover) {
+  background: #2a2c39;
+}
+.assignment-options label:has(:checked) {
+  background: #302d46;
+  color: #ddd4ff;
+}
+.assignment-options small,
+.version-preview small {
+  display: block;
+  color: #b6b6cd;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.assignment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .studio-mode .resource-entry {
   width: 100%;

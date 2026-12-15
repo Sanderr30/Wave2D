@@ -4,6 +4,7 @@ import { CopyLink, sharedLink } from "../CopyLink";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Access, Stamp, RevisionDelete } from "./Dialogs";
 import { Icon, Modal } from "./Visuals";
+import { LectureTestsDialog } from "./LectureTestsDialog";
 import { validId, type Meta, type SaveMode } from "./deck";
 import { slidesAPI, editorKey, rememberEditor, SlideError } from "./storage";
 import { uniqueId } from "../id";
@@ -14,6 +15,8 @@ import {
   atomicId,
   generalId,
   arrangeCourse,
+  assignTests,
+  removeMaterial,
   catalog,
   itemKey,
   localCourses,
@@ -322,6 +325,7 @@ function CourseBuilder({
   const [error, warn] = useState(initialError);
   const [disk, failed] = useState(volatileCourse(first));
   const [history, browse] = useState(false);
+  const [lecture, chooseLecture] = useState<Item>();
   const [conflict, block] = useState(false);
   const [search, query] = useState("");
   const [kind, pick] = useState("");
@@ -344,6 +348,16 @@ function CourseBuilder({
     i,
     r: lookup.get(itemKey(it)),
   }));
+  const stale = numbered.filter(
+    ({ it, r }) =>
+      it.tests?.length &&
+      (!r ||
+        sectionOf(r) !== "lectures" ||
+        it.tests.some((k) => {
+          const test = lookup.get(k);
+          return !test || sectionOf(test) !== "tests";
+        })),
+  );
   const sections = [
     ["lectures", "Лекции"],
     ["tests", "Тесты"],
@@ -402,10 +416,19 @@ function CourseBuilder({
     if (!conflict) warn("");
     tell("");
   }
+  function remove(key: string) {
+    if (
+      draft.items.some((i) => i.tests?.includes(key)) &&
+      !confirm(
+        "Убрать тест из курса и отвязать его от всех лекций этого курса?",
+      )
+    )
+      return;
+    change({ items: removeMaterial(draft.items, key) });
+  }
   function toggle(resource: Resource) {
     const key = itemKey(resource);
-    if (included.has(key))
-      change({ items: draft.items.filter((i) => itemKey(i) !== key) });
+    if (included.has(key)) remove(key);
     else
       change({
         items: [...draft.items, { id: resource.id, kind: resource.kind }],
@@ -553,6 +576,19 @@ function CourseBuilder({
         <AccountButton locked={busy || (dirty && !!disk)} />
       </header>
       {!credential && <Access close={leave} enter={login} />}
+      {lecture && (
+        <LectureTestsDialog
+          lecture={lecture}
+          resources={lookup}
+          included={included}
+          close={() => chooseLecture(undefined)}
+          apply={(tests) => {
+            const items = assignTests(draft.items, itemKey(lecture), tests);
+            if (items !== draft.items) change({ items });
+            chooseLecture(undefined);
+          }}
+        />
+      )}
       {history && (
         <ProgramHistory
           credential={credential}
@@ -677,14 +713,59 @@ function CourseBuilder({
                 В программе есть черновики. Опубликуйте их или уберите из курса.
               </p>
             )}
+            {stale.length > 0 && (
+              <p className="slide-error">
+                Состав библиотеки изменился.{" "}
+                <button
+                  className="studio-link"
+                  disabled={busy}
+                  onClick={() => {
+                    let items = draft.items;
+                    for (const { it, r } of stale) {
+                      const tests =
+                        r && sectionOf(r) === "lectures"
+                          ? (it.tests ?? []).flatMap((k) => lookup.get(k) ?? [])
+                          : [];
+                      items = assignTests(items, itemKey(it), tests);
+                    }
+                    change({ items });
+                  }}
+                >
+                  Убрать устаревшие связи
+                </button>
+              </p>
+            )}
             <ol className="course-sequence">
               {visible.map(({ it, i, r }, row) => {
+                const tests =
+                  it.tests?.map((k) => lookup.get(k)?.title ?? "Недоступен") ??
+                  [];
                 return (
                   <li key={itemKey(it)}>
                     <span>{row + 1}</span>
                     <div>
                       <b>{r?.title || "Материал недоступен"}</b>
                       <small>{r?.description}</small>
+                      {r && sectionOf(r) === "lectures" && (
+                        <button
+                          className="studio-link assign-tests"
+                          type="button"
+                          disabled={busy}
+                          aria-haspopup="dialog"
+                          aria-label={"Тесты к лекции «" + r.title + "»"}
+                          title={tests.join(", ") || "Добавить тест к лекции"}
+                          onClick={() => chooseLecture(it)}
+                        >
+                          <Icon name={tests.length ? "check" : "plus"} />
+                          <span>
+                            {tests.length === 0
+                              ? "Добавить тест"
+                              : tests.length === 1
+                                ? "Тест · " + tests[0]
+                                : "Тесты · " + tests.length}
+                          </span>
+                        </button>
+                      )}
                     </div>
                     <button
                       className="studio-icon-btn"
@@ -722,9 +803,7 @@ function CourseBuilder({
                       className="studio-icon-btn"
                       disabled={busy}
                       aria-label={"Убрать материал " + (row + 1)}
-                      onClick={() =>
-                        change({ items: draft.items.filter((_, k) => k !== i) })
-                      }
+                      onClick={() => remove(itemKey(it))}
                     >
                       <Icon name="close" />
                     </button>
@@ -896,6 +975,11 @@ function ProgramHistory({
               {active.items.map((it) => (
                 <li key={itemKey(it)}>
                   {lookup.get(itemKey(it))?.title ?? "Материал недоступен"}
+                  {it.tests?.map((k) => (
+                    <small key={k}>
+                      Тест · {lookup.get(k)?.title ?? "Недоступен"}
+                    </small>
+                  ))}
                 </li>
               ))}
             </ol>

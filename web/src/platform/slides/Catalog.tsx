@@ -70,7 +70,8 @@ export function Courses({
   const current = courses.find((c) => c.id === id);
   const attached = new Set(courses.flatMap((c) => c.items.map(itemKey)));
   const loose = library.filter(
-    (r) => r.kind === "deck" && !attached.has(itemKey(r)),
+    (r) =>
+      r.kind === "deck" && r.format !== "test" && !attached.has(itemKey(r)),
   );
   if (!id)
     return (

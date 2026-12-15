@@ -19,7 +19,43 @@ import (
 type courseItem struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
+	// Keys of test items in this program, in the order chosen for this lecture.
+	Tests []string `json:"tests,omitempty"`
 }
+
+func (item courseItem) key() string { return item.Kind + "/" + item.ID }
+
+// A deck can change type after the course has been published. Classify it
+// using the same revision that the viewer can actually open.
+func (item courseItem) role(d deckVersion) string {
+	switch item.Kind {
+	case "deck":
+		if d.Deck.Kind == "test" {
+			return "test"
+		}
+		return "lecture"
+	case "practice":
+		return "test"
+	default:
+		return item.Kind
+	}
+}
+
+func (item courseItem) linkedTests(roles map[string]string) []string {
+	if len(item.Tests) == 0 || roles[item.key()] != "lecture" {
+		return nil
+	}
+	var links []string
+	seen := map[string]bool{}
+	for _, k := range item.Tests {
+		if roles[k] == "test" && !seen[k] {
+			links = append(links, k)
+			seen[k] = true
+		}
+	}
+	return links
+}
+
 type courseData struct {
 	Title string       `json:"title"`
 	Items []courseItem `json:"items"`
@@ -63,7 +99,7 @@ func (s *slideStore) courseVersion(id string, n int) (courseVersion, error) {
 		return courseVersion{}, invalidRevision
 	}
 	for _, item := range v.Items {
-		if !slideID.MatchString(item.ID) {
+		if !slideID.MatchString(item.ID) || len(item.Tests) > len(v.Items) {
 			return courseVersion{}, invalidRevision
 		}
 	}
@@ -91,15 +127,22 @@ func (s *slideStore) courseView(id string, private bool) (courseVersion, error) 
 	v.Digest = ""
 	// Revoking an individual publication must also remove it from all courses.
 	visible := make([]courseItem, 0, len(v.Items))
+	roles := make(map[string]string, len(v.Items))
 	for _, item := range v.Items {
+		var d deckVersion
 		if item.Kind == "deck" {
-			if _, err := s.public(item.ID); err != nil {
+			d, err = s.public(item.ID)
+			if err != nil {
 				continue
 			}
-		} else if !s.builtins[item.Kind+"/"+item.ID] {
+		} else if !s.builtins[item.key()] {
 			continue
 		}
+		roles[item.key()] = item.role(d)
 		visible = append(visible, item)
+	}
+	for i, item := range visible {
+		visible[i].Tests = item.linkedTests(roles)
 	}
 	v.Items = visible
 	return v, nil
@@ -143,23 +186,30 @@ func (s *slideStore) saveCourse(id string, in courseChange) (courseVersion, erro
 	if current.Revision != *in.Base {
 		return current, apiError{409, "Курс уже изменился. Откройте свежую версию или сохраните копию."}
 	}
-	seen := map[string]bool{}
+	roles := make(map[string]string, len(in.Items))
 	for _, it := range in.Items {
-		k := it.Kind + "/" + it.ID
-		if !slideID.MatchString(it.ID) || seen[k] {
+		k := it.key()
+		if !slideID.MatchString(it.ID) || roles[k] != "" {
 			return current, apiError{400, "Проверьте список материалов. Повторять материалы нельзя."}
 		}
-		seen[k] = true
+		var d deckVersion
 		if it.Kind == "deck" {
 			if in.Mode == "publish" {
-				if _, err := s.public(it.ID); err != nil {
+				d, err = s.public(it.ID)
+				if err != nil {
 					return current, apiError{400, "Сначала опубликуйте все материалы курса."}
 				}
-			} else if _, err := s.read(it.ID, 0); err != nil {
+			} else if d, err = s.read(it.ID, 0); err != nil {
 				return current, apiError{400, "Материал не найден в библиотеке."}
 			}
 		} else if !s.builtins[k] {
 			return current, apiError{400, "Неизвестный материал курса."}
+		}
+		roles[k] = it.role(d)
+	}
+	for _, it := range in.Items {
+		if len(it.Tests) > len(in.Items) || len(it.Tests) != len(it.linkedTests(roles)) {
+			return current, apiError{400, "К лекции можно прикрепить только тесты из этого курса, каждый по одному разу."}
 		}
 	}
 	n := current.Revision + 1

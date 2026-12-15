@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -81,6 +82,76 @@ func TestCoursePublicationAndRevocation(t *testing.T) {
 		t.Fatal("corrupted program was republished")
 	}
 }
+func TestLectureTestsBelongToTheirCourse(t *testing.T) {
+	dir := t.TempDir()
+	s := lectureStore(t, dir, testEditor)
+	testDeck := strings.Replace(lessonDeck, `"slides":`, `"kind":"test","slides":`, 1)
+	saveDeck := func(id string, base int, mode, deck string) {
+		t.Helper()
+		expectStatus(t, lectureCall(s, "PUT", "editor/"+id, lectureEdit(base, mode, deck), testEditor), 200)
+	}
+	saveDeck("talk", 0, "publish", lessonDeck)
+	saveDeck("quiz", 0, "draft", testDeck)
+	const linked = `[{"kind":"lecture","id":"5","tests":["deck/quiz","practice/rl"]},{"kind":"practice","id":"rl"},{"kind":"deck","id":"quiz"},{"kind":"deck","id":"talk","tests":["deck/quiz"]}]`
+	const plain = `[{"kind":"deck","id":"talk"},{"kind":"deck","id":"quiz"}]`
+	put := func(id string, base int, mode, items string, status int) {
+		t.Helper()
+		data := fmt.Sprintf(`{"base":%d,"mutation":"%s","mode":"%s","title":"Тесты","items":%s}`, base, randomHex(16), mode, items)
+		expectStatus(t, lectureCall(s, "PUT", "editor-courses/"+id, data, testEditor), status)
+	}
+	put("a", 0, "draft", linked, 200)
+	put("a", 1, "publish", linked, 400)
+	saveDeck("quiz", 1, "publish", testDeck)
+	for _, invalid := range []string{
+		`[{"kind":"lecture","id":"1","tests":["practice/rl"]}]`, // exists outside this program
+		strings.Replace(linked, "deck/quiz", "deck/talk", 1),
+		strings.Replace(linked, "deck/quiz", "lecture/5", 1),
+		strings.Replace(linked, "deck/quiz", "practice/rl", 1),
+		strings.Replace(linked, "deck/quiz", "quiz", 1),
+		strings.Replace(linked, `"id":"rl"`, `"id":"rl","tests":["deck/quiz"]`, 1),
+		strings.Replace(linked, `"id":"quiz"`, `"id":"quiz","tests":["practice/rl"]`, 1),
+		strings.Replace(linked, `"deck/quiz"`, `{"id":"quiz","answer":1}`, 1),
+	} {
+		put("a", 1, "publish", invalid, 400)
+	}
+	put("a", 1, "publish", linked, 200)
+	put("a", 2, "draft", plain, 200)
+	put("b", 0, "publish", plain, 200)
+	s = lectureStore(t, dir, testEditor)
+	read := func(id string) []courseItem {
+		t.Helper()
+		res := lectureCall(s, "GET", "courses/"+id, "", "")
+		expectStatus(t, res, 200)
+		var v courseVersion
+		if err := json.Unmarshal(res.Body.Bytes(), &v); err != nil || strings.Contains(res.Body.String(), "correct") {
+			t.Fatalf("unexpected public course %s", res.Body)
+		}
+		return v.Items
+	}
+	if items := read("a"); len(items) != 4 || !slices.Equal(items[0].Tests, []string{"deck/quiz", "practice/rl"}) || !slices.Equal(items[3].Tests, []string{"deck/quiz"}) {
+		t.Fatalf("lecture assignments lost: %+v", items)
+	}
+	if items := read("b"); len(items) != 2 || len(items[0].Tests) != 0 {
+		t.Fatalf("links crossed course boundary: %+v", items)
+	}
+	saveDeck("quiz", 2, "draft", lessonDeck)
+	if items := read("a"); len(items[0].Tests) != 2 {
+		t.Fatal("a private revision changed public assignments")
+	}
+	saveDeck("quiz", 3, "publish", lessonDeck)
+	if items := read("a"); len(items) != 4 || !slices.Equal(items[0].Tests, []string{"practice/rl"}) || len(items[3].Tests) != 0 {
+		t.Fatalf("retagged test still linked: %+v", items)
+	}
+	saveDeck("quiz", 4, "unpublish", lessonDeck)
+	if items := read("a"); len(items) != 3 || !slices.Equal(items[0].Tests, []string{"practice/rl"}) || len(items[2].Tests) != 0 {
+		t.Fatalf("revoked test still linked: %+v", items)
+	}
+	history, err := s.courseHistory("a")
+	if err != nil || len(history) != 3 || len(history[0].Items[0].Tests) != 0 || !slices.Equal(history[1].Items[0].Tests, []string{"deck/quiz", "practice/rl"}) {
+		t.Fatalf("links lost in history: %+v, %v", history, err)
+	}
+}
+
 func TestFinalPracticeAttempt(t *testing.T) {
 	s := lectureStore(t, t.TempDir(), testEditor)
 	body := strings.Replace(lessonDeck, `"slides":`, `"feedback":"end","slides":`, 1)

@@ -24,7 +24,8 @@ test("graph overlays a saved run and identifies overlap and parameter difference
   page,
 }) => {
   await page.goto("/#lab");
-  await expect(page.getByRole("link",{name:"Интерактивные опыты"})).toHaveAttribute("href","#sandbox");
+  await expect(page.getByRole("link",{name:"Интерактивные опыты"})).toHaveAttribute("href","#sandbox?view=interactive");
+  await expect(page.getByRole("navigation",{name:"Вид опытов"}).getByRole("link",{name:"Все"})).toHaveAttribute("href","#sandbox");
   await page.goto("/#lab/malus");
   const select = page.getByRole("combobox", { name: "Сравнить с запуском" });
   await expect(select).toHaveCount(0);

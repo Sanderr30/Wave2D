@@ -1,4 +1,5 @@
-import { courseHref, fromCourse, withCourse } from "./slides/courses";
+import { courseHref, fromCourse } from "./slides/courses";
+import { useExperimentLinks } from "./slides/publicData";
 import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
 import { quantumContext } from "./assistantContext";
@@ -20,6 +21,7 @@ import {
 import { number } from "./Plot";
 
 export function QuantumLab({ runId }: { runId: string | null }) {
+  const links = useExperimentLinks("quantum");
   const [restored] = useState(() =>
     runId ? loadWaves().find((r) => r.id === runId) : undefined,
   );
@@ -489,9 +491,11 @@ export function QuantumLab({ runId }: { runId: string | null }) {
                 getContext={() => quantumContext(settings, potential, frame)}
               />
             )}
-            <a className="button" href={withCourse("#practice/quantum")}>
-              Пройти тест
-            </a>
+            {links.test && (
+              <a className="button" href={links.test}>
+                Пройти тест
+              </a>
+            )}
             <ActionMenu label="Файлы">
               <button
                 className="button"

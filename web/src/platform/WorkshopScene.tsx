@@ -1,4 +1,5 @@
-import { courseHref, fromCourse, withCourse } from "./slides/courses";
+import { courseHref, fromCourse } from "./slides/courses";
+import { useExperimentLinks } from "./slides/publicData";
 import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
 import { workshopContext } from "./assistantContext";
@@ -9,7 +10,6 @@ import { useSceneClock } from "./useSceneClock";
 import { download } from "./storage";
 import { workshopReading, workshopCsv } from "./workshopData";
 import {
-  workshops,
   workshopById,
   workshopDefaults,
   workshopParameters,
@@ -39,6 +39,7 @@ export function WorkshopScene({
     [link, setLink] = useState(""),
     [mobileTab, setMobileTab] = useState("scene");
   const reading = workshopReading(id, p, clock.time, source, inserted, initial);
+  const links = useExperimentLinks(presentation ? "" : id, w.lesson);
   const reset = () => {
     clock.setTime(0);
     clock.setRunning(false);
@@ -222,9 +223,11 @@ export function WorkshopScene({
             </p>
           </details>
           <div className="action-toolbar workshop-export">
-            <a className="button" href={withCourse("#practice/" + id)}>
-              Пройти тест
-            </a>
+            {links.test && (
+              <a className="button" href={links.test}>
+                Пройти тест
+              </a>
+            )}
             <AssistantPanel
               onCapture={() => clock.setRunning(false)}
               getContext={() =>
@@ -239,9 +242,11 @@ export function WorkshopScene({
                 Скачать CSV
               </button>
             </ActionMenu>
-            <a className="button" href={withCourse("#lecture/" + w.lesson)}>
-              К объяснению
-            </a>
+            {links.explanation && (
+              <a className="button" href={links.explanation}>
+                К объяснению
+              </a>
+            )}
           </div>
           {link && (
             <input
@@ -287,54 +292,10 @@ export function Sandbox({ id, query }: { id?: string; query: string }) {
       </>
     );
   }
-  if (id)
-    return (
-      <div className="empty-state">
-        <h1>Опыт не найден</h1>
-        <a href="#sandbox">Открыть песочницы</a>
-      </div>
-    );
   return (
-    <>
-      <div className="eyebrow purple">СОБЕРИТЕ СВОЙ ОПЫТ</div>
-      <h1>Песочницы по физике</h1>
-      <p className="page-description">
-        Магнитное поле, пружины, свет и квантовые состояния. Выберите установку,
-        предположите результат и проверьте его.
-      </p>
-      <div className="sandbox-grid">
-        {workshops.map((w) => (
-          <a href={`#sandbox/${w.id}`} className="sandbox-card" key={w.id}>
-            <div className="sandbox-preview">
-              <PhysicsDrawing
-                kind={w.id}
-                p={workshopDefaults(w)}
-                t={w.id === "rl" ? 1 : w.id === "induction" ? 1 : 2}
-                label={w.title}
-              />
-            </div>
-            <span className="topic-label">{w.category}</span>
-            <h2>{w.title}</h2>
-            <p>{w.description}</p>
-            <span className="sandbox-open">Открыть опыт</span>
-          </a>
-        ))}
-        <a href="#sandbox/quantum" className="sandbox-card">
-          <div className="sandbox-preview">
-            <PhysicsDrawing
-              kind="tunnel"
-              label="Волновой пакет и потенциальный барьер"
-            />
-          </div>
-          <span className="topic-label">Квантовая физика · 2D / 3D</span>
-          <h2>Нарисуйте потенциал</h2>
-          <p>
-            Барьер, две щели или своё препятствие. Численный расчёт с
-            сохранением состояния.
-          </p>
-          <span className="sandbox-open">Открыть опыт</span>
-        </a>
-      </div>
-    </>
+    <div className="empty-state">
+      <h1>Опыт не найден</h1>
+      <a href="#sandbox">Все опыты</a>
+    </div>
   );
 }

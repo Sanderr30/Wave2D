@@ -16,7 +16,13 @@ import { MarkdownWithMath } from "./MarkdownWithMath";
 import { MathBlock } from "./MathBlock";
 import { Curve } from "./slides/Visuals";
 import { type Meta } from "./slides/deck";
-import { type Course, allCourses, courseHref } from "./slides/courses";
+import {
+  type Course,
+  allCourses,
+  courseHref,
+  itemKey,
+  itemHref,
+} from "./slides/courses";
 import { usePublic } from "./slides/publicData";
 import { Mark } from "./Mark";
 
@@ -119,8 +125,19 @@ function useMaterials(query: string) {
   const { data: courses } = usePublic<Course[]>("courses");
   if (!query.trim()) return [];
   const match = matchTerms(query);
+  const programs = allCourses(courses);
+  const owners = new Map<string, string | undefined>();
+  for (const program of programs) {
+    for (const item of program.items) {
+      const key = itemKey(item);
+      // Avoid choosing an arbitrary program when a material is shared.
+      owners.set(key, owners.has(key) ? undefined : program.id);
+    }
+  }
+  const visibleTest = (key: string) =>
+    owners.has(key) || hostConfig().menuTests === true;
   return [
-    ...allCourses(courses).map((c) => ({
+    ...programs.map((c) => ({
       href: courseHref(c.id),
       title: c.title,
       label: "Курс",
@@ -139,19 +156,29 @@ function useMaterials(query: string) {
       icon: "play",
     })),
     ...(decks ?? [])
-      .filter((d) => !d.damaged)
+      .filter(
+        (d) => !d.damaged && (d.kind !== "test" || visibleTest("deck/" + d.id)),
+      )
       .map((d) => ({
-        href: (d.kind === "test" ? "#deck/" : "#plan/") + d.id,
+        href: itemHref(
+          { kind: "deck", id: d.id, format: d.kind },
+          owners.get("deck/" + d.id),
+        ),
         title: d.title,
         label: d.kind === "test" ? "Тест" : "Лекция",
         icon: d.kind === "test" ? "check" : "play",
       })),
-    ...quizzes.map((q) => ({
-      href: "#practice/" + q.id,
-      title: q.title,
-      label: "Тест",
-      icon: "check",
-    })),
+    ...quizzes
+      .filter((q) => visibleTest("practice/" + q.id))
+      .map((q) => ({
+        href: itemHref(
+          { kind: "practice", id: q.id },
+          owners.get("practice/" + q.id),
+        ),
+        title: q.title,
+        label: "Тест",
+        icon: "check",
+      })),
     ...experiments.map((e) => ({
       href: "#lab/" + e.id,
       title: e.title,

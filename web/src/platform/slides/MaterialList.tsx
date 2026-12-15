@@ -7,18 +7,21 @@ import { Curve } from "./Visuals";
 export function MaterialList({
   items,
   from,
+  lecture,
   completed = [],
   tests = false,
 }: {
   items: Resource[];
   from?: string;
+  lecture?: string;
   completed?: number[];
   tests?: boolean;
 }) {
   return (
     <ol
       className={
-        "course-materials" + (tests || items.length > 8 ? " two-cols" : "")
+        "course-materials" +
+        ((tests && !lecture) || items.length > 8 ? " two-cols" : "")
       }
     >
       {items.map((r, i) => {
@@ -29,7 +32,7 @@ export function MaterialList({
           <li key={itemKey(r)}>
             <a
               className={"material-row " + section}
-              href={itemHref(r, from, tests)}
+              href={itemHref(r, from, tests, lecture)}
             >
               {section === "lectures" ? (
                 <span className="material-number">

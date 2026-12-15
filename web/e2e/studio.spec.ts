@@ -375,7 +375,9 @@ test("keyword filters ignore word order and spelling with е or ё across the ca
   }
   await btn(page, "Закрыть").click();
   await page.goto("/#lab");
-  await field(page, "Найти эксперимент").fill("туннелирование барьер");
+  await page
+    .getByRole("searchbox", { name: "Найти эксперимент" })
+    .fill("туннелирование барьер");
   await expect(page.locator('a[href="#lab/tunnel"]')).toBeVisible();
 });
 

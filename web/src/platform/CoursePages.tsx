@@ -5,11 +5,65 @@ import { course } from "./course";
 import { syllabus, sourceHref } from "./syllabus";
 import { Mark } from "./Mark";
 import { builtInDeck } from "./slides/templates";
-import { type Version, validId } from "./slides/deck";
-import { atomicId, generalId, courseHref, fromCourse } from "./slides/courses";
+import { type Version, type Meta, validId } from "./slides/deck";
+import {
+  atomicId,
+  generalId,
+  catalog,
+  courseHref,
+  fromCourse,
+  itemKey,
+  lectureTests,
+} from "./slides/courses";
 import { CourseArt, slideCount } from "./slides/CourseArt";
-import { usePublic } from "./slides/publicData";
+import { MaterialList } from "./slides/MaterialList";
+import { useProgram, usePublic } from "./slides/publicData";
 import { slideLabel } from "./slides/SlidePicker";
+
+function PlanTests({
+  courseId,
+  lecture,
+  version,
+}: {
+  courseId?: string;
+  lecture: string;
+  version?: Version;
+}) {
+  const { program, error } = useProgram(courseId);
+  const needsDecks = program?.items
+    .find((i) => itemKey(i) === lecture)
+    ?.tests?.some((k) => k.startsWith("deck/"));
+  const { data: decks, error: deckError } = usePublic<Meta[]>(
+    needsDecks ? "public" : undefined,
+  );
+  const library = new Map(catalog(decks ?? []).map((r) => [itemKey(r), r]));
+  const tests = lectureTests(program, lecture, library);
+  if (version?.questions && version.deck.kind !== "test") {
+    tests.push({
+      kind: "deck",
+      id: version.id,
+      title: "Вопросы из лекции",
+      count: version.questions,
+      description: "",
+      available: true,
+    });
+  }
+  const failed = (needsDecks && deckError) || (error && !program);
+  if (!tests.length && !failed) return null;
+  return (
+    <section className="plan-tests">
+      <h2>{tests.length === 1 ? "Тест к лекции" : "Тесты к лекции"}</h2>
+      {tests.length > 0 && (
+        <MaterialList items={tests} tests from={courseId} lecture={lecture} />
+      )}
+      {failed && (
+        <p className="catalog-warning" role="status">
+          Не удалось загрузить тесты курса.
+        </p>
+      )}
+    </section>
+  );
+}
 
 function Plan({
   title,
@@ -19,6 +73,8 @@ function Plan({
   start,
   actions,
   courseId,
+  lecture,
+  version,
   number,
 }: {
   title: string;
@@ -28,6 +84,8 @@ function Plan({
   start: string;
   actions?: ReactNode;
   courseId?: string;
+  lecture: string;
+  version?: Version;
   number?: number;
 }) {
   return (
@@ -53,17 +111,20 @@ function Plan({
         </div>
         <CourseArt id={courseId ?? title} />
       </div>
-      <section className="outline">
-        <h2>План лекции</h2>
-        <ol>
-          {outline.map((line, i) => (
-            <li key={i}>
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              {line}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="plan-content">
+        <section className="outline">
+          <h2>План лекции</h2>
+          <ol>
+            {outline.map((line, i) => (
+              <li key={i}>
+                <span>{String(i + 1).padStart(2, "0")}</span>
+                {line}
+              </li>
+            ))}
+          </ol>
+        </section>
+        <PlanTests courseId={courseId} lecture={lecture} version={version} />
+      </div>
       {actions && <div className="plan-actions">{actions}</div>}
     </article>
   );
@@ -92,6 +153,7 @@ export function LecturePlan({
       total={deck.slides.length}
       start={"#show/" + key + "/0" + context}
       courseId={from ?? (atomic ? atomicId : generalId)}
+      lecture={"lecture/" + key}
       description={atomic ? undefined : lesson.summary}
       outline={atomic ? source.outline : lesson.sections.map((s) => s.title)}
       actions={
@@ -137,6 +199,8 @@ export function PublishedPlan({ id }: { id: string }) {
       total={v.count}
       start={"#deck/" + id + (from ? "?course=" + from : "")}
       courseId={from}
+      lecture={"deck/" + id}
+      version={v}
     />
   );
 }

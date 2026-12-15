@@ -5,7 +5,8 @@ import { Show } from "./slides/Show";
 import { quizDeck } from "./slides/templates";
 import { problem, readDeck } from "./slides/deck";
 import { MaterialList } from "./slides/MaterialList";
-import { catalog, courseHref, fromCourse, withCourse } from "./slides/courses";
+import { catalog, testExit, withCourse } from "./slides/courses";
+import { hostConfig } from "./host";
 import { usePublic } from "./slides/publicData";
 import type { Meta } from "./slides/deck";
 
@@ -155,8 +156,7 @@ function PracticeSet({ original }: { original: QuizSet }) {
       if (!controller.signal.aborted) setBusy(false);
     }
   };
-  const from = fromCourse();
-  const back = from ? courseHref(from, "tests") : "practice";
+  const back = testExit(hostConfig().menuTests === true);
   const deck = quizDeck(attempt.quiz);
   if (attempt.generation) deck.title += " · ИИ-вариант";
   return (
@@ -165,13 +165,13 @@ function PracticeSet({ original }: { original: QuizSet }) {
       deck={deck}
       session={attempt.generation ? undefined : "quiz." + original.id}
       close={() => {
-        location.hash = back;
+        location.hash = back.href;
       }}
-      exitLabel={from ? "К курсу" : "К тестам"}
+      exitLabel={back.label}
       modeChoice
       tools={
         <>
-          <a className="studio-link" href={withCourse(original.href, from)}>
+          <a className="studio-link" href={withCourse(original.href)}>
             Открыть опыт
           </a>
           {available && (
@@ -213,7 +213,7 @@ export function Practice({ id }: { id?: string }) {
     return (
       <>
         <h1>Такого набора вопросов нет</h1>
-        <a href="#practice">Все задания</a>
+        <a href={testExit().href}>{testExit().label}</a>
       </>
     );
   return <TestLibrary />;

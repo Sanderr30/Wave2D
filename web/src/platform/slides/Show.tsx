@@ -1,6 +1,6 @@
-import { courseHref } from "./courses";
+import { courseHref, fromCourse, testExit } from "./courses";
 import { SlidePicker } from "./SlidePicker";
-import { profileKey } from "../host";
+import { hostConfig, profileKey } from "../host";
 import { AccountButton } from "../HostTools";
 import { InlineMath } from "../MarkdownWithMath";
 import {
@@ -601,38 +601,27 @@ export function PublishedDeck({
       live = false;
     };
   }, [id, practice]);
-  const from = new URLSearchParams(location.hash.split("?")[1]).get("course");
+  const from = fromCourse();
   const back =
-    from && validId.test(from)
-      ? courseHref(
-          from,
-          practice || version?.deck.kind === "test" ? "tests" : "lectures",
-        )
-      : practice
-        ? "practice"
-        : version?.deck.kind === "test"
-          ? "practice"
-          : "course";
+    practice || version?.deck.kind === "test" || !version
+      ? testExit(practice || hostConfig().menuTests === true)
+      : from
+        ? { href: courseHref(from), label: "К курсу" }
+        : { href: "#course", label: "К курсам" };
   return version ? (
     <Show
       source={version}
       session={practice ? "questions" : "slides"}
-      exitLabel={
-        from
-          ? "К курсу"
-          : practice || version.deck.kind === "test"
-            ? "К тестам"
-            : "К курсам"
-      }
+      exitLabel={back.label}
       deck={version.deck}
       close={() => {
-        location.hash = back;
+        location.hash = back.href;
       }}
     />
   ) : (
     <div className="studio-loading">
       <p role="status">{error || "Открываем лекцию…"}</p>
-      <a href={back.startsWith("#") ? back : "#" + back}>К курсу</a>
+      <a href={back.href}>{back.label}</a>
     </div>
   );
 }

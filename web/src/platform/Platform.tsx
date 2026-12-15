@@ -35,15 +35,11 @@ import {
 import { teachingSteps } from "./teaching";
 import { MathBlock } from "./MathBlock";
 import { LessonFigure, visualFor } from "./LessonFigure";
+import { ExperimentLibrary } from "./ExperimentLibrary";
 import { Sandbox } from "./WorkshopScene";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  course,
-  matchTerms,
-  relatedExperiments,
-  controlExamples,
-} from "./course";
-import { experiments, experimentById } from "./models";
+import { course, relatedExperiments, controlExamples } from "./course";
+import { experimentById } from "./models";
 import { ExperimentPanel } from "./ExperimentPanel";
 import { QuantumLab } from "./QuantumLab";
 import { LectureShow } from "./LectureShow";
@@ -67,8 +63,8 @@ const pageTitles = new Map([
   ["topics", "Программа курса"],
   ["practice", "Тесты"],
   ["credits", "Источники"],
-  ["sandbox", "Песочница"],
-  ["lab", "Лаборатория"],
+  ["sandbox", "Опыты"],
+  ["lab", "Опыты"],
   ["reference", "Поиск по курсу"],
   ["saved", "Сохранённое"],
   ["course", "Курсы"],
@@ -398,7 +394,7 @@ export function Platform({ hash }: { hash: string }) {
               ...(hostConfig().menuExperiments !== false
                 ? [["sandbox", "lab", "Опыты"]]
                 : []),
-              ...(hostConfig().menuTests !== false
+              ...(hostConfig().menuTests === true
                 ? [["practice", "check", "Тесты"]]
                 : []),
               ["saved", "save", "Сохранённое"],
@@ -472,24 +468,14 @@ export function Platform({ hash }: { hash: string }) {
                 </p>
               )}
             {(active === "sandbox" || active === "lab") &&
-              !parts[1] &&
-              !query && (
-                <nav className="catalog-switch" aria-label="Вид опытов">
-                  <a
-                    aria-current={active === "sandbox" ? "page" : undefined}
-                    href="#sandbox"
-                  >
-                    Интерактивные опыты
-                  </a>
-                  <a
-                    aria-current={active === "lab" ? "page" : undefined}
-                    href="#lab"
-                  >
-                    Графики
-                  </a>
-                </nav>
-              )}
-            {active === "teacher" ? (
+            !parts[1] &&
+            !new URLSearchParams(query).has("run") ? (
+              <ExperimentLibrary
+                key={hash}
+                graphs={active === "lab"}
+                query={query}
+              />
+            ) : active === "teacher" ? (
               <TeacherMaterials key={path} page={active} id={parts[1]} />
             ) : active === "course" ||
               active === "topics" ||
@@ -742,8 +728,7 @@ function LessonPage({
   );
 }
 function Laboratory({ id, runId }: { id?: string; runId: string | null }) {
-  const [filter, setFilter] = useState(""),
-    e = id ? experimentById(id) : null;
+  const e = id ? experimentById(id) : null;
   const run = useMemo(
     () =>
       runId && id !== "quantum"
@@ -809,44 +794,7 @@ function Laboratory({ id, runId }: { id?: string; runId: string | null }) {
       </>
     );
   }
-  const matches = matchTerms(filter);
-  const filtered = experiments.filter((e) =>
-    matches([e.title, e.description, e.category].join(" ")),
-  );
-  return (
-    <>
-      <div className="eyebrow purple">СВОБОДНЫЙ ЭКСПЕРИМЕНТ</div>
-      <h1>Лаборатория</h1>
-      <p className="page-description">
-        Изменяйте параметры, сравнивайте результаты и сохраняйте данные.
-      </p>
-      <input
-        className="search-field"
-        aria-label="Найти эксперимент"
-        placeholder="Найти эксперимент…"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-      />
-      <div className="lab-grid">
-        {filtered.map((e) => (
-          <a className="lab-card" key={e.id} href={`#lab/${e.id}`}>
-            <div className="lab-card-icon">
-              <Mark name="lab" />
-            </div>
-            <span className="topic-label">{e.category}</span>
-            <h2>{e.title}</h2>
-            <p>{e.description}</p>
-            <span className="lab-card-meta">График · Сравнение · CSV</span>
-          </a>
-        ))}
-      </div>
-      {!filtered.length && (
-        <div className="empty-state">
-          Эксперимент не найден. Попробуйте другое название.
-        </div>
-      )}
-    </>
-  );
+  return <ExperimentLibrary graphs query="" />;
 }
 function Saved() {
   const [runs, setRuns] = useState(loadRuns),

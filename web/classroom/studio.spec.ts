@@ -308,12 +308,19 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
   await expect(list).toHaveCount(3);
   await expect(list.nth(1)).toContainText(deck);
   await expect(list.nth(2)).toContainText(title);
+  const assign = list.nth(1).getByRole("button", { name: /Тесты к лекции/ });
+  await assign.click();
+  await page
+    .getByRole("checkbox", { name: /Третий поляризатор.*В курсе/ })
+    .check();
+  await btn(page, "Применить · 1").click();
   await page.reload();
   await page
     .locator(".course-draft .studio-item")
     .filter({ hasText: name })
     .click();
   await expect(list).toHaveCount(3);
+  await expect(assign).toContainText(title);
   let receipts = 0;
   await page.route("**/api/slides/editor-courses/*", async (route) => {
     if (route.request().method() === "PUT" && !receipts) {
@@ -359,6 +366,15 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
     await expect(items.nth(1)).toContainText(deck);
     for (const i of [0, 1]) {
       await items.nth(i).click();
+      if (i) {
+        const plan = student.url();
+        await student
+          .locator(".plan-tests a")
+          .filter({ hasText: title })
+          .click();
+        await btn(student, "К лекции").click();
+        await expect(student).toHaveURL(plan);
+      }
       await student.getByRole("link", { name: "Запустить" }).click();
       await expect(student.locator(".slide-paper")).toBeVisible();
       await btn(student, i ? "К курсу" : "К плану").click();
@@ -375,7 +391,13 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
     await expect(student.locator(".slide-paper")).toBeVisible();
     await btn(student, "К курсу").click();
     await expect(student).toHaveURL(url + "?tab=tests");
+    page.once("dialog", (dialog) => dialog.dismiss());
     await btn(page, "Убрать материал 3").click();
+    await expect(list).toHaveCount(3);
+    await expect(assign).toContainText(title);
+    page.once("dialog", (dialog) => dialog.accept());
+    await btn(page, "Убрать материал 3").click();
+    await expect(assign).toContainText("Добавить тест");
     await field(page, "Название курса").fill("Другое название " + suffix);
     await btn(page, "Сохранить").click();
     await expect(
@@ -430,11 +452,15 @@ test("publish a mixed course, recover a lost acknowledgement and keep drafts out
     await checkTimestamps();
     await history.getByRole("button", { name: /^Версия 1 / }).click();
     await expect(history.getByRole("listitem")).toHaveCount(3);
+    await expect(history.locator(".version-preview small")).toContainText(
+      title,
+    );
     await expect(
       history.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
     await btn(page, "Вернуть в черновик").click();
     await expect(list).toHaveCount(3);
+    await expect(assign).toContainText(title);
     await expect(field(page, "Название курса")).toHaveValue(name);
     await expect(btn(page, "Сохранить")).toBeInViewport();
     await btn(page, "Сохранить").click();
@@ -629,6 +655,28 @@ test("creation keeps a new course selected through a template, reload, publicati
   await expect(page.locator(".course-sequence li").last()).toContainText(
     testName,
   );
+  const pickTests = page.getByRole("button", {
+    name: /Тесты к лекции «Поляризация/,
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await pickTests.click();
+  const picker = page.getByRole("dialog", { name: "Тесты к лекции" });
+  const findTest = picker.getByRole("searchbox");
+  await findTest.fill(suffix);
+  await picker.getByRole("checkbox", { name: new RegExp(testName) }).check();
+  await btn(page, "Отмена").click();
+  await expect(pickTests).toContainText("Добавить тест");
+  await pickTests.click();
+  await picker.getByRole("checkbox", { name: new RegExp(testName) }).check();
+  await findTest.fill("третий поляризатор");
+  await picker
+    .getByRole("checkbox", { name: /Третий поляризатор.*Из библиотеки/ })
+    .check();
+  await expect(btn(page, "Применить · 2")).toBeInViewport();
+  await btn(page, "Применить · 2").click();
+  await expect(page.locator(".course-sequence li")).toHaveCount(4);
+  await expect(pickTests).toContainText("Тесты · 2");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await btn(page, "Опубликовать").click();
   const link = page.getByRole("link", { name: /Открыть курс · v1/ });
   await expect(link).toBeVisible();
@@ -640,6 +688,17 @@ test("creation keeps a new course selected through a template, reload, publicati
     await reader.goto(url);
     const tabs = reader.locator(".course-tabs a");
     await expect(tabs).toHaveCount(3);
+    await reader.locator(".course-materials .lectures").click();
+    const plan = reader.url();
+    const assignments = reader.locator(".plan-tests a");
+    await expect(assignments).toHaveCount(2);
+    await expect(assignments.first()).toContainText(testName);
+    await assignments.first().click();
+    await reader.reload();
+    await btn(reader, "К лекции").click();
+    await expect(reader).toHaveURL(plan);
+    await expect(assignments.last()).toContainText("Третий поляризатор");
+    await reader.getByRole("link", { name: "К программе" }).click();
     await tabs.nth(2).click();
     await reader.locator(".course-materials a").click();
     const polarization = reader.getByRole("slider", {
@@ -675,6 +734,22 @@ test("creation keeps a new course selected through a template, reload, publicati
     await expect(reader.getByText("Верно 3 из 3")).toBeVisible();
     await btn(reader, "К курсу").click();
     await expect(reader).toHaveURL(url + "?tab=tests");
+    await expect(reader.locator(".course-materials a")).toHaveCount(2);
+    await pickTests.click();
+    await picker
+      .getByRole("checkbox", { name: new RegExp(testName) })
+      .uncheck();
+    await btn(page, "Применить · 1").click();
+    await expect(page.locator(".course-sequence li")).toHaveCount(4);
+    await btn(page, "Обновить публикацию").click();
+    await expect(
+      page.getByRole("link", { name: /Открыть курс · v2/ }),
+    ).toBeVisible();
+    await reader.goto(plan);
+    await expect(assignments).toHaveCount(1);
+    await expect(assignments.first()).toContainText("Третий поляризатор");
+    await reader.goto(url + "?tab=tests");
+    await expect(reader.locator(".course-materials a")).toHaveCount(2);
   } finally {
     await reader.close();
   }

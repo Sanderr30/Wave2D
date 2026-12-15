@@ -12,6 +12,8 @@ import { syllabus } from "../syllabus";
 export type Item = {
   kind: "deck" | "lecture" | "practice" | "lab" | "sandbox";
   id: string;
+  /** References to other items in this course, scoped to this lecture. */
+  tests?: string[];
 };
 export type Course = {
   id: string;
@@ -102,10 +104,78 @@ export function sectionOf(r: Resource): Section {
   if (r.kind === "practice" || r.format === "test") return "tests";
   return "lectures";
 }
+
+function withTests(item: Item, tests: string[]): Item {
+  const { kind, id } = item;
+  return tests.length ? { kind, id, tests } : { kind, id };
+}
+
+// Adding a test through a lecture also includes it in the course. Unlinking
+// it only affects that lecture, since other lectures can share the same test.
+export function assignTests(
+  items: Item[],
+  lecture: string,
+  selected: Resource[],
+) {
+  const tests = new Map(
+    selected
+      .filter((r) => sectionOf(r) === "tests")
+      .map((r) => [itemKey(r), r]),
+  );
+  const target = items.find((i) => itemKey(i) === lecture);
+  if (
+    !target ||
+    (target.kind !== "lecture" && target.kind !== "deck") ||
+    tests.has(lecture)
+  )
+    return items;
+  const keys = [...tests.keys()];
+  if (
+    (target.tests?.length ?? 0) === keys.length &&
+    keys.every((k, i) => target.tests?.[i] === k)
+  )
+    return items;
+  const included = new Set(items.map(itemKey));
+  const result = items.map((i) => (i === target ? withTests(i, keys) : i));
+  for (const [key, { kind, id }] of tests) {
+    if (!included.has(key)) result.push({ kind, id });
+  }
+  return result;
+}
+
+export function removeMaterial(items: Item[], key: string) {
+  return items
+    .filter((i) => itemKey(i) !== key)
+    .map((i) =>
+      i.tests?.includes(key)
+        ? withTests(
+            i,
+            i.tests.filter((k) => k !== key),
+          )
+        : i,
+    );
+}
+
+export function lectureTests(
+  course: Course | undefined,
+  lecture: string,
+  resources: Map<string, Resource>,
+) {
+  const links = course?.items.find((i) => itemKey(i) === lecture)?.tests ?? [];
+  const members = new Set(course?.items.map(itemKey));
+  return links
+    .map((k) => (members.has(k) ? resources.get(k) : undefined))
+    .filter((r): r is Resource => !!r?.available && sectionOf(r) === "tests");
+}
 export const atomicId = "wave2d-atomic",
   generalId = "wave2d-general";
 const groups = (kind: Item["kind"], ids: string[]): Item[] =>
   ids.map((id) => ({ kind, id }));
+const atomicTests = new Map([
+  [1, "polarizers"],
+  [7, "superposition"],
+  [8, "quantum"],
+]);
 const atomicLabs = [
   "malus",
   "attenuation",
@@ -132,11 +202,14 @@ const builtins: Course[] = [
     revision: 0,
     updated: 0,
     items: [
-      ...groups(
-        "lecture",
-        syllabus.map((l) => "atomic-" + l.id),
-      ),
-      ...groups("practice", ["polarizers", "superposition", "quantum"]),
+      ...syllabus.map((l) => {
+        const test = atomicTests.get(l.id);
+        return withTests(
+          { kind: "lecture", id: "atomic-" + l.id },
+          test ? ["practice/" + test] : [],
+        );
+      }),
+      ...groups("practice", [...atomicTests.values()]),
       ...groups("lab", atomicLabs),
       ...groups("sandbox", ["polarizers", "superposition", "quantum"]),
     ],
@@ -148,9 +221,13 @@ const builtins: Course[] = [
     revision: 0,
     updated: 0,
     items: [
-      ...groups(
-        "lecture",
-        course.map((l) => String(l.id)),
+      ...course.map((l) =>
+        withTests(
+          { kind: "lecture", id: String(l.id) },
+          quizzes
+            .filter((q) => q.topic === l.id)
+            .map((q) => "practice/" + q.id),
+        ),
       ),
       ...groups(
         "practice",
@@ -186,7 +263,7 @@ export function allCourses(server: Course[] = []): Course[] {
       (b) =>
         server.find((s) => s.id === b.id) ?? {
           ...b,
-          items: b.items.map((i) => ({ ...i })),
+          items: b.items.map((i) => withTests(i, i.tests?.slice() ?? [])),
         },
     ),
     ...server.filter((c) => !builtins.some((b) => b.id === c.id)),
@@ -207,10 +284,38 @@ export function fromCourse() {
   );
   return id && validId.test(id) ? id : undefined;
 }
-export function withCourse(href: string, id = fromCourse()) {
-  return id ? href + (href.includes("?") ? "&" : "?") + "course=" + id : href;
+export function fromLecture() {
+  const key = new URLSearchParams(globalThis.location?.hash.split("?")[1]).get(
+    "lecture",
+  );
+  if (!key) return;
+  if (key.startsWith("deck/") && validId.test(key.slice(5))) return key;
+  if (key.startsWith("lecture/") && templates.some((t) => t.id === key))
+    return key;
 }
-export function itemHref(item: Resource, from?: string, asTest = false) {
+
+function withLecture(href: string, lecture?: string) {
+  return lecture
+    ? href +
+        (href.includes("?") ? "&" : "?") +
+        "lecture=" +
+        encodeURIComponent(lecture)
+    : href;
+}
+export function withCourse(href: string, id = fromCourse()) {
+  const url = id
+    ? href + (href.includes("?") ? "&" : "?") + "course=" + id
+    : href;
+  return /^#(sandbox|practice)\//.test(url)
+    ? withLecture(url, fromLecture())
+    : url;
+}
+export function itemHref(
+  item: Pick<Resource, "kind" | "id" | "format">,
+  from?: string,
+  asTest = false,
+  lecture?: string,
+) {
   let url = itemKey(item);
   if (item.kind === "lecture")
     url = item.id.startsWith("atomic-")
@@ -220,7 +325,26 @@ export function itemHref(item: Resource, from?: string, asTest = false) {
     if (asTest && item.format !== "test") url += "/questions";
     else if (item.format !== "test") url = "plan/" + item.id;
   }
-  return "#" + url + (from ? "?course=" + from : "");
+  return withLecture("#" + url + (from ? "?course=" + from : ""), lecture);
+}
+
+export function testExit(legacy = false) {
+  const course = fromCourse();
+  const lecture = fromLecture();
+  if (lecture) {
+    const [kind, id] = lecture.split("/");
+    return {
+      href: itemHref(
+        { kind: kind === "deck" ? "deck" : "lecture", id },
+        course,
+      ),
+      label: "К лекции",
+    };
+  }
+  if (course) return { href: courseHref(course, "tests"), label: "К курсу" };
+  return legacy
+    ? { href: "#practice", label: "К тестам" }
+    : { href: "#course", label: "К курсам" };
 }
 
 export type CourseDraft = Course & {
@@ -257,6 +381,22 @@ function unsaved() {
   return active;
 }
 export const volatileCourse = (c: CourseDraft) => unsaved().has(c.localId);
+function validLinks(items: Item[]) {
+  const keys = new Set(items.map(itemKey));
+  if (keys.size !== items.length) return false;
+  return items.every(
+    (i) =>
+      i.tests === undefined ||
+      ((i.kind === "lecture" || i.kind === "deck") &&
+        Array.isArray(i.tests) &&
+        i.tests.length < items.length &&
+        new Set(i.tests).size === i.tests.length &&
+        i.tests.every(
+          (k) =>
+            keys.has(k) && k !== itemKey(i) && /^(deck|practice)\//.test(k),
+        )),
+  );
+}
 export function localCourses() {
   const drafts: CourseDraft[] = [];
   let damaged = false;
@@ -288,7 +428,7 @@ export function localCourses() {
                 it.kind,
               ) || !id(it.id),
           ) ||
-          new Set(c.items.map(itemKey)).size !== c.items.length ||
+          !validLinks(c.items) ||
           (c.pending &&
             (!id(c.pending.mutation) ||
               !["draft", "publish", "unpublish"].includes(c.pending.mode)))
