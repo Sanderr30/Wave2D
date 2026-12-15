@@ -179,6 +179,8 @@ await all(async (student) => {
 const first = await action({ round: 1, action: "reveal" });
 checkTally(first, size);
 assert.equal(first.correct, 0);
+const firstChoices = participants.map((p) => p.choice).sort();
+await request(room + "/results", { token: participants[0].token, status: 403 });
 await all(async (student) => {
   const view = await request(room, { token: student.token });
   assert.equal(view.ownChoice, student.choice);
@@ -208,6 +210,26 @@ await all(async (student) => {
 const last = await action({ round: 2, action: "reveal" });
 checkTally(last, size);
 assert.equal(last.correct, 2);
+const results = await request(room + "/results", instructor);
+assert.equal(results.people.length, size);
+assert.equal(results.rounds.length, 2);
+assert.deepEqual(results.rounds[0].answers.slice().sort(), firstChoices);
+assert.deepEqual(results.rounds[1].answers, Array(size).fill(2));
+assert.deepEqual(
+  results.people.map((p) => p.number),
+  Array.from({ length: size }, (_, i) => i + 1),
+);
+if (editorKey) {
+  assert.equal(new Set(results.people.map((p) => p.ticket)).size, size);
+  for (const [index, p] of results.people.entries()) {
+    assert.equal(results.rounds[0].answers[index], p.ticket % 3);
+  }
+}
+assert.ok(
+  !/teacherToken|participantToken|clientId|[0-9a-f]{64}/i.test(
+    JSON.stringify(results),
+  ),
+);
 timings.sort((a, b) => a - b);
 const p95 = timings[Math.ceil(timings.length * 0.95) - 1];
 console.log(
@@ -217,7 +239,7 @@ console.log(
     round1: first.counts,
     round2: last.counts,
     successful: timings.length,
-    expectedRejections: editorKey ? 4 : 3,
+    expectedRejections: editorKey ? 5 : 4,
     p95ms: Math.ceil(p95),
     maxMs: Math.ceil(timings.at(-1)),
   }),

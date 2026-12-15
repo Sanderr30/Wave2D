@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -11,28 +13,48 @@ type questionName struct {
 	Prompt string `json:"prompt"`
 }
 
-// Snapshot one saved revision so subsequent edits cannot change a vote in flight.
+// Each room owns its questions, independent of edits to the source slides.
 type slidePoll struct {
-	id, title string
-	revision  int
-	order     []questionName
-	questions map[string]question
-	codes     []string
-	unused    map[string]bool
+	id, title, digest string
+	revision          int
+	order             []questionName
+	questions         map[string]question
+	codes             []string
+	unused            map[string]bool
 }
 
-func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string) (any, error) {
+type pollRequest struct {
+	SlideID   string `json:"slideId"`
+	RequestID string `json:"requestId"`
+	Tickets   int    `json:"tickets"`
+}
+
+// Local projectors supply only their own question slides. This path never
+// reads a deck, changes its publication or blocks practice for a public ID.
+func (s *slideStore) startLocalPoll(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in struct {
-		Revision  int    `json:"revision"`
-		SlideID   string `json:"slideId"`
-		RequestID string `json:"requestId"`
-		Tickets   int    `json:"tickets"`
+		pollRequest
+		Title  string  `json:"title"`
+		Slides []slide `json:"slides"`
 	}
 	if err := slideBody(w, r, &in); err != nil {
 		return nil, err
 	}
-	if in.Tickets < 0 || in.Tickets > s.classroom.maxMembers {
-		return nil, apiError{400, "Выберите от 1 до 250 кодов."}
+	for _, page := range in.Slides {
+		if page.Kind != "question" {
+			return nil, apiError{400, "Для голосования нужны только вопросы."}
+		}
+	}
+	return s.openPoll(r, in.pollRequest, "", 0, deck{Title: in.Title, Slides: in.Slides})
+}
+
+func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string) (any, error) {
+	var in struct {
+		Revision int `json:"revision"`
+		pollRequest
+	}
+	if err := slideBody(w, r, &in); err != nil {
+		return nil, err
 	}
 	s.mu.RLock()
 	v, err := s.read(id, 0)
@@ -43,11 +65,23 @@ func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string
 	if v.Revision != in.Revision {
 		return nil, apiError{409, "Лекция изменилась. Откройте свежую версию."}
 	}
-	if err := s.validate(v.Deck, true); err != nil {
+	return s.openPoll(r, in.pollRequest, id, v.Revision, v.Deck)
+}
+
+func (s *slideStore) openPoll(r *http.Request, in pollRequest, id string, revision int, d deck) (any, error) {
+	if in.Tickets < 0 || in.Tickets > s.classroom.maxMembers {
+		return nil, apiError{400, "Выберите от 1 до 250 кодов."}
+	}
+	if err := s.validate(d, true); err != nil {
 		return nil, err
 	}
-	p := &slidePoll{id: id, title: v.Title, revision: v.Revision, questions: map[string]question{}, unused: map[string]bool{}}
-	for _, page := range v.Deck.Slides {
+	raw, err := json.Marshal(d)
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(raw)
+	p := &slidePoll{id: id, title: d.Title, revision: revision, digest: hex.EncodeToString(digest[:]), questions: map[string]question{}, unused: map[string]bool{}}
+	for _, page := range d.Slides {
 		if page.Kind != "question" {
 			continue
 		}
@@ -66,7 +100,7 @@ func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string
 	defer c.mu.Unlock()
 	now := c.now()
 	c.expire(now)
-	return c.create(command{ModelID: "lecture", QuestionID: in.SlideID, Parameters: map[string]json.RawMessage{}, RequestID: &in.RequestID}, c.peer(r), now, p)
+	return c.create(command{identity: c.identityFor(r), ModelID: "lecture", QuestionID: in.SlideID, Parameters: map[string]json.RawMessage{}, RequestID: &in.RequestID}, c.peer(r), now, p)
 }
 
 // Public practice and classroom tallies are intentionally separate.

@@ -20,3 +20,5 @@ teacher/
 **/*.key
 **/*.lectures.tar
 **/*.lectures.tar.tmp.*
+**/room-??????.json
+**/.saving-room-*

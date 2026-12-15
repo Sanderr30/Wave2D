@@ -75,6 +75,10 @@ type room struct {
 	participants                            map[string]*int
 	joinKeys                                map[string]string
 	poll                                    *slidePoll
+	questions                               map[string]question
+	owner, requestID, fingerprint           string
+	people                                  []participant
+	history                                 []closedRound
 }
 
 type creation struct {
@@ -82,6 +86,7 @@ type creation struct {
 }
 
 type settings struct {
+	identityKey    string
 	origins        map[string]bool
 	trustedProxies []netip.Prefix
 	now            func() time.Time
@@ -92,6 +97,7 @@ type settings struct {
 
 type classroom struct {
 	mu        sync.Mutex
+	dir       string
 	models    map[string]model
 	rooms     map[string]*room
 	creations map[string]creation
@@ -141,6 +147,7 @@ type apiError struct {
 func (e apiError) Error() string { return e.message }
 
 type command struct {
+	identity   identity
 	ModelID    string                     `json:"modelId"`
 	QuestionID string                     `json:"questionId"`
 	Parameters map[string]json.RawMessage `json:"parameters"`
@@ -155,7 +162,7 @@ type command struct {
 var (
 	clientKey = regexp.MustCompile(`^[a-zA-Z0-9-]{20,80}$`)
 	bearer    = regexp.MustCompile(`^Bearer ([a-f0-9]{64})$`)
-	roomPath  = regexp.MustCompile(`^/api/classroom/rooms/([A-F0-9]{6})(?:/(join|answer|action))?$`)
+	roomPath  = regexp.MustCompile(`^/api/classroom/rooms/([A-F0-9]{6})(?:/(join|answer|action|results))?$`)
 )
 
 func randomHex(size int) string {
@@ -193,10 +200,7 @@ func (m model) parameters(input map[string]json.RawMessage) (map[string]float64,
 }
 
 func (s *classroom) view(r *room, token string) map[string]any {
-	q := s.models[r.modelID].questions[r.questionID]
-	if r.poll != nil {
-		q = r.poll.questions[r.questionID]
-	}
+	q := r.questions[r.questionID]
 	role := "observer"
 	choice, joined := r.participants[token]
 	teacher := subtle.ConstantTimeCompare([]byte(token), []byte(r.teacherToken)) == 1
@@ -222,6 +226,9 @@ func (s *classroom) view(r *room, token string) map[string]any {
 		"modelId": r.modelID, "parameters": r.parameters, "round": r.round,
 		"phase": phase, "question": q, "participants": len(r.participants),
 		"answered": answered, "expiresAt": r.expires.UnixMilli(),
+	}
+	if r.owner != "" {
+		out["identified"] = true
 	}
 	if joined {
 		out["ownChoice"] = choice
@@ -249,6 +256,7 @@ func (s *classroom) view(r *room, token string) map[string]any {
 func (s *classroom) expire(now time.Time) {
 	for code, r := range s.rooms {
 		if !now.Before(r.expires) {
+			s.removeRoom(code)
 			delete(s.rooms, code)
 		}
 	}
@@ -291,14 +299,18 @@ func (s *classroom) create(in command, peer string, now time.Time, poll *slidePo
 	result := func(r *room) any {
 		return map[string]any{"code": r.code, "teacherToken": r.teacherToken, "room": s.view(r, r.teacherToken)}
 	}
+	owner := ""
+	if in.identity.lecturer {
+		owner = in.identity.isu
+	}
 	var signature string
 	if in.RequestID != nil {
 		if !clientKey.MatchString(*in.RequestID) {
 			return nil, apiError{400, "Некорректный идентификатор запроса."}
 		}
-		fields := []any{in.ModelID, in.QuestionID, params}
+		fields := []any{in.ModelID, in.QuestionID, params, owner}
 		if poll != nil {
-			fields = append(fields, poll.id, poll.revision, len(poll.codes))
+			fields = append(fields, poll.id, poll.revision, poll.digest, len(poll.codes))
 		}
 		fingerprint, err := json.Marshal(fields)
 		if err != nil {
@@ -320,10 +332,17 @@ func (s *classroom) create(in command, peer string, now time.Time, poll *slidePo
 		code = strings.ToUpper(randomHex(3))
 	}
 	r := &room{
-		poll: poll,
+		poll: poll, owner: owner, questions: m.questions,
 		code: code, teacherToken: randomHex(32), modelID: in.ModelID, questionID: in.QuestionID,
 		parameters: params, expires: now.Add(s.ttl), round: 1,
 		participants: make(map[string]*int), joinKeys: make(map[string]string),
+	}
+	if in.RequestID != nil {
+		r.requestID = *in.RequestID
+		r.fingerprint = signature
+	}
+	if err := s.saveRoom(r); err != nil {
+		return nil, err
 	}
 	s.rooms[code] = r
 	if in.RequestID != nil {
@@ -334,15 +353,22 @@ func (s *classroom) create(in command, peer string, now time.Time, poll *slidePo
 
 func (s *classroom) update(r *room, action, token string, in command) (any, error) {
 	m := s.models[r.modelID]
-	if r.poll != nil {
-		m = model{questions: r.poll.questions}
-	}
+	m.questions = r.questions
 	switch action {
 	case "join":
 		if !clientKey.MatchString(in.ClientID) {
 			return nil, apiError{400, "Нужен идентификатор браузера."}
 		}
-		p := r.joinKeys[in.ClientID]
+		person := participant{Client: in.ClientID}
+		if r.owner != "" {
+			if in.identity.isu == "" {
+				return nil, apiError{403, "Для участия войдите через ITMO ID."}
+			}
+			person.ISU = in.identity.isu
+			person.Client = ""
+		}
+		key := person.joinKey()
+		p := r.joinKeys[key]
 		if p == "" {
 			if len(r.participants) >= s.maxMembers {
 				return nil, apiError{429, "В комнате достигнут предел участников."}
@@ -352,10 +378,18 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 				if !r.poll.unused[ticket] {
 					return nil, apiError{403, "Код неверный или уже использован."}
 				}
+				for i, v := range r.poll.codes {
+					if ticket == v {
+						person.Ticket = i + 1
+						break
+					}
+				}
 				delete(r.poll.unused, ticket)
 			}
 			p = randomHex(32)
-			r.joinKeys[in.ClientID], r.participants[p] = p, nil
+			person.Token = p
+			r.people = append(r.people, person)
+			r.joinKeys[key], r.participants[p] = p, nil
 			r.sequence++
 		}
 		return map[string]any{"participantToken": p, "room": s.view(r, p)}, nil
@@ -385,10 +419,13 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 			if r.revealed {
 				return s.view(r, token), nil
 			}
-			r.revealed = true
+			r.closeRound()
 		case "next":
 			if r.poll != nil && !r.revealed {
 				return nil, apiError{409, "Сначала закройте голосование."}
+			}
+			if r.round >= maxRounds {
+				return nil, apiError{409, "Достигнут предел вопросов. Скачайте результаты и откройте новую комнату."}
 			}
 			if _, ok := m.questions[in.QuestionID]; !ok {
 				return nil, apiError{400, "Вопрос не относится к этой установке."}
@@ -399,6 +436,9 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 					return nil, err
 				}
 				r.parameters = params
+			}
+			if !r.revealed {
+				r.closeRound()
 			}
 			r.questionID, r.revealed = in.QuestionID, false
 			r.round++
@@ -530,7 +570,7 @@ func (s *classroom) handle(w http.ResponseWriter, r *http.Request) (int, any, er
 		return 0, nil, apiError{404, "Адрес не найден."}
 	}
 	want := http.MethodGet
-	if isCreate || (match != nil && match[2] != "") {
+	if isCreate || (match != nil && match[2] != "" && match[2] != "results") {
 		want = http.MethodPost
 	}
 	if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") == want {
@@ -554,6 +594,7 @@ func (s *classroom) handle(w http.ResponseWriter, r *http.Request) (int, any, er
 	if auth := bearer.FindStringSubmatch(r.Header.Get("Authorization")); auth != nil {
 		token = auth[1]
 	}
+	in.identity = s.identityFor(r)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -566,10 +607,17 @@ func (s *classroom) handle(w http.ResponseWriter, r *http.Request) (int, any, er
 	if room == nil {
 		return 0, nil, apiError{404, "Комната не найдена или время занятия истекло."}
 	}
+	if !room.matchesIdentity(token, in.identity) {
+		return 0, nil, apiError{403, "Для этой комнаты войдите в прежнюю учётную запись ITMO ID."}
+	}
+	if match[2] == "results" {
+		report, err := room.results(token)
+		return 200, report, err
+	}
 	if want == http.MethodGet {
 		return 200, s.view(room, token), nil
 	}
-	result, err := s.update(room, match[2], token, in)
+	result, err := s.commitUpdate(room, match[2], token, in)
 	if match[2] == "join" {
 		return 201, result, err
 	}

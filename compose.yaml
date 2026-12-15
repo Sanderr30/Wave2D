@@ -14,6 +14,8 @@ services:
       target: classroom
     environment:
       WAVE2D_SLIDES_DIR: "/lectures"
+      WAVE2D_ROOMS_DIR: "/rooms"
+      WAVE2D_IDENTITY_KEY: "${WAVE2D_IDENTITY_KEY:-}"
       WAVE2D_EDITOR_KEY: "${WAVE2D_EDITOR_KEY:-}"
       WAVE2D_AI_PROVIDER: "${WAVE2D_AI_PROVIDER:-off}"
       WAVE2D_AI_MODEL: "${WAVE2D_AI_MODEL:-}"
@@ -28,7 +30,9 @@ services:
     read_only: true
     volumes:
       - lectures:/lectures
+      - rooms:/rooms
     mem_limit: 128m
     pids_limit: 64
 volumes:
+  rooms:
   lectures:

@@ -87,28 +87,6 @@ type slideStore struct {
 
 func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, error) {
 	s := &slideStore{dir: dir, classroom: rooms, graphs: make(map[string]model)}
-	if dir == "" {
-		return s, nil
-	}
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return nil, err
-	}
-	if key == "" {
-		name := filepath.Join(dir, "editor.key")
-		raw, err := os.ReadFile(name)
-		if os.IsNotExist(err) {
-			raw = []byte(randomHex(32) + "\n")
-			err = os.WriteFile(name, raw, 0600)
-		}
-		if err != nil {
-			return nil, err
-		}
-		key = strings.TrimSpace(string(raw))
-	}
-	if len(key) < 24 || len(key) > 256 || strings.ContainsAny(key, " \t\r\n") {
-		return nil, errors.New("WAVE2D_EDITOR_KEY must contain 24 to 256 non-space characters")
-	}
-	s.key = sha256.Sum256([]byte(key))
 	s.visuals = make(map[string]bool)
 	for _, v := range c.Visuals {
 		s.visuals[v] = true
@@ -132,6 +110,28 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 		}
 		s.graphs[g.ID] = model{controls: controls}
 	}
+	if dir == "" {
+		return s, nil
+	}
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	if key == "" {
+		name := filepath.Join(dir, "editor.key")
+		raw, err := os.ReadFile(name)
+		if os.IsNotExist(err) {
+			raw = []byte(randomHex(32) + "\n")
+			err = os.WriteFile(name, raw, 0600)
+		}
+		if err != nil {
+			return nil, err
+		}
+		key = strings.TrimSpace(string(raw))
+	}
+	if len(key) < 24 || len(key) > 256 || strings.ContainsAny(key, " \t\r\n") {
+		return nil, errors.New("WAVE2D_EDITOR_KEY must contain 24 to 256 non-space characters")
+	}
+	s.key = sha256.Sum256([]byte(key))
 	return s, nil
 }
 
@@ -434,14 +434,17 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 	if path == "status" && r.Method == "GET" {
 		return map[string]any{"enabled": s.dir != ""}, nil
 	}
-	if s.dir == "" {
-		return nil, apiError{503, "Серверное хранение отключено."}
-	}
 	if origin := r.Header.Get("Origin"); origin != "" {
 		u, valid := requestOrigin(origin)
 		if !valid || !strings.EqualFold(u.Host, r.Host) {
 			return nil, apiError{403, "Запрос с другого сайта."}
 		}
+	}
+	if path == "rooms" && r.Method == http.MethodPost {
+		return s.startLocalPoll(w, r)
+	}
+	if s.dir == "" {
+		return nil, apiError{503, "Серверное хранение отключено."}
 	}
 	parts := strings.Split(path, "/")
 	private := parts[0] == "editor" || parts[0] == "editor-courses"
@@ -591,10 +594,14 @@ func (s *slideStore) removeRevision(id string, rev, base int, course bool) (any,
 }
 
 func writeVersion(dir, path string, v any) error {
+	return writeAtomic(dir, path, ".saving-*", v)
+}
+
+func writeAtomic(dir, path, pattern string, v any) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(dir, ".saving-*")
+	f, err := os.CreateTemp(dir, pattern)
 	if err != nil {
 		return err
 	}

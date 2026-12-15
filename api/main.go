@@ -76,6 +76,10 @@ func main() {
 	if err := json.Unmarshal(file, &data); err != nil {
 		log.Fatal(err)
 	}
+	cfg.identityKey = os.Getenv("WAVE2D_IDENTITY_KEY")
+	if key := cfg.identityKey; key != "" && (len(key) < 32 || len(key) > 256 || strings.ContainsAny(key, " \t\r\n")) {
+		log.Fatal("WAVE2D_IDENTITY_KEY must contain 32 to 256 non-space characters")
+	}
 	handler := newClassroom(data, cfg)
 	slideDir := os.Getenv("WAVE2D_SLIDES_DIR")
 	if err := checkPrivateStore(webDir, slideDir); err != nil {
@@ -98,6 +102,17 @@ func main() {
 	if len(handler.models) == 0 {
 		log.Fatal("empty classroom catalog")
 	}
+	roomsDir := os.Getenv("WAVE2D_ROOMS_DIR")
+	if roomsDir == "" && slideDir != "" {
+		roomsDir = filepath.Join(slideDir, ".rooms")
+	}
+	if err := checkPrivateStore(webDir, roomsDir); err != nil {
+		log.Fatal("WAVE2D_ROOMS_DIR must be a writable directory outside WAVE2D_WEB_DIR")
+	}
+	if err := handler.restoreRooms(roomsDir); err != nil {
+		log.Fatal(err)
+	}
+	go handler.sweepRooms()
 	mux := http.NewServeMux()
 	mux.Handle("/api/classroom/", handler)
 	mux.Handle("/api/slides/", slides)
