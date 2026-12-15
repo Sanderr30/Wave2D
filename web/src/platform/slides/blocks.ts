@@ -2,20 +2,60 @@ import type { Slide, Layout, BlockBox } from "./deck";
 
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.round(v)));
+export type Handle = "move" | "n" | "e" | "s" | "w" | "nw" | "ne" | "sw" | "se";
+export type Heights = { height: number; minimum: number };
+
+// Dragging a side keeps its opposite side still. Height is a minimum so a
+// longer answer or a narrower student screen can always reflow the text.
 export function adjust(
   box: BlockBox,
   dx: number,
   dy: number,
-  resize: boolean,
+  handle: Handle,
+  { height, minimum }: Heights = { height: box.h ?? 32, minimum: 32 },
 ): BlockBox {
   const { x, y, w } = box;
-  if (resize) return { x, y, w: clamp(w + dx, 120, 1000 - x) };
-  return { ...box, x: clamp(x + dx, 0, 1000 - w), y: clamp(y + dy, 0, 8000) };
+  if (handle === "move")
+    return { ...box, x: clamp(x + dx, 0, 1000 - w), y: clamp(y + dy, 0, 8000) };
+  const next = { ...box };
+  if (handle.includes("e")) next.w = clamp(w + dx, 120, 1000 - x);
+  if (handle.includes("w")) {
+    next.x = clamp(x + dx, 0, x + w - 120);
+    next.w = x + w - next.x;
+  }
+  if (height <= 563 && dy !== 0) {
+    if (handle.includes("s")) next.h = clamp(height + dy, minimum, 563);
+    if (handle.includes("n")) {
+      next.y = clamp(
+        y + dy,
+        Math.max(0, y + height - 563),
+        Math.min(8000, y + height - minimum),
+      );
+      next.h = y + height - next.y;
+    }
+  }
+  return next;
+}
+
+export function blockHeights(el: HTMLElement, scale: number): Heights {
+  const measure = () =>
+    Math.max(1, Math.ceil(el.getBoundingClientRect().height * scale - 0.1));
+  const height = measure();
+  const previous = el.style.minHeight;
+  if (!previous) return { height, minimum: height };
+  el.style.minHeight = "0";
+  const minimum = Math.min(height, measure());
+  el.style.minHeight = previous;
+  return { height, minimum };
 }
 // Capture the automatic positions once. Measurements from the same viewport also
 // work after browser zoom and trackpad zoom.
 export function positions(root: HTMLElement, layout?: Layout): Layout {
-  const r = (root.parentElement ?? root).getBoundingClientRect();
+  const r = root.getBoundingClientRect();
+  const paper = root.parentElement ?? root;
+  const top =
+    paper.getBoundingClientRect().top +
+    (paper.clientTop * r.width) / root.offsetWidth;
   const toUnits = (px: number) => (px / r.width) * 1000;
   const boxes: Layout = { ...layout };
   for (const el of root.querySelectorAll<HTMLElement>(
@@ -27,7 +67,7 @@ export function positions(root: HTMLElement, layout?: Layout): Layout {
     const x = boxes[k]?.x ?? clamp(toUnits(b.left - r.left), 0, 880);
     boxes[k] = {
       x,
-      y: clamp(toUnits(b.top - r.top), 0, 8000),
+      y: clamp(toUnits(b.top - top), 0, 8000),
       w: boxes[k]?.w ?? clamp(toUnits(b.width), 120, 1000 - x),
       ...(boxes[k]?.h ? { h: boxes[k].h } : {}),
     };

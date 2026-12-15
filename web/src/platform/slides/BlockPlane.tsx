@@ -3,11 +3,21 @@ import {
   useRef,
   useLayoutEffect,
   type ReactNode,
+  type CSSProperties,
   type PointerEvent,
   type KeyboardEvent,
 } from "react";
 import { Icon } from "./Visuals";
-import { adjust, arrange, positions, removeBlock, fillBlock } from "./blocks";
+import {
+  adjust,
+  arrange,
+  positions,
+  removeBlock,
+  fillBlock,
+  blockHeights,
+  type Heights,
+  type Handle,
+} from "./blocks";
 import type { Slide, Layout } from "./deck";
 
 export type ContentBlock = {
@@ -16,10 +26,25 @@ export type ContentBlock = {
   node: ReactNode;
   required?: boolean;
 };
+const handles = {
+  n: "Верхняя граница",
+  e: "Изменить ширину",
+  s: "Нижняя граница",
+  w: "Левая граница",
+  nw: "Верхний левый угол",
+  ne: "Верхний правый угол",
+  sw: "Нижний левый угол",
+  se: "Нижний правый угол",
+  move: "Переместить",
+};
+const edges = Object.keys(handles).filter(
+  (k): k is Exclude<Handle, "move"> => k !== "move",
+);
 type Drag = {
   boxes: Layout;
   key: string;
-  resize: boolean;
+  handle: Handle;
+  heights: Heights;
   pointer: number;
   x: number;
   y: number;
@@ -76,7 +101,7 @@ export function BlockPlane({
           );
           el.toggleAttribute(
             "data-tools-below",
-            b.y * scale < tools.offsetHeight,
+            b.y * scale < tools.offsetHeight + 8,
           );
         }
         bottom = Math.max(bottom, (b.y + b.height) * scale);
@@ -124,18 +149,22 @@ export function BlockPlane({
   function start(
     e: PointerEvent<HTMLButtonElement>,
     key: string,
-    resize: boolean,
+    handle: Handle,
   ) {
     if (e.button !== 0 || drag.current) return;
     const root = ref.current!;
+    e.preventDefault();
+    const scale = 1000 / root.getBoundingClientRect().width;
+    const block = e.currentTarget.closest<HTMLElement>("[data-block]")!;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
       key,
-      resize,
+      handle,
+      heights: blockHeights(block, scale),
       pointer: e.pointerId,
       x: e.clientX,
       y: e.clientY,
-      scale: 1000 / root.getBoundingClientRect().width,
+      scale,
       boxes: positions(root, layout),
     };
     select(key);
@@ -143,12 +172,18 @@ export function BlockPlane({
   function update(e: PointerEvent<HTMLButtonElement>, commit = false) {
     const d = drag.current;
     if (!d || d.pointer !== e.pointerId) return;
-    const dx = e.clientX - d.x,
-      dy = e.clientY - d.y;
+    const dx = d.handle === "n" || d.handle === "s" ? 0 : e.clientX - d.x,
+      dy = d.handle === "w" || d.handle === "e" ? 0 : e.clientY - d.y;
     if (Math.hypot(dx, dy) > 2) {
       const result = {
         ...d.boxes,
-        [d.key]: adjust(d.boxes[d.key], dx * d.scale, dy * d.scale, d.resize),
+        [d.key]: adjust(
+          d.boxes[d.key],
+          dx * d.scale,
+          dy * d.scale,
+          d.handle,
+          d.heights,
+        ),
       };
       if (commit) change?.({ layout: result });
       else move(result);
@@ -158,7 +193,7 @@ export function BlockPlane({
   const keyboard = (
     e: KeyboardEvent<HTMLButtonElement>,
     id: string,
-    resize: boolean,
+    handle: Handle,
   ) => {
     if (!e.key.startsWith("Arrow")) return;
     e.stopPropagation();
@@ -169,28 +204,39 @@ export function BlockPlane({
     const dx =
       e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
     const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
-    change?.({ layout: { ...boxes, [id]: adjust(boxes[id], dx, dy, resize) } });
+    const el = e.currentTarget.closest<HTMLElement>("[data-block]")!;
+    const heights = blockHeights(
+      el,
+      1000 / ref.current!.getBoundingClientRect().width,
+    );
+    change?.({
+      layout: { ...boxes, [id]: adjust(boxes[id], dx, dy, handle, heights) },
+    });
   };
-  function handle(block: ContentBlock, resize = false) {
-    const label =
-      (resize ? "Изменить ширину" : "Переместить") + " · " + block.name;
+  function handle(block: ContentBlock, side: Handle) {
+    const label = handles[side] + " · " + block.name;
     return (
       <button
+        key={side}
+        type="button"
         className={
-          "studio-icon-btn block-handle " +
-          (resize ? "width-handle" : "move-handle")
+          side === "move"
+            ? "studio-icon-btn block-handle move-handle"
+            : "block-handle block-edge edge-" + side
         }
+        tabIndex={["move", "e", "s"].includes(side) ? 0 : -1}
         title={label}
         aria-label={label}
-        onPointerDown={(e) => start(e, block.id, resize)}
+        onPointerDown={(e) => start(e, block.id, side)}
         onPointerMove={(e) => update(e)}
         onPointerUp={(e) => update(e, true)}
+        onPointerCancel={cancel}
         onLostPointerCapture={(e) => {
           if (drag.current?.pointer === e.pointerId) cancel();
         }}
-        onKeyDown={(e) => keyboard(e, block.id, resize)}
+        onKeyDown={(e) => keyboard(e, block.id, side)}
       >
-        <Icon name={resize ? "resize" : "drag"} />
+        {side === "move" && <Icon name="drag" />}
       </button>
     );
   }
@@ -218,12 +264,13 @@ export function BlockPlane({
             }
             style={
               b
-                ? {
+                ? ({
                     left: b.x / 10 + "%",
                     top: "calc(" + b.y / 10 + "cqw + var(--shift, 0px))",
                     width: b.w / 10 + "%",
+                    "--box-width": b.w / 10 + "cqw",
                     minHeight: b.h ? b.h / 10 + "cqw" : undefined,
-                  }
+                  } as CSSProperties)
                 : undefined
             }
             onPointerDownCapture={change ? () => select(id) : undefined}
@@ -248,14 +295,14 @@ export function BlockPlane({
             }
           >
             {node}
+            {change && edges.map((edge) => handle(block, edge))}
             {change && (
               <div
                 className="block-actions"
                 role="group"
                 aria-label={"Действия · " + name}
               >
-                {handle(block)}
-                {handle(block, true)}
+                {handle(block, "move")}
                 <button
                   type="button"
                   className="studio-icon-btn"

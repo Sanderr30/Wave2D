@@ -433,14 +433,17 @@ test("QR validation opens the offending slide and focuses its Markdown or missin
   );
   const question = field(page, "Текст вопроса");
   await expect(question).toBeFocused();
-  for (const action of ["Переместить", "Изменить ширину"]) {
-    const handle = btn(page, action + " · Текст вопроса");
-    await expect(handle).toBeInViewport({ ratio: 0.95 });
-    const box = (await handle.boundingBox())!;
-    expect(box.y + box.height).toBeLessThanOrEqual(
-      (await question.boundingBox())!.y,
-    );
-  }
+  const move = btn(page, "Переместить · Текст вопроса");
+  await expect(move).toBeInViewport({ ratio: 0.95 });
+  const toolbar = (await move.boundingBox())!;
+  const textBox = (await question.boundingBox())!;
+  expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(textBox.y);
+  const resize = btn(page, "Изменить ширину · Текст вопроса");
+  await expect(resize).toBeInViewport({ ratio: 0.95 });
+  const edge = (await resize.boundingBox())!;
+  expect(
+    Math.abs(edge.x + edge.width / 2 - textBox.x - textBox.width),
+  ).toBeLessThan(4);
   await field(page, "Вариант 1").fill("Уменьшится вдвое");
   await btn(page, "Публикация").click();
   await btn(page, "Опубликовать").click();
@@ -643,4 +646,45 @@ test("mobile author changes course and kind in-place and reviews a model quiz be
   await btn(page, "К пропущенному вопросу").click();
   await step(page, 0);
   await expect(btn(page, "Показать QR")).toBeVisible();
+});
+
+test("edge and corner grips at 120% resize the frame without moving the far side", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1690, height: 1040 });
+  await page.goto("/#author");
+  const title = field(page, "Заголовок слайда");
+  const block = page.locator("[data-block=title]");
+  const rect = async () => (await block.boundingBox())!;
+  const grip = (name: string) => btn(page, name + " · Заголовок слайда");
+  await btn(page, "Масштаб 100%").click();
+  await btn(page, "Увеличить").click();
+  await title.click();
+  await expect(btn(page, "Масштаб 100%")).toHaveText("120%");
+  await expect(block.locator(".block-edge")).toHaveCount(8);
+  const a = await rect();
+  await drag(page, grip("Левая граница"), 216, 0);
+  const b = await rect();
+  expect(Math.abs(b.width - a.width + 216)).toBeLessThan(3);
+  expect(Math.abs(b.x + b.width - a.x - a.width)).toBeLessThan(3);
+  await drag(page, grip("Верхняя граница"), 0, -48);
+  const c = await rect();
+  expect(Math.abs(c.height - b.height - 48)).toBeLessThan(3);
+  expect(Math.abs(c.y + c.height - b.y - b.height)).toBeLessThan(3);
+  await drag(page, grip("Нижняя граница"), 0, 24);
+  const d = await rect();
+  expect(Math.abs(d.height - c.height - 24)).toBeLessThan(3);
+  expect(Math.abs(c.y - d.y)).toBeLessThan(3);
+  await drag(page, grip("Верхний левый угол"), 24, 24, true);
+  expect(await rect()).toEqual(d);
+  await title.click();
+  await drag(page, grip("Верхний левый угол"), 24, 24);
+  const e = await rect();
+  expect(Math.abs(d.height - e.height - 24)).toBeLessThan(3);
+  expect(Math.abs(d.width - e.width - 24)).toBeLessThan(3);
+  const layout = () => block.evaluate((el: HTMLElement) => [el.style.top, el.style.left, el.style.width, el.style.minHeight]);
+  const saved = await layout();
+  await page.reload();
+  await expect(title).toBeVisible();
+  expect(await layout()).toEqual(saved);
 });

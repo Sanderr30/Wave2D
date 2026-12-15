@@ -32,7 +32,9 @@ export function Workspace({
   const sheet = useRef<HTMLDivElement>(null);
   const { width, height, fit, auto } = useFit(stage, sheet);
   const [scale, scaleTo] = useState<number | null>();
-  const zoom = scale === null ? fit : (scale ?? auto);
+  // Don't refit or recenter the canvas under a pointer in mid-drag.
+  const [frozen, freeze] = useState<{ zoom: number; height: number }>();
+  const zoom = frozen?.zoom ?? (scale === null ? fit : (scale ?? auto));
   const anchor = useRef<Anchor | null>(null);
   const pan = useRef<{
     id: number;
@@ -120,6 +122,7 @@ export function Workspace({
       }
     };
     const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") freeze(undefined);
       if (document.querySelector("dialog[open]")) return;
       if (e.metaKey || e.ctrlKey) {
         if (
@@ -171,6 +174,7 @@ export function Workspace({
       hand(false);
       drag(false);
       pan.current = null;
+      freeze(undefined);
     };
     function gesture(e: TouchEvent) {
       if (e.touches.length !== 2) {
@@ -226,7 +230,14 @@ export function Workspace({
         aria-label="Рабочая область"
         onPointerDownCapture={(e) => {
           const el = e.currentTarget;
-          if (e.button !== 1 && !(e.button === 0 && grip)) return;
+          if (e.button !== 1 && !(e.button === 0 && grip)) {
+            if (
+              e.button === 0 &&
+              (e.target as Element).closest(".block-handle")
+            )
+              freeze({ zoom, height });
+            return;
+          }
           e.preventDefault();
           e.stopPropagation();
           el.setPointerCapture(e.pointerId);
@@ -248,6 +259,7 @@ export function Workspace({
             );
         }}
         onLostPointerCapture={(e) => {
+          freeze(undefined);
           if (pan.current?.id === e.pointerId) {
             pan.current = null;
             drag(false);
@@ -258,7 +270,7 @@ export function Workspace({
           className="workspace-sheet"
           sheet={sheet}
           width={width}
-          height={height}
+          height={frozen?.height ?? height}
           zoom={zoom}
         >
           {children}

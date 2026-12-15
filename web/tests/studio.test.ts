@@ -156,10 +156,10 @@ test("JSON import rejects unknown content, invalid geometry and hidden data", ()
 });
 test("placement preserves adjacent columns, reflows tall blocks and clamps pointer motion", () => {
   const b = { x: 10, y: 15, w: 300 };
-  assert.deepEqual(adjust(b, -80, -20, false), { ...b, x: 0, y: 0 });
-  assert.deepEqual(adjust(b, 999, 9999, false), { x: 700, y: 8000, w: 300 });
-  assert.deepEqual(adjust(b, 999, 0, true), { ...b, w: 990 });
-  assert.deepEqual(adjust(b, -999, 0, true), { ...b, w: 120 });
+  assert.deepEqual(adjust(b, -80, -20, "move"), { ...b, x: 0, y: 0 });
+  assert.deepEqual(adjust(b, 999, 9999, "move"), { x: 700, y: 8000, w: 300 });
+  assert.deepEqual(adjust(b, 999, 0, "e"), { ...b, w: 990 });
+  assert.deepEqual(adjust(b, -999, 0, "e"), { ...b, w: 120 });
   const blocks = [
     { ...b, id: "a", height: 115 },
     { ...b, x: 350, id: "b", height: 130 },
@@ -481,4 +481,25 @@ test("a shared test survives reordering and unlinking, and removing it clears al
     itemHref(builtIn, program.id, true, "lecture/2"),
     "#practice/rl?course=" + program.id + "&lecture=lecture%2F2",
   );
+});
+
+test("each resize grip anchors the opposite corner even at slide boundaries", () => {
+  const b = { x: 100, y: 100, w: 300, h: 120 };
+  assert.deepEqual(adjust(b, 20, 15, "nw"), { x: 120, y: 115, w: 280, h: 105 });
+  assert.deepEqual(adjust(b, 20, 15, "ne"), { x: 100, y: 115, w: 320, h: 105 });
+  assert.deepEqual(adjust(b, 20, 15, "sw"), { x: 120, y: 100, w: 280, h: 135 });
+  assert.deepEqual(adjust(b, 20, 15, "se"), { x: 100, y: 100, w: 320, h: 135 });
+  assert.deepEqual(adjust(b, -999, -999, "nw"), { x: 0, y: 0, w: 400, h: 220 });
+  assert.deepEqual(adjust(b, 999, 999, "se"), { ...b, w: 900, h: 563 });
+  assert.deepEqual(adjust(b, 999, 999, "w"), { ...b, x: 280, w: 120 });
+  assert.deepEqual(adjust(b, -999, 999, "n", { height: 120, minimum: 80 }), {
+    ...b,
+    y: 140,
+    h: 80,
+  });
+  assert.deepEqual(adjust(b, -999, -999, "s", { height: 120, minimum: 80 }), {
+    ...b,
+    h: 80,
+  });
+  assert.deepEqual(adjust(b, 10, 999, "e"), { ...b, w: 310 });
 });

@@ -469,8 +469,8 @@
   overflow: hidden;
   resize: none;
   padding: 3px 4px;
-  margin: 0 -4px;
-  border: 1px dashed transparent;
+  margin: 0;
+  border: 1px solid transparent;
   border-radius: 6px;
 }
 .studio-mode .slide-write::placeholder {
@@ -482,7 +482,7 @@
   outline: none;
 }
 .studio-mode .slide-write:focus {
-  background: #10111b55;
+  background: transparent;
 }
 .studio-mode .slide-paper .slide-title {
   font-size: clamp(25px, 4.2cqw, 65px);
@@ -496,6 +496,13 @@
   max-width: 92%;
   font-weight: 570;
   letter-spacing: -0.04em;
+}
+.studio-mode .placed .slide-title {
+  max-width: 100%;
+  hyphens: auto;
+}
+.studio-mode .type-cover .placed .slide-title {
+  font-size: clamp(24px, min(6.6cqw, var(--box-width) * 0.122), 100px);
 }
 .studio-mode .type-question .slide-title {
   font-size: clamp(22px, 3.8cqw, 54px);

@@ -188,22 +188,30 @@
   }
 }
 .editable .slide-block {
-  border-radius: 8px;
+  border-radius: 6px;
   outline-offset: -1px;
 }
-.editable .slide-block:hover {
-  outline: 1px solid #72688f;
+.editable .slide-content:not(.moving) .slide-block:hover {
+  outline: 1px solid #847ba0;
+  z-index: 3;
 }
-.editable .slide-block.selected {
-  outline: 1.5px solid #b39dfa;
+.editable .slide-block.selected,
+.editable .slide-content:not(.moving) .slide-block.selected:hover {
+  outline: 1.5px solid #bca9ff;
   z-index: 2;
 }
 .editable .slide-block[data-block="answers"] {
-  outline: none;
   padding-inline: 1.15cqw;
 }
-.editable .slide-block[data-block="answers"].selected {
-  box-shadow: inset 3px 0 #b39dfa;
+.editable .slide-content.moving {
+  user-select: none;
+  -webkit-user-select: none;
+  caret-color: transparent;
+}
+.editable .slide-content.moving .slide-write {
+  caret-color: transparent;
+  box-shadow: none;
+  outline: none;
 }
 .studio-mode .slide-block.filled {
   display: flex;
@@ -240,50 +248,139 @@
   position: absolute;
   visibility: hidden;
   z-index: 5;
-  right: 0;
-  bottom: 100%;
-  padding-bottom: 4px;
-  display: flex;
-}
-.placed .block-actions {
   right: var(--tools-right, 0);
+  bottom: calc(100% + 6px);
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid #575270;
+  border-radius: 10px;
+  background: #222230;
+  box-shadow: 0 4px 14px #0005;
+}
+/* Cross the gap between the block and its floating controls without closing them. */
+.block-actions::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
 }
 .placed[data-tools-below] .block-actions {
   bottom: auto;
-  top: 100%;
-  padding: 4px 0 0;
+  top: calc(100% + 6px);
 }
-.studio-mode .block-actions button {
-  color: #ddd5ff;
-  background: #36314d;
-  min-height: 32px;
-  width: 34px;
-  border: 1px solid #706593;
+.placed[data-tools-below] .block-actions::after {
+  inset: auto 0 100%;
 }
-.studio-mode .block-actions button:first-child {
-  border-radius: 8px 0 0 8px;
+.studio-mode .block-actions .studio-icon-btn {
+  color: #e6e3fa;
+  min-height: 28px;
+  width: 30px;
+  border: none;
+  border-radius: 6px;
+  background: none;
 }
-.studio-mode .block-actions button:last-child {
-  border-radius: 0 8px 8px 0;
+.studio-mode .block-actions .studio-icon-btn:hover {
+  background: #403959;
 }
-.studio-mode .block-actions button:only-child {
-  border-radius: 8px;
+.studio-mode .block-actions .delete-block:hover {
+  color: #ffaba9;
+  background: #482b38;
+}
+.studio-mode .block-actions .studio-icon {
+  width: 17px;
+  height: 17px;
 }
 .studio-mode .block-handle {
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 .studio-mode .move-handle {
   cursor: grab;
 }
-.studio-mode .width-handle {
+.studio-mode .moving .move-handle {
+  cursor: grabbing;
+}
+.studio-mode .block-edge {
+  visibility: hidden;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.studio-mode .block-edge::before {
+  content: "";
+  background: #ede7ff;
+  border: 1px solid #7054b0;
+  border-radius: 4px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 1px 3px #0004;
+}
+.studio-mode .block-edge:is(:hover, :focus-visible)::before {
+  background: #b69cff;
+  border-color: #fff;
+}
+.studio-mode :is(.edge-n, .edge-s) {
+  left: 10px;
+  right: 10px;
+  height: 12px;
+  cursor: ns-resize;
+}
+.studio-mode :is(.edge-n, .edge-s)::before {
+  width: 20px;
+  height: 5px;
+}
+.studio-mode :is(.edge-w, .edge-e) {
+  top: 10px;
+  bottom: 10px;
+  width: 12px;
   cursor: ew-resize;
 }
-.studio-mode .slide-block:is(.selected, :focus-within, :hover) .block-actions {
+.studio-mode :is(.edge-w, .edge-e)::before {
+  height: min(18px, 85%);
+  width: 5px;
+}
+.studio-mode :is(.edge-ne, .edge-nw, .edge-se, .edge-sw) {
+  width: 16px;
+  height: 16px;
+  z-index: 4;
+}
+.studio-mode :is(.edge-se, .edge-nw) {
+  cursor: nwse-resize;
+}
+.studio-mode :is(.edge-sw, .edge-ne) {
+  cursor: nesw-resize;
+}
+.studio-mode :is(.edge-n, .edge-nw, .edge-ne) {
+  top: -5px;
+}
+.studio-mode :is(.edge-s, .edge-sw, .edge-se) {
+  bottom: -5px;
+}
+.studio-mode :is(.edge-e, .edge-se, .edge-ne) {
+  right: -5px;
+}
+.studio-mode :is(.edge-w, .edge-sw, .edge-nw) {
+  left: -5px;
+}
+.studio-mode .slide-block.selected > :is(.block-edge, .block-actions),
+.studio-mode
+  .slide-content:not(.moving)
+  .slide-block:hover
+  > :is(.block-actions, .block-edge),
+.studio-mode .slide-block:focus-within > .block-actions {
   visibility: visible;
 }
-.studio-mode .moving .block-handle {
-  cursor: grabbing;
+.studio-mode .moving .block-actions {
+  opacity: 0;
 }
 .slide-paper.free-slide {
   justify-content: flex-start;
@@ -586,10 +683,6 @@
   font-family: inherit;
 }
 
-.slide-block[data-block="model"]:not(.placed) .block-actions {
-  top: 4px;
-  bottom: auto;
-}
 @container model (min-width:380px) and (max-width:585px) {
   .type-question .slide-model .plot-wrap svg {
     max-height: 31cqw;
@@ -605,19 +698,6 @@
     gap: 7px 12px;
   }
 }
-@container model (min-width:320px) {
-  .slide-block[data-block="model"].placed .block-actions {
-    top: 4px;
-    bottom: auto;
-  }
-}
-@container model (max-width:319px) {
-  .slide-block[data-block="model"]:not(.placed) .block-actions {
-    top: auto;
-    bottom: 100%;
-  }
-}
-
 .platform .new-actions {
   display: flex;
   gap: 2px;
