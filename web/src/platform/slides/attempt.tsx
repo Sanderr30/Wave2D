@@ -353,6 +353,9 @@ export function Question({
               disabled={a.busy || !!result}
               onChange={() => a.choose(s, i)}
             />
+            <span className="choice-mark" aria-hidden="true">
+              {String.fromCharCode(65 + i)}
+            </span>
             <span>
               <InlineMath text={option} />
             </span>

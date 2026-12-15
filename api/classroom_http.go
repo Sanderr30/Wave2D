@@ -163,7 +163,7 @@ func (s *classroom) handle(w http.ResponseWriter, r *http.Request) (int, any, er
 		return 201, result, err
 	}
 	room := s.rooms[match[1]]
-	if room == nil {
+	if room == nil || room.demoLogin && !s.mockITMO {
 		return 0, nil, errRoomGone
 	}
 	if !room.matchesIdentity(token, in.identity) {

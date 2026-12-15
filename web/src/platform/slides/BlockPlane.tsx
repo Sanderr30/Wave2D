@@ -147,41 +147,84 @@ export function BlockPlane({
       const top = Math.max(page.top, frame.top) + 3;
       const bottom = Math.min(page.bottom, frame.top + stage.clientHeight) - 4;
       const factor = Math.min(1, Math.max(0.55, (right - left) / 108));
-      const boxes = items.map((tools) => ({
-        rect: tools.parentElement!.getBoundingClientRect(),
-        width: tools.offsetWidth * factor,
-        height: tools.offsetHeight * factor,
-      }));
+      const boxes = items.map((tools) => {
+        const side = tools.hasAttribute("data-side");
+        return {
+          rect: tools.parentElement!.getBoundingClientRect(),
+          width: (side ? tools.offsetHeight : tools.offsetWidth) * factor,
+          height: (side ? tools.offsetWidth : tools.offsetHeight) * factor,
+        };
+      });
       items.forEach((tools, i) => {
         const { rect, width, height } = boxes[i];
-        const gap = 6;
-        const x = Math.max(left + width, Math.min(right, rect.right));
+        // The grips extend five slide pixels past the border. Bridge only
+        // the remaining gap so the hover area never eats a resize gesture.
+        const gap = Math.max(7, 5 * zoom + 2);
+        tools.style.setProperty("--bridge", (gap - 4 * zoom) / factor + "px");
+        const clamp = (v: number, min: number, max: number) =>
+          Math.max(min, Math.min(v, max));
+        const x = clamp(rect.right, left + width, right);
         const above = rect.top - height - gap;
         const under = rect.bottom + gap;
-        // Adjacent rows often touch, particularly on title slides. Prefer
-        // empty paper on the other side over covering a neighbouring block.
-        const clear = (y: number) =>
-          y >= top &&
-          y + height <= bottom &&
-          boxes.every(
-            ({ rect: b }, j) =>
-              j === i ||
-              !b.width ||
-              !b.height ||
-              b.left >= x ||
-              b.right <= x - width ||
-              b.top >= y + height ||
-              b.bottom <= y,
-          );
-        const below = above < top || (!clear(above) && clear(under));
-        const y = Math.max(
+        const vertical = clamp(
+          rect.top + (rect.height - width) / 2,
           top,
-          Math.min(below ? under : above, bottom - height),
+          bottom - width,
         );
-        tools.style.top = (y - rect.top) / zoom + "px";
-        tools.style.right = (rect.right - x) / zoom + "px";
+        // Keep the controls next to the selection, outside other blocks.
+        // Tight rows can use the side gutter as a column of square buttons.
+        const candidates = [
+          { x, y: above, side: "" },
+          { x, y: under, side: "" },
+          { x: rect.right + gap + height, y: vertical, side: "right" },
+          { x: rect.left - gap, y: vertical, side: "left" },
+        ];
+        const clear = ({ x, y, side }: (typeof candidates)[number]) => {
+          const w = side ? height : width,
+            h = side ? width : height;
+          return (
+            x <= right &&
+            x - w >= left &&
+            y >= top &&
+            y + h <= bottom &&
+            boxes.every(
+              ({ rect: b }, j) =>
+                j === i ||
+                !b.width ||
+                !b.height ||
+                b.left >= x ||
+                b.right <= x - w ||
+                b.top >= y + h ||
+                b.bottom <= y,
+            )
+          );
+        };
+        // A phone can have a column of full-width fields with no gutter.
+        // Use the nearest empty margin instead of covering the next line.
+        const nearby = candidates.find(clear);
+        const margin =
+          !nearby &&
+          [top, bottom - height]
+            .sort((a, b) => Math.abs(rect.top - a) - Math.abs(rect.top - b))
+            .map((y) => ({ x, y, side: "" }))
+            .find(
+              (c) =>
+                (c.y + height <= rect.top - gap || c.y >= rect.bottom + gap) &&
+                clear(c),
+            );
+        const position = nearby ||
+          margin || {
+            x,
+            y: clamp(above < top ? under : above, top, bottom - height),
+            side: "",
+          };
+        tools.toggleAttribute("data-detached", !!margin);
+        tools.style.top = (position.y - rect.top) / zoom + "px";
+        tools.style.right = (rect.right - position.x) / zoom + "px";
         tools.style.transform = "scale(" + factor / zoom + ")";
-        tools.toggleAttribute("data-below", below);
+        tools.toggleAttribute("data-below", position.y === under);
+        if (position.side) tools.dataset.side = position.side;
+        else delete tools.dataset.side;
       });
     };
     const observer = new ResizeObserver(position);
@@ -365,6 +408,7 @@ export function BlockPlane({
                     top: "calc(" + b.y / 10 + "cqw + var(--shift, 0px))",
                     width: b.w / 10 + "%",
                     "--box-width": b.w / 10 + "cqw",
+                    "--image-height": b.h ? b.h / 10 + "cqw" : undefined,
                     minHeight: b.h ? b.h / 10 + "cqw" : undefined,
                   } as CSSProperties)
                 : undefined

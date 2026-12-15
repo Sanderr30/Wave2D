@@ -64,6 +64,7 @@ export function blockHeights(el: HTMLElement, scale: number): Heights {
   const measure = () =>
     Math.max(1, Math.ceil(el.getBoundingClientRect().height * scale - 0.1));
   const height = measure();
+  if (el.querySelector(":scope > .image-edit")) return { height, minimum: 48 };
   const previous = el.style.minHeight;
   if (!previous) return { height, minimum: height };
   el.style.minHeight = "0";

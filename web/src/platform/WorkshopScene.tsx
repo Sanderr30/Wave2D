@@ -1,3 +1,5 @@
+import { DetailViewer } from "./DetailViewer";
+import { Mark } from "./Mark";
 import { AccountContext } from "./HostTools";
 import { notify } from "./Notices";
 import { courseHref, fromCourse } from "./slides/courses";
@@ -35,6 +37,7 @@ export function WorkshopScene({
   presentation?: boolean;
 }) {
   const { publicURL } = useContext(AccountContext);
+  const [expanded, expand] = useState(false);
   const w = workshopById(id)!,
     [p, setP] = useState(() => workshopParameters(w, input)),
     clock = useSceneClock(false),
@@ -106,6 +109,17 @@ export function WorkshopScene({
     download(`${id}.csv`, result.csv, "text/csv;charset=utf-8");
     notify(result.description);
   };
+  const drawing = (
+    <PhysicsDrawing
+      kind={id}
+      t={clock.time}
+      p={p}
+      source={source}
+      inserted={inserted}
+      initial={initial}
+      label={w.description}
+    />
+  );
   return (
     <section
       ref={clock.root}
@@ -117,10 +131,12 @@ export function WorkshopScene({
           className="button primary"
           onClick={() => clock.setRunning((v) => !v)}
         >
-          {clock.running ? "Пауза" : "Запустить"}
+          <Mark name={clock.running ? "pause" : "play"} />
+          <span>{clock.running ? "Пауза" : "Запустить"}</span>
         </button>
         <button className="button" onClick={reset}>
-          Сбросить
+          <Mark name="reset" />
+          <span>Сбросить</span>
         </button>
         {id === "rl" && (
           <button
@@ -165,15 +181,42 @@ export function WorkshopScene({
       </div>
       <div className="workshop-body">
         <div className="workshop-stage">
-          <PhysicsDrawing
-            kind={id}
-            t={clock.time}
-            p={p}
-            source={source}
-            inserted={inserted}
-            initial={initial}
-            label={w.description}
-          />
+          <button
+            type="button"
+            className="workshop-zoom"
+            aria-label="Увеличить схему"
+            aria-haspopup="dialog"
+            onClick={() => expand(true)}
+          >
+            <Mark name="magnify" />
+          </button>
+          {expanded ? (
+            <>
+              <div className="physics-drawing" aria-hidden="true" />
+              <DetailViewer
+                caption={w.title}
+                close={() => expand(false)}
+                enlarged={
+                  window.innerWidth < 560 &&
+                  window.innerWidth < window.innerHeight
+                }
+                controls={
+                  <button
+                    type="button"
+                    className="viewer-motion"
+                    aria-label={clock.running ? "Пауза" : "Запустить"}
+                    onClick={() => clock.setRunning((v) => !v)}
+                  >
+                    <Mark name={clock.running ? "pause" : "play"} />
+                  </button>
+                }
+              >
+                {drawing}
+              </DetailViewer>
+            </>
+          ) : (
+            drawing
+          )}
           <div className="workshop-readings">
             {reading.map(([label, value, unit]) => (
               <span key={label}>
@@ -187,6 +230,7 @@ export function WorkshopScene({
           </div>
         </div>
         <aside className="workshop-settings">
+          {!presentation && <h3>Параметры</h3>}
           {w.controls.map((c) => (
             <label className="parameter" key={c.key}>
               <span>

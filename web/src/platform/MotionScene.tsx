@@ -148,7 +148,7 @@ export function MotionScene({
     lorentz:
       "Однородное B направлено вдоль оси z. Магнитная сила поворачивает поперечную скорость; продольная скорость постоянна. Масштабы условные.",
     flux: "Угол отсчитывается между нормалью к рамке и B. Цвет меняется со знаком потока. Вращение рамки требует внешнего привода.",
-    wave: "Красный — E, голубой — B; масштабы нормированы отдельно. Это значения полей, а не траектория луча. Свет распространяется вдоль x.",
+    wave: "Розовым показано E, зелёным — B. Масштабы нормированы отдельно. Это значения полей, а не траектория луча. Свет распространяется вдоль x.",
     beats:
       "Две волны одинаковой амплитуды, но близких частот. Нижняя линия — их сумма; время и частоты в условных единицах.",
   }[kind];
@@ -248,10 +248,10 @@ export function MotionScene({
             <path
               d={path(trajectory)}
               fill="none"
-              stroke="#bba9ff"
+              stroke="#ff729c"
               strokeWidth="3"
             />
-            {vector([2, -1, -2], [2, -1, 2], "#7ed1c3", "B")}
+            {vector([2, -1, -2], [2, -1, 2], "#a8cd77", "B")}
             {vector(
               position,
               [
@@ -261,7 +261,7 @@ export function MotionScene({
                   parameter * 0.7 * Math.cos(parameter * flightTime * 2),
                 position[2],
               ],
-              "#edb878",
+              "#ffa443",
               "F",
             )}
             {vector(
@@ -278,7 +278,7 @@ export function MotionScene({
               cx={project(...(position as [number, number, number]))[0]}
               cy={project(...(position as [number, number, number]))[1]}
               r="7"
-              fill="#eee8ff"
+              fill="#eeeff4"
             />
           </>
         )}
@@ -289,21 +289,21 @@ export function MotionScene({
                 {vector(
                   [2.5, y, 1.5],
                   [-2.5, y, 1.5],
-                  "#5e8d98",
+                  "#7c9949",
                   y === 1 ? "B" : undefined,
                 )}
               </g>
             ))}
             <path
               d={path(loop)}
-              fill={Math.sin(loopAngle) > 0 ? "#9c86ff28" : "#66d2c328"}
-              stroke="#c5b6ff"
+              fill={Math.sin(loopAngle) > 0 ? "#ff729c28" : "#a8cd7728"}
+              stroke="#ff729c"
               strokeWidth="4"
             />
             {vector(
               [0, 0, 0],
               [-Math.sin(loopAngle) * 1.8, 0, Math.cos(loopAngle) * 1.8],
-              "#efb67c",
+              "#ffa443",
               "n",
             )}
             <text x="25" y="365" fill="#ddd">
@@ -325,7 +325,7 @@ export function MotionScene({
                       }),
                     )}
                     fill="none"
-                    stroke={axis === 0 ? "#eb929d" : "#78cdd5"}
+                    stroke={axis === 0 ? "#ff729c" : "#a8cd77"}
                     strokeWidth="3"
                   />
                 )}
@@ -337,17 +337,17 @@ export function MotionScene({
                       {vector(
                         [x, 0, 0],
                         axis === 0 ? [x, a, 0] : [x, 0, a],
-                        axis === 0 ? "#eb929d80" : "#78cdd580",
+                        axis === 0 ? "#ff729c80" : "#a8cd7780",
                       )}
                     </g>
                   );
                 })}
               </g>
             ))}
-            <text x="30" y="365" fill="#eb929d">
+            <text x="30" y="365" fill="#ff729c">
               Eᵧ
             </text>
-            <text x="80" y="365" fill="#78cdd5">
+            <text x="80" y="365" fill="#a8cd77">
               Bz
             </text>
             <text x="150" y="365" fill="#aaa">
@@ -372,7 +372,7 @@ export function MotionScene({
                             2;
                   return `${i ? "L" : "M"}${30 + i},${80 + row * 110 - y * 38}`;
                 }).join(" ")}
-                stroke={["#eb929d", "#78cdd5", "#bba9ff"][row]}
+                stroke={["#ff729c", "#a8cd77", "#ffad4c"][row]}
                 strokeWidth="2"
                 fill="none"
               />

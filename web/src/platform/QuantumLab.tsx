@@ -1,3 +1,4 @@
+import { Mark } from "./Mark";
 import { Feedback } from "./Notices";
 import { courseHref, fromCourse } from "./slides/courses";
 import { useExperimentLinks } from "./slides/publicData";
@@ -291,24 +292,20 @@ export function QuantumLab({ runId }: { runId: string | null }) {
         <span>/</span>
         <span>Квантовая физика</span>
       </div>
-      <h1>Песочница</h1>
+      <h1>Волновой пакет в потенциале</h1>
       <p className="page-description">
-        Постройте препятствие, задайте начальный пакет и наблюдайте
-        распространение вероятности.
+        Задайте начальное состояние и нарисуйте препятствие на поле.
       </p>
       <div className="experiment-panel quantum-lab">
         <div className="experiment-visual">
-          <div className="panel-heading">
-            <span className="eyebrow">ПЛОТНОСТЬ ВЕРОЯТНОСТИ |ψ|²</span>
-            <span className="model-chip">t = {number(frame?.time ?? 0)}</span>
-          </div>
           <div className="button-row">
             <button
               className="button primary"
               disabled={!ready || painting || (frame?.time ?? 0) >= 1.2 - 1e-8}
               onClick={toggle}
             >
-              {running ? "Пауза" : "Запустить"}
+              <Mark name={running ? "pause" : "play"} />
+              <span>{running ? "Пауза" : "Запустить"}</span>
             </button>
             <button
               className="button"
@@ -318,7 +315,8 @@ export function QuantumLab({ runId }: { runId: string | null }) {
                 setReset((v) => v + 1);
               }}
             >
-              С начала
+              <Mark name="reset" />
+              <span>С начала</span>
             </button>
             <button
               className="button ghost"
@@ -339,8 +337,10 @@ export function QuantumLab({ runId }: { runId: string | null }) {
                 }
               }}
             >
-              Один шаг
+              <Mark name="step" />
+              <span>Один шаг</span>
             </button>
+            <span className="model-chip">t = {number(frame?.time ?? 0)}</span>
           </div>
           <QuantumSurface
             density={frame?.density}
@@ -355,11 +355,6 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             onDraw={draw}
             onEnd={finish}
           />
-          <p className="plot-explanation">
-            Фиолетовый — плотность ρ = |ψ|², охристый — потенциал. Высота
-            пропорциональна ρ, яркость растёт как √ρ до ρ = 2. Шаг сетки на
-            рисунке — 2. В условных единицах ℏ = m = 1.
-          </p>
           <div className="quantum-readings">
             <span>
               ∫ |ψ|² dx dy <strong>{number(frame?.norm ?? 1)}</strong>
@@ -374,13 +369,21 @@ export function QuantumLab({ runId }: { runId: string | null }) {
               P(x &gt; 0,2) <strong>{number(right)}</strong>
             </span>
           </div>
-          <p className="plot-explanation">
-            Плотность может превышать единицу. Вероятность даёт её интеграл по
-            области. Вероятности слева и справа относятся к текущему моменту.
-            Они ещё не обязательно равны коэффициентам отражения и прохождения.
-            Поглощающий слой на краях уменьшает вероятность в области. Расчёт
-            останавливается при t = 1,2.
-          </p>
+          <details className="model-details">
+            <summary>Как читать график</summary>
+            <p>
+              Высота пропорциональна плотности ρ = |ψ|², яркость растёт как √ρ
+              до ρ = 2. Шаг сетки на рисунке равен 2. В условных единицах ℏ = m
+              = 1.
+            </p>
+            <p>
+              Плотность может превышать единицу. Вероятность даёт её интеграл по
+              области. Вероятности слева и справа относятся к текущему моменту.
+              Они ещё не обязательно равны коэффициентам отражения и
+              прохождения. Поглощающий слой на краях уменьшает вероятность в
+              области. Расчёт останавливается при t = 1,2.
+            </p>
+          </details>
         </div>
         <aside className="experiment-settings">
           <h3>Начальное состояние</h3>
@@ -434,7 +437,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             Поглощение у краёв
           </label>
           <div className="presets">
-            <p className="eyebrow">ПОТЕНЦИАЛ</p>
+            <p className="eyebrow">Потенциал</p>
             <button className="preset" onClick={() => applyPreset("free")}>
               Свободное движение
             </button>

@@ -1,5 +1,7 @@
+import type { useBackup } from "./useBackup";
+import { importBackup } from "./backup";
 import { AccountContext } from "../HostTools";
-import { Feedback } from "../Notices";
+import { Feedback, notify } from "../Notices";
 import { InlineMath } from "../MarkdownWithMath";
 import { useState, useEffect, useRef, useContext } from "react";
 import { Canvas } from "./Canvas";
@@ -8,9 +10,7 @@ import { experiments } from "../models";
 import { Curve, Icon, Modal, Thumb, templateName } from "./Visuals";
 import {
   blankSlide,
-  importDecks,
   newDraft,
-  maxBackupBytes,
   type Meta,
   type Version,
   type Draft,
@@ -166,14 +166,14 @@ export function Collections({
   remote,
   example,
   create,
-  exportDeck,
+  backup,
 }: Close & {
   currentId: string;
   open: (d: Draft) => void;
   remote: (m: Meta) => Promise<void>;
   example: () => void;
   create: (type: "lecture" | "test") => void;
-  exportDeck: () => void;
+  backup: ReturnType<typeof useBackup>;
 }) {
   const { serverEnabled, legacyArchive } = useContext(AccountContext);
   const [data, reload] = useState(localList);
@@ -185,13 +185,8 @@ export function Collections({
   const matches = (title: string) => match(title || "Без названия");
   const local = data.drafts.filter((d) => matches(d.deck.title));
   const server = menu?.filter((m) => matches(m.title));
-  const live = useRef(true);
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
+  const importingFile = useRef<AbortController | null>(null);
+  useEffect(() => () => importingFile.current?.abort(), []);
   function choose(id: string) {
     try {
       const current = getDraft(id);
@@ -226,198 +221,254 @@ export function Collections({
       return null;
     }
   });
+  const [importing, progress] = useState("");
   async function upload(f: File | string) {
+    if (importingFile.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    importingFile.current = controller;
+    setMessage("");
+    progress("Проверка файла…");
     try {
-      if (typeof f !== "string" && f.size > maxBackupBytes)
-        throw new Error("Файл больше 6 МиБ.");
-      const drafts = importDecks(
-        typeof f === "string" ? f : await f.text(),
-      ).map(newDraft);
-      if (!live.current) return;
+      let offline = false;
+      const decks = await importBackup(f, !!serverEnabled, progress, {
+        signal,
+        offline: () => {
+          offline = true;
+        },
+      });
+      if (signal.aborted) return;
+      const drafts = decks.map(newDraft);
       for (const draft of drafts.slice(1)) persist(draft);
       open(drafts[0]);
+      if (offline)
+        notify(
+          "Часть изображений сохранена только на устройстве. После подключения сохраните материал.",
+          "info",
+        );
     } catch (e) {
-      setMessage((e as Error).message);
+      if (!signal.aborted) setMessage((e as Error).message);
+    } finally {
+      importingFile.current = null;
+      if (!signal.aborted) progress("");
     }
   }
+  function dismiss() {
+    importingFile.current?.abort();
+    close();
+  }
   return (
-    <Modal title="Мои материалы" close={close} wide>
-      <div className="studio-doc-tools">
-        <button
-          className="studio-btn primary"
-          onClick={() => create("lecture")}
-        >
-          <Icon name="plus" />
-          Новая лекция
-        </button>
-        <button className="studio-btn" onClick={() => create("test")}>
-          <Icon name="plus" />
-          Новый тест
-        </button>
-        <a className="studio-btn" href="#manage">
-          <Icon name="folder" />
-          Мои курсы
-        </a>
-        <button className="studio-btn" onClick={() => file.current?.click()}>
-          <Icon name="folder" />
-          Открыть файл
-        </button>
-        <input
-          hidden
-          ref={file}
-          type="file"
-          accept=".json,application/json"
-          onChange={(event) => {
-            const f = event.target.files?.[0];
-            if (f) void upload(f);
-            event.target.value = "";
-          }}
-        />
-        <button className="studio-btn" onClick={exportDeck}>
-          <Icon name="download" />
-          Скачать копию
-        </button>
-        <button className="studio-link" onClick={example}>
-          Открыть пример
-        </button>
-        {legacyArchive && (
+    <Modal title="Мои материалы" close={dismiss} wide>
+      {importing && (
+        <div className="studio-doc-tools">
+          <span role="status">{importing}</span>
+          <button className="studio-btn" onClick={dismiss}>
+            Отменить импорт
+          </button>
+        </div>
+      )}
+      <div inert={!!importing} className="collection-body">
+        <div className="studio-doc-tools">
           <button
-            className="studio-link"
-            onClick={() =>
-              void slidesAPI("editor-legacy")
-                .then((data) => upload(JSON.stringify(data)))
-                .catch((e) => setMessage(e.message))
-            }
+            className="studio-btn primary"
+            onClick={() => create("lecture")}
           >
-            Импортировать архив с сервера
+            <Icon name="plus" />
+            Новая лекция
           </button>
-        )}
-        {legacy && (
-          <button className="studio-link" onClick={() => void upload(legacy)}>
-            Импортировать старый черновик
+          <button className="studio-btn" onClick={() => create("test")}>
+            <Icon name="plus" />
+            Новый тест
           </button>
-        )}
-      </div>
-      <input
-        type="search"
-        aria-label="Поиск материалов"
-        placeholder="Поиск по названию"
-        className="studio-input lecture-search"
-        value={query}
-        onChange={(event) => search(event.target.value)}
-      />
-      {(message || data.warning) && (
-        <Feedback message={message || data.warning} />
-      )}
-      {deleting && (
-        <Modal
-          title="Удалить копию с устройства?"
-          close={() => confirmDelete(undefined)}
-        >
-          <p>«{deleting.deck.title || "Без названия"}»</p>
-          {deleting.dirty && <p>Несохранённые правки будут потеряны.</p>}
-          {!!deleting.revision && <p>Версии на сервере сохранятся.</p>}
-          <div className="studio-doc-tools">
+          <a className="studio-btn" href="#manage">
+            <Icon name="folder" />
+            Мои курсы
+          </a>
+          <button
+            className="studio-btn"
+            onClick={() => file.current?.click()}
+            title="Открыть файл JSON или ZIP"
+          >
+            <Icon name="folder" />
+            Открыть файл
+          </button>
+          <input
+            hidden
+            ref={file}
+            type="file"
+            accept=".json,.zip,application/json,application/zip"
+            onChange={(event) => {
+              const f = event.target.files?.[0];
+              if (f) void upload(f);
+              event.target.value = "";
+            }}
+          />
+          {backup.progress ? (
             <button
+              type="button"
               className="studio-btn"
-              onClick={() => confirmDelete(undefined)}
+              onClick={backup.cancel}
+              title="Отменить скачивание"
+              aria-label="Отменить скачивание"
             >
-              Отмена
+              <Icon name="close" />
+              <span role="status">{backup.progress}</span>
             </button>
+          ) : (
             <button
-              className="studio-btn revision-remove"
-              onClick={() => {
-                try {
-                  removeLocalDraft(deleting);
-                  setMessage("");
-                } catch (e) {
-                  setMessage((e as Error).message);
-                }
-                reload(localList());
-                confirmDelete(undefined);
-              }}
+              type="button"
+              className="studio-btn"
+              onClick={backup.exportDeck}
             >
-              Удалить с устройства
+              <Icon name="download" />
+              Скачать копию
             </button>
-          </div>
-        </Modal>
-      )}
-      <div className="studio-lists">
-        <section>
-          <h3>На устройстве</h3>
-          {local.map((d) => (
-            <div className="saved-draft" key={d.localId}>
-              <button className="studio-item" onClick={() => choose(d.localId)}>
-                <Thumb slide={d.deck.slides[0]} />
-                <Stamp
-                  title={d.deck.title}
-                  time={d.updated}
-                  meta={
-                    (d.deck.kind === "test" ? "Тест · " : "Лекция · ") +
-                    (d.dirty ? "Черновик" : "Версия " + d.revision)
-                  }
-                />
-              </button>
-              {currentId !== d.localId && !d.pending && (
-                <button
-                  type="button"
-                  className="studio-icon-btn"
-                  aria-label={
-                    "Удалить локальную копию «" +
-                    (d.deck.title || "Без названия") +
-                    "»"
-                  }
-                  title="Удалить локальную копию"
-                  onClick={() => confirmDelete(d)}
-                >
-                  <Icon name="trash" />
-                </button>
-              )}
-            </div>
-          ))}
-          {!local.length && (
-            <p>{query ? "Ничего не найдено" : "Черновиков пока нет"}</p>
           )}
-        </section>
-        {serverEnabled && (
-          <section>
-            <div className="studio-list-header">
-              <h3>На сервере</h3>
-            </div>
-            {server?.map((v) => (
+          <button className="studio-link" onClick={example}>
+            Открыть пример
+          </button>
+          {legacyArchive && (
+            <button
+              className="studio-link"
+              onClick={() =>
+                void slidesAPI("editor-legacy")
+                  .then((data) => upload(JSON.stringify(data)))
+                  .catch((e) => setMessage(e.message))
+              }
+            >
+              Импортировать архив с сервера
+            </button>
+          )}
+          {legacy && (
+            <button className="studio-link" onClick={() => void upload(legacy)}>
+              Импортировать старый черновик
+            </button>
+          )}
+        </div>
+        <input
+          type="search"
+          aria-label="Поиск материалов"
+          placeholder="Поиск по названию"
+          className="studio-input lecture-search"
+          value={query}
+          onChange={(event) => search(event.target.value)}
+        />
+        {(message || data.warning) && (
+          <Feedback message={message || data.warning} />
+        )}
+        {deleting && (
+          <Modal
+            title="Удалить копию с устройства?"
+            close={() => confirmDelete(undefined)}
+          >
+            <p>«{deleting.deck.title || "Без названия"}»</p>
+            {deleting.dirty && <p>Несохранённые правки будут потеряны.</p>}
+            {!!deleting.revision && <p>Версии на сервере сохранятся.</p>}
+            <div className="studio-doc-tools">
               <button
-                key={v.id}
-                className="studio-item"
-                disabled={v.damaged && !v.revision}
-                onClick={() =>
-                  void remote(v).catch((e) => setMessage(e.message))
-                }
+                className="studio-btn"
+                onClick={() => confirmDelete(undefined)}
               >
-                <Icon name="folder" />
-                <Stamp
-                  title={v.title}
-                  time={v.updated}
-                  meta={
-                    v.damaged
-                      ? v.revision
-                        ? "Ошибка чтения · Открыть копию версии " + v.revision
-                        : "Нет читаемых версий. Нужна резервная копия."
-                      : (v.kind === "test" ? "Тест · " : "Лекция · ") +
-                        (v.published === v.revision
-                          ? "Опубликовано"
-                          : v.published
-                            ? "Есть изменения"
-                            : "Черновик")
-                  }
-                />
+                Отмена
               </button>
+              <button
+                className="studio-btn revision-remove"
+                onClick={() => {
+                  try {
+                    removeLocalDraft(deleting);
+                    setMessage("");
+                  } catch (e) {
+                    setMessage((e as Error).message);
+                  }
+                  reload(localList());
+                  confirmDelete(undefined);
+                }}
+              >
+                Удалить с устройства
+              </button>
+            </div>
+          </Modal>
+        )}
+        <div className="studio-lists">
+          <section>
+            <h3>На устройстве</h3>
+            {local.map((d) => (
+              <div className="saved-draft" key={d.localId}>
+                <button
+                  className="studio-item"
+                  onClick={() => choose(d.localId)}
+                >
+                  <Thumb slide={d.deck.slides[0]} />
+                  <Stamp
+                    title={d.deck.title}
+                    time={d.updated}
+                    meta={
+                      (d.deck.kind === "test" ? "Тест · " : "Лекция · ") +
+                      (d.dirty ? "Черновик" : "Версия " + d.revision)
+                    }
+                  />
+                </button>
+                {currentId !== d.localId && !d.pending && (
+                  <button
+                    type="button"
+                    className="studio-icon-btn"
+                    aria-label={
+                      "Удалить локальную копию «" +
+                      (d.deck.title || "Без названия") +
+                      "»"
+                    }
+                    title="Удалить локальную копию"
+                    onClick={() => confirmDelete(d)}
+                  >
+                    <Icon name="trash" />
+                  </button>
+                )}
+              </div>
             ))}
-            {!server && !message && <p role="status">Загрузка…</p>}
-            {server && !server.length && (
-              <p>{query ? "Ничего не найдено" : "Материалов пока нет"}</p>
+            {!local.length && (
+              <p>{query ? "Ничего не найдено" : "Черновиков пока нет"}</p>
             )}
           </section>
-        )}
+          {serverEnabled && (
+            <section>
+              <div className="studio-list-header">
+                <h3>На сервере</h3>
+              </div>
+              {server?.map((v) => (
+                <button
+                  key={v.id}
+                  className="studio-item"
+                  disabled={v.damaged && !v.revision}
+                  onClick={() =>
+                    void remote(v).catch((e) => setMessage(e.message))
+                  }
+                >
+                  <Icon name="folder" />
+                  <Stamp
+                    title={v.title}
+                    time={v.updated}
+                    meta={
+                      v.damaged
+                        ? v.revision
+                          ? "Ошибка чтения · Открыть копию версии " + v.revision
+                          : "Нет читаемых версий. Нужна резервная копия."
+                        : (v.kind === "test" ? "Тест · " : "Лекция · ") +
+                          (v.published === v.revision
+                            ? "Опубликовано"
+                            : v.published
+                              ? "Есть изменения"
+                              : "Черновик")
+                    }
+                  />
+                </button>
+              ))}
+              {!server && !message && <p role="status">Загрузка…</p>}
+              {server && !server.length && (
+                <p>{query ? "Ничего не найдено" : "Материалов пока нет"}</p>
+              )}
+            </section>
+          )}
+        </div>
       </div>
     </Modal>
   );

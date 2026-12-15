@@ -222,7 +222,7 @@ export function CourseSettings({
               </span>
               {active !== "experiments" && (
                 <a
-                  className="icon-btn"
+                  className="material-action"
                   title={custom ? "Редактировать" : "Создать копию"}
                   aria-label={
                     (custom ? "Редактировать " : "Создать копию ") + r.title
@@ -234,7 +234,8 @@ export function CourseSettings({
                     id
                   }
                 >
-                  {custom ? <Mark name="edit" /> : <Icon name="copy" />}
+                  {custom ? <Mark name="edit" /> : <Icon name="duplicate" />}
+                  {custom ? "Изменить" : "Создать копию"}
                 </a>
               )}
               <button

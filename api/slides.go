@@ -74,6 +74,7 @@ type deckChange struct {
 	Deck     deck   `json:"deck"`
 }
 type slideStore struct {
+	media     mediaService
 	example   deck
 	programs  []courseVersion
 	mu        sync.RWMutex
@@ -116,6 +117,7 @@ func openSlides(dir string, c catalog, rooms *classroom) (*slideStore, error) {
 	if dir == "" {
 		return s, nil
 	}
+	s.media.store = localStore(dir)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
@@ -147,6 +149,14 @@ func (s *slideStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	value, err := s.handle(w, r)
 	if err == nil {
+		if img, ok := value.(servedImage); ok {
+			defer img.release()
+			w.Header().Set("Content-Type", img.mime)
+			w.Header().Set("Content-Length", strconv.Itoa(len(img.body)))
+			w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+			_, _ = w.Write(img.body)
+			return
+		}
 		sendJSON(w, 200, value)
 		return
 	}
@@ -169,6 +179,9 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 	}
 	access := s.classroom.identityFor(r)
+	if strings.HasPrefix(path, "media/") {
+		return s.mediaRequest(w, r, path, access)
+	}
 	parts := strings.Split(path, "/")
 	private := parts[0] == "editor" || parts[0] == "editor-courses" || parts[0] == "editor-legacy"
 	if path == "editor-example" && r.Method == "GET" {
@@ -246,7 +259,7 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		if err := slideBody(w, r, &change); err != nil {
 			return nil, err
 		}
-		return s.save(id, change)
+		return s.saveContext(r.Context(), id, change)
 	}
 	if private && len(parts) == 3 && parts[2] == "rooms" && r.Method == "POST" {
 		return s.startPoll(w, r, id, false)

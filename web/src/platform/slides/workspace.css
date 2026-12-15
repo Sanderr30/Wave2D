@@ -246,14 +246,29 @@
   content: "";
   position: absolute;
   inset: 100% 0 auto;
-  height: 8px;
+  height: var(--bridge);
+}
+.block-actions[data-detached]::after {
+  display: none;
 }
 .block-actions[data-below]::after {
   inset: auto 0 100%;
 }
+.block-actions[data-side] {
+  flex-direction: column;
+}
+.block-actions[data-side]::after {
+  inset: 0 100% 0 auto;
+  width: var(--bridge);
+  height: auto;
+}
+.block-actions[data-side="left"]::after {
+  inset: 0 auto 0 100%;
+}
 .studio-mode .block-actions .studio-icon-btn {
-  color: #e6e3fa;
-  min-height: 28px;
+  color: var(--ink);
+  height: 30px;
+  min-height: 30px;
   width: 30px;
   border: none;
   border-radius: 6px;
@@ -354,7 +369,7 @@
 .studio-mode
   .slide-content:not(.moving):not(:has(> .selected))
   > .slide-block:hover
-  > :is(.block-actions, .block-edge) {
+  > :is(.block-actions:not([data-detached]), .block-edge) {
   visibility: visible;
 }
 .studio-mode .moving .block-actions {
@@ -533,9 +548,6 @@
   }
   .workspace-zoom {
     bottom: 4px;
-  }
-  .studio-mode .studio-bar:has(.studio-name:focus) .studio-state {
-    display: none;
   }
   .studio-mode .workspace-zoom .studio-btn {
     padding-inline: 6px;
@@ -847,17 +859,43 @@
     margin-bottom: 14px;
   }
 }
-@media (max-width: 630px) {
-  .studio > .studio-bar .studio-name {
-    order: 2;
-    flex: 1 1 43%;
-    padding: 5px;
+/* Keep the action row fixed from pointer down to click, including when a
+   title field loses focus or an autosave confirmation changes length. */
+@media (max-width: 630px) and (min-height: 501px) {
+  .studio > .studio-bar {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "back files status user" "title title title title" "actions actions actions actions";
+    gap: 4px 8px;
+  }
+  .studio > .studio-bar .studio-brand {
+    grid-area: back;
+  }
+  .studio > .studio-bar > .studio-btn {
+    grid-area: files;
   }
   .studio > .studio-bar .studio-state {
-    order: 3;
-    max-width: 46%;
+    grid-area: status;
+    min-width: 0;
+    max-width: 100%;
     overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
   }
+  .studio > .studio-bar .account-avatar {
+    grid-area: user;
+  }
+  .studio > .studio-bar .studio-name {
+    grid-area: title;
+    font-size: 16px;
+    padding: 4px;
+    min-width: 0;
+  }
+  .studio > .studio-bar .studio-primary {
+    grid-area: actions;
+  }
+}
+@media (max-width: 630px) {
   .studio > .studio-bar > .studio-btn {
     padding: 6px;
     font-size: 13px;

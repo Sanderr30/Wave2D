@@ -278,6 +278,41 @@ test("mobile legacy polarization controls and stage fit without a second page la
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     360,
   );
+  for (const size of [
+    { width: 360, height: 780 },
+    { width: 320, height: 688 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(scene.locator(".polar-wave")).toHaveAttribute(
+      "data-stacked",
+      "",
+    );
+    const choices = panel.locator(".segmented button");
+    await expect(choices).toHaveCount(3);
+    await expect
+      .poll(() =>
+        choices.evaluateAll((buttons) => {
+          const y = buttons[0].getBoundingClientRect().y;
+          return buttons.every((button) => {
+            const r = button.getBoundingClientRect();
+            return (
+              Math.abs(r.y - y) < 1 &&
+              r.x >= 0 &&
+              r.right <= innerWidth &&
+              r.bottom <=
+                document
+                  .querySelector(".slide-control")!
+                  .getBoundingClientRect().y
+            );
+          });
+        }),
+      )
+      .toBe(true);
+    for (const choice of await choices.all()) {
+      await choice.click();
+      await expect(choice).toHaveAttribute("aria-pressed", "true");
+    }
+  }
 });
 
 test("generated practice grades and explains an answer and returns to the course bank", async ({

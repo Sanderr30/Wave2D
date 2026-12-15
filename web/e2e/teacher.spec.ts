@@ -62,11 +62,21 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await btn(page, "Слайд 2. Период колебаний").click();
   await expect(page.locator(".slide-paper .katex")).toBeVisible();
   const formula = field(page, "Формула");
-  await formula.click();
+  await expect(formula).toHaveCount(0);
+  await btn(page, "Изменить формулу").click();
+  await expect(formula).toBeFocused();
+  await expect(page.locator(".equation-area .katex")).toHaveCount(0);
   await formula.selectText();
   await page.keyboard.press("Backspace");
   await expect(formula).toBeFocused();
   await page.keyboard.type("T=2");
+  await expect(formula).toHaveValue("T=2");
+  await formula.press("Enter");
+  await expect(formula).toHaveCount(0);
+  await btn(page, "Изменить формулу").press("Enter");
+  await formula.fill("T=42");
+  await formula.press("Escape");
+  await btn(page, "Изменить формулу").click();
   await expect(formula).toHaveValue("T=2");
   await btn(page, "Слайд 3. Масса и период").click();
   await btn(page, "Пуск").click();
@@ -100,6 +110,7 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await expect(page.getByRole("alert")).toContainText("Проверьте формулу");
   await expect(field(page, "Формула")).toBeFocused();
   await field(page, "Формула").fill("F_x=-kx");
+  await field(page, "Формула").press("Enter");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".slide-paper .katex")).toBeVisible();
   await btn(page, "Вопрос с QR").click();
@@ -127,7 +138,12 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await expect(page.getByText("Ватт измеряет мощность.")).toHaveCount(0);
   await expect(btn(page, "Показать QR")).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(0);
-  await expect(page.locator(".slide-choice")).toHaveText([
+  await expect(page.locator(".slide-choice .choice-mark")).toHaveText([
+    "A",
+    "B",
+    "C",
+  ]);
+  await expect(page.locator(".slide-choice > span:last-child")).toHaveText([
     "Ватт",
     "Джоуль",
     "Ньютон",
@@ -405,7 +421,14 @@ test("important editor controls and the canvas fit small projectors, laptops and
   await field(page, "Вариант 2").fill("Б");
   await field(page, "Верный ответ 2").check();
   await btn(page, "Показ").click();
-  await expect(page.locator(".slide-choice")).toHaveText(["A", "Б"]);
+  await expect(page.locator(".slide-choice .choice-mark")).toHaveText([
+    "A",
+    "B",
+  ]);
+  await expect(page.locator(".slide-choice > span:last-child")).toHaveText([
+    "A",
+    "Б",
+  ]);
   await expect(page.locator(".answer-key")).toHaveCount(0);
   await expect(btn(page, "Показать QR")).toBeInViewport();
   await expect(btn(page, "Вход по личным кодам")).toBeInViewport();

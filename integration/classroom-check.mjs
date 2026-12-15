@@ -1,6 +1,6 @@
 // One class on a disposable local Wave2D deployment. Never takes a remote URL.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { request as httpsRequest } from "node:https";
 
 const port = Number(process.env.WAVE2D_TEST_PORT || 8080);
@@ -23,6 +23,12 @@ const participants = Array.from({ length: size }, (_, i) => ({
 }));
 const timings = [];
 const tickets = process.env.WAVE2D_TEST_TICKETS === "1";
+// Self-contained for the HTTPS runner, which mounts only this file.
+const gif = Buffer.from(
+  "R0lGODlhGAAQAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAGAAQAIAAAAD///8CE4SPqcuN4aKctNqLs968+w+GQAEAIfkEAAoAAAAsAAAAABgAEACAAAAA////AhOEj6nL7Q+jnCjQi7PevPsPhkABADs=",
+  "base64",
+);
+const mediaID = createHash("sha256").update(gif).digest("hex");
 const adminPort = Number(process.env.WAVE2D_TEST_HOST_PORT || port);
 if (!Number.isInteger(adminPort) || adminPort < 1 || adminPort > 65535)
   throw new Error("Invalid WAVE2D_TEST_HOST_PORT");
@@ -82,6 +88,7 @@ async function request(
     process.env.WAVE2D_TEST_DOCKER_TLS === "1" && !lecturer
       ? requestViaCaddy
       : fetch;
+  const binary = Buffer.isBuffer(body);
   const response = await send(site + "/api/" + scope + "/" + path, {
     method,
     redirect: "error",
@@ -90,12 +97,25 @@ async function request(
       Origin: site,
       ...(lecturer ? { "X-Wave2D-Demo": "admin" } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(body
+        ? {
+            "Content-Type": binary
+              ? "application/octet-stream"
+              : "application/json",
+          }
+        : {}),
     },
-    body: body && JSON.stringify(body),
+    body: binary ? body : body && JSON.stringify(body),
   });
   assert.equal(response.status, status, path + " returned " + response.status);
   assert.match(response.headers.get("cache-control") || "", /no-store/);
+  if (path === "media/read" && status === 200) {
+    assert.equal(response.headers.get("content-type"), "image/gif");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.ok(bytes.equals(gif));
+    timings.push(performance.now() - started);
+    return;
+  }
   const data = await response.json();
   if (status < 400) timings.push(performance.now() - started);
   return data;
@@ -105,6 +125,8 @@ async function request(
 async function startLecture() {
   const id = randomUUID();
   const author = { scope: "slides", lecturer: true };
+  const upload = await request("media/upload", { ...author, body: gif });
+  assert.equal(upload.id, mediaID);
   const saved = await request("editor/" + id, {
     ...author,
     method: "PUT",
@@ -121,6 +143,9 @@ async function startLecture() {
             title:
               "Как изменится период пружинного маятника при увеличении массы вчетверо?",
             text: "Жёсткость постоянна, трения нет.",
+            extras: [
+              { id: "axes", kind: "image", value: mediaID, alt: "Осциллятор" },
+            ],
             options: ["Удвоится", "Не изменится", "Уменьшится вдвое"],
             correct: 0,
           },
@@ -225,6 +250,14 @@ await all(async (student, index) => {
 assert.equal(new Set(participants.map((s) => s.token)).size, size);
 await join(randomUUID(), 429);
 checkTally(await request(room, instructor), 0);
+if (tickets) {
+  await all(({ token }) =>
+    request("media/read", {
+      scope: "slides",
+      body: { id: mediaID, room: start.code, token },
+    }),
+  );
+}
 await all((student) => answer(student, 1));
 checkTally(await request(room, instructor), size);
 
@@ -260,6 +293,14 @@ const next = await action({
 });
 checkTally(next, 0);
 assert.equal(next.round, 2);
+if (tickets) {
+  // The illustration belonged to round one, even for an admitted student.
+  await request("media/read", {
+    scope: "slides",
+    body: { id: mediaID, room: start.code, token: participants[0].token },
+    status: 404,
+  });
+}
 await answer(participants[0], 1, 409);
 await all(async (student) => {
   const view = await request(room, { token: student.token });
@@ -305,7 +346,8 @@ console.log(
     round1: first.counts,
     round2: last.counts,
     successful: timings.length,
-    expectedRejections: tickets ? 5 : 4,
+    gifDownloads: tickets ? size : 0,
+    expectedRejections: tickets ? 6 : 4,
     p95ms: Math.ceil(p95),
     maxMs: Math.ceil(timings.at(-1)),
   }),

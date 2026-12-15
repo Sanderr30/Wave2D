@@ -5,9 +5,9 @@ function Cover({ kind }: { kind: string }) {
     <path d="M70 155H530" stroke="#899399" strokeOpacity=".15" />
     {[-1, 1].map(side => <g key={side}>{Array.from({ length: 18 }, (_, i) => {
       const u = (i + 1) / 19, x = 300 + side * u * 150, r = Math.sin(u * Math.PI) * 65
-      return <ellipse key={i} cx={x} cy="155" rx={r * .34} ry={r} fill="none" stroke={side === 1 ? '#93b5d0' : '#a8bdb4'} strokeWidth=".8" strokeOpacity=".5" />
+      return <ellipse key={i} cx={x} cy="155" rx={r * .34} ry={r} fill="none" stroke={side === 1 ? '#ff729c' : '#a8bdb4'} strokeWidth=".8" strokeOpacity=".5" />
     })}</g>)}
-    <circle cx="300" cy="155" r="4" fill="#c4b18b" />
+    <circle cx="300" cy="155" r="4" fill="#ffa443" />
   </svg>
   return <svg className="lecture-cover" viewBox="0 0 600 300" aria-hidden="true">
     <defs><linearGradient id={`gradient-${kind}`}><stop stopColor={kind === 'optics' ? '#a8bdb4' : '#a8bfd4'} /><stop offset="1" stopColor={kind === 'optics' ? '#718c85' : '#718ca3'} /></linearGradient></defs>

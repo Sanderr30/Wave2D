@@ -1,4 +1,4 @@
-import { curve, gold, purple, teal } from "./figureGeometry";
+import { curve, gold, trace, comparison } from "./figureGeometry";
 import { experimentById } from "./models";
 
 export function SolenoidFigure() {
@@ -26,15 +26,15 @@ export function SolenoidFigure() {
         width={30 * 6}
         height={275 - y}
         opacity=".08"
-        fill={purple}
+        fill={trace}
       />
       <path
         d={"M" + px(-15) + " " + y + "h180"}
-        stroke={teal}
+        stroke={comparison}
         strokeWidth="2"
         strokeDasharray="5 5"
       />
-      <text x="360" y={y - 10} textAnchor="middle" fill={teal}>
+      <text x="360" y={y - 10} textAnchor="middle" fill={comparison}>
         μ₀nI
       </text>
       <text x="49" y={y + 6} textAnchor="end">
@@ -50,7 +50,7 @@ export function SolenoidFigure() {
           400,
         )}
         strokeWidth="3"
-        stroke={purple}
+        stroke={trace}
         fill="none"
       />
       {[-50, -15, 0, 15, 50].map((z) => (
@@ -79,27 +79,27 @@ export function ToroidFigure({ id }: { id: string }) {
         <circle
           r={(a + b) / 2}
           fill="none"
-          stroke={purple}
+          stroke={trace}
           opacity=".1"
           strokeWidth={b - a}
         />
         {[a, b].map((r, i) => (
           <g key={r}>
-            <circle r={r} fill="none" stroke={purple} strokeWidth="1.5" />
+            <circle r={r} fill="none" stroke={trace} strokeWidth="1.5" />
             {Array.from({ length: 16 }, (_, j) => (
               <g
                 key={j}
                 transform={"rotate(" + j * 22.5 + ") translate(" + r + " 0)"}
               >
-                <circle r="7" stroke={purple} fill="#161821" />
+                <circle r="7" stroke={trace} fill="#161821" />
                 {i ? (
                   <path
                     d="M-3 -3L3 3M-3 3L3 -3"
-                    stroke={purple}
+                    stroke={trace}
                     strokeWidth="1.8"
                   />
                 ) : (
-                  <circle r="2.6" fill={purple} />
+                  <circle r="2.6" fill={trace} />
                 )}
               </g>
             ))}
@@ -110,7 +110,7 @@ export function ToroidFigure({ id }: { id: string }) {
             key={r}
             d={"M" + r + " 0A" + r + " " + r + " 0 1 0 0 " + r}
             fill="none"
-            stroke={teal}
+            stroke={comparison}
             strokeWidth="2.2"
             markerEnd={"url(#" + id + "-arrow)"}
           />
@@ -118,7 +118,7 @@ export function ToroidFigure({ id }: { id: string }) {
         <text textAnchor="middle" y="6">
           B = 0
         </text>
-        <text x="72" y="51" fill={teal}>
+        <text x="72" y="51" fill={comparison}>
           B
         </text>
       </g>
@@ -127,7 +127,7 @@ export function ToroidFigure({ id }: { id: string }) {
       </text>
       <path d="M360 65V266H670" className="science-axis" />
       <path d="M360 266H480M592 266H670" stroke={gold} strokeWidth="4" />
-      <path d="M480 266V86M592 266V173" stroke={teal} strokeDasharray="5 6" />
+      <path d="M480 266V86M592 266V173" stroke={comparison} strokeDasharray="5 6" />
       <path
         d={curve((u) => 120 / (120 + 112 * u), 480, 592, 266, 180)}
         stroke={gold}
@@ -164,7 +164,7 @@ export function DopplerFigure() {
             <text x="62" y={y - 55}>
               {i ? "Источник удаляется · v = 0,6c" : "Источник покоится"}
             </text>
-            <text x="659" y={y - 55} textAnchor="end" fill={i ? teal : purple}>
+            <text x="659" y={y - 55} textAnchor="end" fill={i ? comparison : trace}>
               {i ? "f = f₀ / 2" : "f = f₀"}
             </text>
             <path d={"M62 " + y + "H660"} className="science-axis" />
@@ -178,7 +178,7 @@ export function DopplerFigure() {
                 480,
               )}
               strokeWidth="3"
-              stroke={i ? teal : purple}
+              stroke={i ? comparison : trace}
               fill="none"
             />
           </g>

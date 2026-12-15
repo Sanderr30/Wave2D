@@ -244,9 +244,7 @@
 .platform .course-tabs :is(a, button) span {
   color: inherit;
   opacity: 0.82;
-  font:
-    400 13px/1.4 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 400 13px/1.4 var(--sans);
   font-variant-numeric: tabular-nums;
 }
 .platform .course-tabs :is(a, button):hover,
@@ -319,8 +317,8 @@
 .material-row.tests .material-symbol {
   flex-basis: 40px;
   height: 40px;
-  color: #82dece;
-  background: #182f31;
+  color: var(--accent);
+  background: var(--tint);
 }
 .material-done {
   display: flex;
@@ -550,6 +548,12 @@
   overflow-wrap: anywhere;
   gap: 12px;
 }
+.manager-list .managed-course b {
+  flex: 1;
+}
+.manager-list .managed-course .studio-icon {
+  color: var(--accent);
+}
 .manager-list .studio-item > span {
   font-size: 13px;
   color: var(--muted);
@@ -763,6 +767,14 @@
   }
   .manager-list .studio-item > span {
     flex: auto;
+  }
+  .manager-list .managed-course {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .manager-list .managed-course .studio-icon {
+    grid-area: 1/2/3/3;
   }
   .manager .manager-heading {
     margin-top: 10px;
@@ -1022,12 +1034,43 @@
 .visibility-list li:focus-within {
   background: var(--raised);
 }
-.visibility-list .icon-btn {
-  color: var(--muted);
-}
-.visibility-list .icon-btn:hover {
+.platform .visibility-list .material-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border: 1px solid var(--edge);
+  background: var(--control);
   color: var(--ink);
-  background: var(--edge);
+  font: 520 13px/1.35 var(--sans);
+  border-radius: 7px;
+}
+.visibility-list .material-action svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.platform .visibility-list .material-action:hover {
+  border-color: var(--tint-border);
+  background: var(--tint);
+}
+@media (max-width: 570px) {
+  .course-settings .visibility-list li:has(.material-action) {
+    display: grid;
+    padding-block: 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .visibility-list li:has(.material-action) .material-action {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .visibility-list li:has(.material-action) .wave-switch {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
 }
 .platform .wave-switch {
   position: relative;

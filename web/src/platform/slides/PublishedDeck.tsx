@@ -1,3 +1,4 @@
+import { MediaScope } from "./SlideImage";
 import { useContext } from "react";
 import { AccountContext } from "../HostTools";
 import { hostConfig } from "../host";
@@ -73,28 +74,30 @@ export function PublishedDeck({ id }: { id: string }) {
   );
   const pages = deck.slides;
   return (
-    <Show
-      deck={deck}
-      initial={initial}
-      source={v}
-      launch={canPresent ? launch : undefined}
-      initialPoll={
-        canPresent &&
-        requested &&
-        savedRoom(v) &&
-        pages[initial].kind === "question"
-          ? "resume"
-          : null
-      }
-      exitLabel={back.label}
-      close={() => {
-        location.hash = back.href;
-      }}
-      onPosition={(index) => {
-        const query = new URLSearchParams(location.hash.split("?")[1]);
-        query.set("slide", pages[index].id);
-        history.replaceState(history.state, "", "#deck/" + id + "?" + query);
-      }}
-    />
+    <MediaScope.Provider value={{ deck: id }}>
+      <Show
+        deck={deck}
+        initial={initial}
+        source={v}
+        launch={canPresent ? launch : undefined}
+        initialPoll={
+          canPresent &&
+          requested &&
+          savedRoom(v) &&
+          pages[initial].kind === "question"
+            ? "resume"
+            : null
+        }
+        exitLabel={back.label}
+        close={() => {
+          location.hash = back.href;
+        }}
+        onPosition={(index) => {
+          const query = new URLSearchParams(location.hash.split("?")[1]);
+          query.set("slide", pages[index].id);
+          history.replaceState(history.state, "", "#deck/" + id + "?" + query);
+        }}
+      />{" "}
+    </MediaScope.Provider>
   );
 }

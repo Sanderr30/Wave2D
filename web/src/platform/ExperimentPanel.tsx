@@ -1,3 +1,4 @@
+import { Mark } from "./Mark";
 import { Feedback } from "./Notices";
 import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
@@ -155,10 +156,6 @@ export function ExperimentPanel({
       aria-label={e.title}
     >
       <div className="experiment-visual">
-        <div className="panel-heading">
-          <span className="eyebrow">РАСЧЁТНАЯ МОДЕЛЬ</span>
-          <span className="model-chip">{e.category}</span>
-        </div>
         <MiniScene
           data={data}
           experiment={e}
@@ -228,6 +225,7 @@ export function ExperimentPanel({
             </button>
           )}
           <button className="button plot-run" onClick={toggleCursor}>
+            <Mark name={running ? "pause" : "play"} />
             {running ? "Пауза" : "Пройти по графику"}
           </button>
           <button
@@ -239,6 +237,7 @@ export function ExperimentPanel({
               setParameters(defaults(e));
             }}
           >
+            <Mark name="reset" />
             Сбросить
           </button>
           <span className="point-reading">
@@ -292,18 +291,17 @@ export function ExperimentPanel({
         </div>
         <p className="plot-explanation">
           {e.id === "coherent-oscillator"
-            ? "Золотая линия отмечает центр пакета ⟨x⟩. Нажмите «Изменять время» и сравните ширину в центре и в точке поворота."
+            ? "Оранжевая линия отмечает центр пакета ⟨x⟩. Нажмите «Изменять время» и сравните ширину в центре и в точке поворота."
             : e.id === "quantum-oscillator"
-              ? "Золотые линии отмечают точки V(x) = Eₙ. За ними плотность вероятности остаётся ненулевой. Число узлов равно n."
+              ? "Оранжевые линии отмечают точки V(x) = Eₙ. За ними плотность вероятности остаётся ненулевой. Число узлов равно n."
               : spring
                 ? "Передвигайте маркер по времени. При β = 0 полная энергия сохраняется. При вязком трении её часть переходит в тепло."
-                : "Маркер проходит по рассчитанной зависимости. Скорость его движения не задаёт физическое время эксперимента."}
+                : "Скорость маркера не влияет на расчёт."}
         </p>
       </div>
       <aside className="experiment-settings">
         <div className="panel-heading">
           <h3>Параметры</h3>
-          <span className="subtle">{e.controls.length}</span>
         </div>
         {e.controls.map((c) => (
           <label className="parameter" key={c.key}>
@@ -334,7 +332,7 @@ export function ExperimentPanel({
           </label>
         ))}
         <div className="presets">
-          <p className="eyebrow">ГОТОВЫЕ НАСТРОЙКИ</p>
+          <p className="eyebrow">Готовые настройки</p>
           {e.presets.map((p) => (
             <button
               key={p.title}

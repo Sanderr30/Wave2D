@@ -834,7 +834,7 @@
   overflow: hidden;
 }
 .physics-drawing text {
-  font-family: "IBM Plex Sans Variable", sans-serif;
+  font-family: var(--sans);
   font-size: 17px;
 }
 .physics-drawing .energy-diagram text {
@@ -1007,7 +1007,7 @@
 .workshop-readings strong {
   display: block;
   color: #e7eaf3;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--mono);
   font-size: 18px;
   margin-top: 6px;
 }
@@ -1144,7 +1144,7 @@
 }
 .embedded-scene select,
 .embedded-scene button {
-  font-family: "IBM Plex Sans Variable", sans-serif;
+  font-family: var(--sans);
 }
 @media (max-width: 1000px) {
   .lesson-prose .illustrated-section {

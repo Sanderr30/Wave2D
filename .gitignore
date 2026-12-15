@@ -13,3 +13,7 @@ web/*.tsbuildinfo
 *.lectures.tar.tmp.*
 room-??????.json
 .saving-room-*
+.media/
+.incoming-*
+storage.env
+demo.env

@@ -15,6 +15,7 @@ services:
     environment:
       WAVE2D_SLIDES_DIR: "/lectures"
       WAVE2D_ROOMS_DIR: "/rooms"
+      GOMEMLIMIT: "160MiB"
       WAVE2D_IDENTITY_KEY: "${WAVE2D_IDENTITY_KEY:-}"
       WAVE2D_ADMIN_ISU: "${WAVE2D_ADMIN_ISU:-}"
       WAVE2D_MOCK_ITMO: "0"
@@ -32,7 +33,7 @@ services:
     volumes:
       - lectures:/lectures
       - rooms:/rooms
-    mem_limit: 128m
+    mem_limit: 256m
     pids_limit: 64
 volumes:
   rooms:

@@ -23,7 +23,7 @@ export function AtomicCanvas({ state }: { state: AtomicState }) {
         await app.init({ autoStart: false, backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio, 2) })
         if (disposed) { app.destroy(true); return }
         const g = new Graphics()
-        const labels = Array.from({ length: 5 }, (_, i) => new Text({ text: i === 0 ? 'C' : 'H', style: { fontFamily: 'IBM Plex Sans Variable, sans-serif', fontSize: 15, fill: 0xf4f4f4 } }))
+        const labels = Array.from({ length: 5 }, (_, i) => new Text({ text: i === 0 ? 'C' : 'H', style: { fontFamily: 'Onest Variable, sans-serif', fontSize: 15, fill: 0xf4f4f4 } }))
         app.stage.addChild(g, ...labels)
         stop = startScene(app, host.current!, (_ticker, invalidated) => {
           const s = current.current, w = app.screen.width, h = app.screen.height
@@ -41,8 +41,8 @@ export function AtomicCanvas({ state }: { state: AtomicState }) {
           if (s.scene === 5) {
             const extent = s.qn.n ** 2 * 3.1
             for (const v of [[extent, 0, 0], [0, extent, 0], [0, 0, extent]] as Vector3[]) line(v.map(x => -x) as Vector3, v, 0xa8a8a8, .12)
-            for (const point of points.current) g.circle(...project(point), Math.min(1.65, Math.max(.9, w / 750))).fill({ color: 0x93b5d0, alpha: .32 })
-            g.circle(w / 2, h / 2, 2).fill(0xc4b18b)
+            for (const point of points.current) g.circle(...project(point), Math.min(1.65, Math.max(.9, w / 750))).fill({ color: 0xff729c, alpha: .32 })
+            g.circle(w / 2, h / 2, 2).fill(0xffa443)
             return true
           }
           const lobe = (axis: Vector3, origin: Vector3, size: number, color: number, alpha: number) => {
@@ -72,26 +72,26 @@ export function AtomicCanvas({ state }: { state: AtomicState }) {
             for (let plane = 0; plane < 3; plane++) {
               const coords: number[] = []
               for (let i = 0; i <= 64; i++) { const a = i / 64 * 2 * Math.PI, v: Vector3 = [...o]; v[plane] += Math.cos(a) * .45; v[(plane + 1) % 3] += Math.sin(a) * .45; coords.push(...project(v)) }
-              g.poly(coords).stroke({ color: 0xc4b18b, alpha: 1 - mix, width: 1.2 })
+              g.poly(coords).stroke({ color: 0xffa443, alpha: 1 - mix, width: 1.2 })
             }
             ;([[1, 0, 0], [0, 1, 0], [0, 0, 1]] as Vector3[]).forEach((axis, i) => {
               const origin: Vector3 = [-.9 + i * 1.7, 0, 0]
-              lobe(axis, origin, .8, 0x93b5d0, 1 - mix)
-              lobe(axis.map(x => -x) as Vector3, origin, .8, 0xc4b18b, 1 - mix)
+              lobe(axis, origin, .8, 0xff729c, 1 - mix)
+              lobe(axis.map(x => -x) as Vector3, origin, .8, 0xffa443, 1 - mix)
             })
-            for (const axis of tetrahedron) { lobe(axis, [0, 0, 0], 1.8, 0x90bdb2, mix); lobe(axis.map(x => -x) as Vector3, [0, 0, 0], .4, 0xc4b18b, mix * .5) }
+            for (const axis of tetrahedron) { lobe(axis, [0, 0, 0], 1.8, 0xa8cd77, mix); lobe(axis.map(x => -x) as Vector3, [0, 0, 0], .4, 0xffa443, mix * .5) }
             g.circle(w / 2, h / 2, 3).fill({ color: 0xe0e0e0, alpha: mix })
           } else {
             const ordered = tetrahedron.map((axis, i) => ({ axis, i, depth: axis[0] * Math.sin(yaw) + axis[1] * Math.cos(yaw) })).sort((a, b) => a.depth - b.depth)
             for (const { axis, i } of ordered) {
               const distance = 3.8 - mix * 1.95, pos = axis.map(x => x * distance) as Vector3
-              if (s.lobes) lobe(axis, [0, 0, 0], 1.55, 0x90bdb2, .7)
+              if (s.lobes) lobe(axis, [0, 0, 0], 1.55, 0xa8cd77, .7)
               line([0, 0, 0], axis.map(x => x * 1.85) as Vector3, 0xb4c9c2, Math.max(0, (mix - .5) * 2), 3)
               const p = project(pos)
               g.circle(...p, 13).fill(0x303030).stroke({ color: 0xa8a8a8, width: 1 })
               labels[i + 1].visible = true; labels[i + 1].position.set(p[0] - 5, p[1] - 10)
             }
-            g.circle(w / 2, h / 2, 17).fill(0x262626).stroke({ color: 0xc4b18b, width: 1.5 })
+            g.circle(w / 2, h / 2, 17).fill(0x262626).stroke({ color: 0xffa443, width: 1.5 })
             labels[0].visible = true; labels[0].position.set(w / 2 - 5, h / 2 - 10)
           }
           return true

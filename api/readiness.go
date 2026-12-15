@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"net/netip"
@@ -32,7 +33,8 @@ func probeStore(dir string) error {
 	return err
 }
 
-func storeReadiness(dirs ...string) http.HandlerFunc {
+func storeReadiness(dirs ...string) http.HandlerFunc { return mediaReadiness(nil, dirs...) }
+func mediaReadiness(media mediaStore, dirs ...string) http.HandlerFunc {
 	var mu sync.Mutex
 	var until time.Time
 	var ready bool
@@ -50,6 +52,15 @@ func storeReadiness(dirs ...string) http.HandlerFunc {
 			for _, dir := range dirs {
 				if err := probeStore(dir); err != nil {
 					log.Printf("Storage is not writable: %v", err)
+					ready = false
+				}
+			}
+			if bucket, ok := media.(*bucketMedia); ok && ready {
+				ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+				err := bucket.probe(ctx)
+				cancel()
+				if err != nil {
+					log.Printf("Media storage unavailable: %v", err)
 					ready = false
 				}
 			}

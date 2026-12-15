@@ -104,13 +104,13 @@ The home-page **English / Русский** switch translates the collection and 
 
 English and Russian dictionaries live in `src/content/`. Translation types require the same keys and scene structure. `i18n.ts` supplies reactive React hooks and a draw-time accessor for Pixi labels; it does not translate scene IDs or equations.
 
-The interface uses locally bundled [IBM Plex Sans](https://fonts.google.com/specimen/IBM+Plex+Sans), with Cyrillic support, and IBM Plex Mono for numeric readouts. Equations retain serif mathematical notation. No runtime font requests are needed.
+The application bundles Onest for the interface and JetBrains Mono for instrument readings, with local Cyrillic subsets. KaTeX renders equations. Click a formula in the editor to change its LaTeX source.
 
 ## Visual design
 
-The palette follows the neutral gray family in [IBM’s design language](https://www.ibm.com/design/language/color/): charcoal `#161616`, raised neutral surfaces, subtle gray rules, and off-white type. Muted blue and teal distinguish scientific quantities; ochre identifies the reflected ordinary ray and painted potentials. The collection uses a compact typographic grid with no decorative background gradients, glass blur, or glowing controls.
+Slide controls and experiments share a dark graphite background, visible focus rings and compact line icons. Rose and green distinguish the main and comparison traces. Orange marks actions, potentials and selected physical features. Spectrum plots retain wavelength-specific colours.
 
-Shared theme tokens live in `src/styles.css`. `src/components/glass.css` retains the existing surface class name but now defines flat, opaque instrument controls. The scene menu and presentation chrome use the same neutral styling.
+Shared theme tokens live in `src/styles.css` and `src/platform/platform.css`. The editor exports [portable backups](../AUTHORING.md) containing original image data. The [server](../STORAGE.md) can store those attachments on disk or in a private S3 bucket. `src/components/glass.css` retains the existing surface class name but now defines flat, opaque instrument controls. The scene menu and presentation chrome use the same neutral styling.
 
 ## Files
 

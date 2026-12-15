@@ -1,3 +1,5 @@
+import { SlideImage } from "./SlideImage";
+import type { Picture } from "./deck";
 import {
   useState,
   useMemo,
@@ -85,7 +87,9 @@ export function Model({
   slide,
   change,
   choose,
+  active = true,
 }: {
+  active?: boolean;
   slide: Slide;
   change?: Change;
   choose?: () => void;
@@ -106,6 +110,12 @@ export function Model({
   const data = useMemo(() => sampleExperiment(e, p), [e, p]);
   const { cursor, setCursor, running, setRunning, toggleCursor } =
     useGraphCursor();
+  useLayoutEffect(() => {
+    if (!active) {
+      setEvolving(false);
+      setRunning(false);
+    }
+  }, [active, setEvolving, setRunning]);
   const point = data[Math.round((data.length - 1) * cursor)];
   const set = (parameters: Parameters) => {
     setRunning(false);
@@ -414,25 +424,93 @@ function Equation({
   label: string;
 }) {
   const invalid = useMemo(() => !validFormula(value), [value]);
+  const [height, setHeight] = useState<number>();
+  const [original, edit] = useState<string>();
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (original !== undefined) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.setSelectionRange(original.length, original.length);
+    }
+  }, [original]);
+  if (!change)
+    return (
+      <div className="equation-area">
+        <MathBlock value={value} />
+      </div>
+    );
+  function begin(node: HTMLElement) {
+    setHeight(node.offsetHeight);
+    edit(value);
+  }
+  const caption = "Изменить формулу" + label.slice("Формула".length);
   return (
     <div className="equation-area">
-      {value && !invalid && <MathBlock value={value} />}
-      {invalid && (
-        <p className="slide-error" role="status">
-          Проверьте формулу LaTeX
-        </p>
-      )}
-      {change && (
-        <div className="equation-input">
-          <Icon name="formula" />
-          <input
-            aria-label={label}
-            aria-invalid={invalid}
-            placeholder="LaTeX"
-            maxLength={1000}
-            value={value}
-            onChange={(ev) => change(ev.target.value)}
-          />
+      {original === undefined ? (
+        <div
+          className="equation-preview"
+          role="button"
+          aria-label={caption}
+          title="Редактировать LaTeX"
+          tabIndex={0}
+          onClick={(e) => begin(e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              begin(e.currentTarget);
+            }
+          }}
+        >
+          {value.trim() && !invalid ? (
+            <MathBlock value={value} />
+          ) : (
+            <span className={invalid ? "slide-error" : ""}>
+              <Icon name="formula" />
+              {invalid ? "Проверьте формулу LaTeX" : "Введите формулу"}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="equation-input" style={{ minHeight: height }}>
+          <label>
+            <span>LaTeX</span>
+            <input
+              ref={input}
+              aria-label={label}
+              aria-invalid={invalid}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              placeholder="E = mc^2"
+              maxLength={1000}
+              value={value}
+              onChange={(ev) => change(ev.target.value)}
+              onBlur={() => edit(undefined)}
+              onKeyDown={(e) => {
+                if (
+                  e.nativeEvent.isComposing ||
+                  (e.key !== "Enter" && e.key !== "Escape")
+                )
+                  return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.key === "Escape" && value !== original) change(original);
+                const area = e.currentTarget.closest(".equation-area");
+                edit(undefined);
+                requestAnimationFrame(() =>
+                  area
+                    ?.querySelector<HTMLElement>(".equation-preview")
+                    ?.focus({ preventScroll: true }),
+                );
+              }}
+            />
+          </label>
+          {invalid && (
+            <span className="slide-error" role="status">
+              Проверьте формулу LaTeX
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -444,6 +522,7 @@ export function Canvas({
   change,
   children,
   choose,
+  editImage,
   showFormula = false,
   hideFormula,
 }: {
@@ -451,6 +530,7 @@ export function Canvas({
   change?: Change;
   children?: ReactNode;
   choose?: () => void;
+  editImage?: (item: Picture) => void;
   showFormula?: boolean;
   hideFormula?: () => void;
 }) {
@@ -534,6 +614,7 @@ export function Canvas({
       name: "Формула",
       node: (
         <Equation
+          key={s.id}
           label="Формула"
           value={s.formula || ""}
           change={change ? (formula) => change({ formula }) : undefined}
@@ -557,13 +638,29 @@ export function Canvas({
           })
       : undefined;
     const name =
-      (item.kind === "formula" ? "Формула" : "Текст") + " · блок " + (i + 1);
+      (item.kind === "image"
+        ? "Изображение"
+        : item.kind === "formula"
+          ? "Формула"
+          : "Текст") +
+      " · блок " +
+      (i + 1);
     blocks.push({
       id: "extra-" + item.id,
       name,
       node:
-        item.kind === "formula" ? (
-          <Equation label={name} value={item.value} change={update} />
+        item.kind === "image" ? (
+          <SlideImage
+            picture={item}
+            edit={editImage ? () => editImage(item) : undefined}
+          />
+        ) : item.kind === "formula" ? (
+          <Equation
+            key={s.id}
+            label={name}
+            value={item.value}
+            change={update}
+          />
         ) : (
           <TextBlock
             label={name}
@@ -599,7 +696,12 @@ export function Canvas({
           <div className="slide-choices">
             {s.options!.map((option, i) => (
               <div className="slide-choice" key={i}>
-                <InlineMath text={option} />
+                <span className="choice-mark" aria-hidden="true">
+                  {String.fromCharCode(65 + i)}
+                </span>
+                <span>
+                  <InlineMath text={option} />
+                </span>
               </div>
             ))}
           </div>

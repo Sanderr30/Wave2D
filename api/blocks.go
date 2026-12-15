@@ -13,6 +13,7 @@ type blockBox struct {
 	H int `json:"h,omitempty"`
 }
 type slideExtra struct {
+	Alt   string `json:"alt,omitempty"`
 	ID    string `json:"id"`
 	Kind  string `json:"kind"`
 	Value string `json:"value"`
@@ -42,8 +43,11 @@ func (s *slideStore) checkBlocks(p slide, complete bool) string {
 	keys := map[string]bool{"title": !p.NoTitle, "text": !p.NoText, "formula": true, "visual": p.Visual != "", "model": p.Experiment != "", "answers": p.Kind == "question"}
 	for _, e := range p.Extras {
 		k := "extra-" + e.ID
-		if !slideID.MatchString(e.ID) || keys[k] || (e.Kind != "text" && e.Kind != "formula") {
+		if !slideID.MatchString(e.ID) || keys[k] || (e.Kind != "text" && e.Kind != "formula" && e.Kind != "image") {
 			return "Проверьте тип и номер блока."
+		}
+		if e.Kind == "image" && (!imageKey.MatchString(e.Value) || utf8.RuneCountInString(e.Alt) > 300) || e.Kind != "image" && e.Alt != "" {
+			return "Проверьте изображение и его описание."
 		}
 		if n := utf8.RuneCountInString(e.Value); n > 2000 || e.Kind == "formula" && n > 1000 {
 			return "Слишком длинный блок."

@@ -1,6 +1,7 @@
 import { reloadTest } from "../tests/reloadTest";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { gif } from "../tests/imageFixtures";
 const btn = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const step = (page: Page, id: number) =>
@@ -21,6 +22,23 @@ for (const mode of ["each", "end"])
       );
       expect(template.ok()).toBe(true);
       const id = randomUUID();
+      const deck = await template.json();
+      const upload = await request.post("./api/slides/media/upload", {
+        headers: { ...headers, "Content-Type": "application/octet-stream" },
+        data: gif,
+      });
+      expect(upload.ok()).toBe(true);
+      const imageID = (await upload.json()).id;
+      expect(imageID).toMatch(/^[a-f0-9]{64}$/);
+      const alt = "Оси поляризаторов";
+      deck.slides[2].extras = [
+        { id: "axes", kind: "image", value: imageID, alt },
+      ];
+      const illustration = page.getByRole("img", { name: alt, exact: true });
+      const fetches: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().endsWith("/media/read")) fetches.push(r.url());
+      });
       const result = await request.put("./api/slides/editor/" + id, {
         headers,
         data: {
@@ -28,7 +46,7 @@ for (const mode of ["each", "end"])
           mutation: randomUUID(),
           mode: "publish",
           deck: {
-            ...(await template.json()),
+            ...deck,
             title: "Поляризаторы " + id.slice(0, 8),
             feedback: mode,
           },
@@ -45,7 +63,15 @@ for (const mode of ["each", "end"])
             : "Разбор в конце теста",
         ),
       ).toBeVisible();
+      expect(fetches).toHaveLength(0);
+      const start = page.waitForResponse((r) => r.url().endsWith("/start"));
       await btn(page, "Начать тест").click();
+      const { token } = await (await start).json();
+      expect(token).toBeTruthy();
+      const readImage = () =>
+        request.post("./api/slides/media/read", {
+          data: { deck: id, id: imageID, token },
+        });
       const select = page.getByRole("combobox", {
         name: "Когда показывать разбор",
       });
@@ -56,7 +82,12 @@ for (const mode of ["each", "end"])
       await expect(last.locator(".studio-thumb")).toBeVisible();
       await expect(last.locator(".jump-caption")).toContainText("3");
       await expect(last.locator(".jump-caption")).toBeVisible();
+      expect(fetches).toHaveLength(0);
+      expect((await readImage()).status()).toBe(404);
       await last.click();
+      await expect(illustration).toBeVisible();
+      await expect(illustration).toHaveJSProperty("naturalWidth", 24);
+      expect(await (await readImage()).body()).toEqual(gif);
       await page.getByRole("radio", { name: "Ноль", exact: true }).check();
       if (mode === "each") await btn(page, "Проверить ответ").click();
       if (mode === "end") {
@@ -68,6 +99,7 @@ for (const mode of ["each", "end"])
         await expect(page.locator(".test-results")).toHaveCount(0);
         await reloadTest(page);
         await step(page, 2);
+        await expect(illustration).toBeVisible();
         await expect(page.locator(".test-results")).toHaveCount(0);
         await expect(
           page.getByRole("radio", { name: "Ноль", exact: true }),
@@ -98,6 +130,7 @@ for (const mode of ["each", "end"])
       await reloadTest(page);
       await expect(page.locator(".review-row.right")).toHaveCount(3);
       await page.locator(".review-row").last().click();
+      await expect(illustration).toBeVisible();
       await step(page, 2);
       await expect(
         page.getByRole("radio", { name: "Ноль", exact: true }),
@@ -106,5 +139,6 @@ for (const mode of ["each", "end"])
       await btn(page, "Пройти ещё раз").click();
       await step(page, 0);
       await expect(page.locator("input:checked,.slide-result")).toHaveCount(0);
+      await expect(illustration).toHaveCount(0);
     },
   );

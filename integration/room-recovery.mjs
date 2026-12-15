@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { gif } from "../web/tests/imageFixtures.ts";
+import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -113,8 +114,45 @@ async function send(
   assert.match(response.headers.get("cache-control"), /no-store/);
   return response.json();
 }
+const mediaId = createHash("sha256").update(gif).digest("hex");
+async function media(session, data, status) {
+  const upload = !data;
+  const response = await gateway(
+    new Request(base + "api/slides/media/" + (upload ? "upload" : "read"), {
+      method: "POST",
+      headers: {
+        Cookie: session,
+        Origin: site,
+        "Content-Type": upload
+          ? "application/octet-stream"
+          : "application/json",
+      },
+      body: upload ? gif : JSON.stringify({ id: mediaId, ...data }),
+    }),
+  );
+  assert.equal(response.status, status);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  if (status === 200 && !upload) {
+    assert.equal(response.headers.get("content-type"), "image/gif");
+    assert.equal(
+      response.headers.get("cross-origin-resource-policy"),
+      "same-origin",
+    );
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), gif);
+  } else if (status === 200) assert.equal((await response.json()).id, mediaId);
+  else await response.body?.cancel();
+}
 try {
   await start();
+  await media("guest", null, 403);
+  await media("learner", null, 403);
+  await media("teacher", null, 200);
+  await media("teacher", {}, 200);
+  await media("learner", {}, 404);
+  assert.deepEqual(
+    await send("teacher", "slides/media/check", { body: { ids: [mediaId] } }),
+    { missing: [], bytes: gif.length },
+  );
   const health = await fetch(upstream + "health");
   assert.equal(health.status, 200);
   assert.equal((await health.text()).trim(), "ok");
@@ -131,6 +169,9 @@ try {
         options: ["Период × 2", "Период × 4"],
         correct: 0,
         explanation: "Корень из массы",
+        extras: [
+          { id: "anim", kind: "image", value: mediaId, alt: "Два кадра" },
+        ],
       },
     ],
   };
@@ -159,6 +200,10 @@ try {
     status: 201,
   });
   const seat = student.participantToken;
+  const scoped = { room: made.code, token: seat };
+  await media("learner", scoped, 200);
+  await media("other", scoped, 404);
+  await media("learner", { room: made.code }, 404);
   await send("learner", path + "/answer", {
     token: seat,
     body: { choice: 1, round: 1 },
@@ -171,6 +216,7 @@ try {
   });
   assert.ok(back.participantToken === seat);
   assert.equal(back.room.ownChoice, 1);
+  await media("learner", scoped, 200);
   await send("other", path + "/join", { body: join, status: 403 });
   await send("other", path + "/answer", {
     token: seat,
@@ -202,7 +248,7 @@ try {
   assert.ok(!JSON.stringify(exportData).includes(secret));
   assert.ok(!JSON.stringify(exportData).includes(seat));
   console.log(
-    "OK: 3 abrupt restarts, QR, ticket, verified test identities, final choice and private export",
+    "OK: 3 abrupt restarts, QR, GIF, ticket, verified test identities, final choice and private export",
   );
 } finally {
   await crash();

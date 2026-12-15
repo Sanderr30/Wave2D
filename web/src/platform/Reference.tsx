@@ -174,7 +174,7 @@ function useMaterials(query: string) {
             ),
             title: d.title,
             label: d.kind === "test" ? "Тест" : "Лекция",
-            icon: d.kind === "test" ? "check" : "play",
+            icon: d.kind === "test" ? "quiz" : "play",
           })),
         ...quizzes
           .filter((q) => visibleTest("practice/" + q.id))
@@ -185,7 +185,7 @@ function useMaterials(query: string) {
             ),
             title: q.title,
             label: "Тест",
-            icon: "check",
+            icon: "quiz",
           })),
         ...experiments.map((e) => ({
           href: "#lab/" + e.id,

@@ -23,14 +23,14 @@ export function drawWavePacket(layers: Layers, w: number, h: number, state: Visu
   }
   layers.fill.moveTo(density[0][0], densityBase)
   for (const point of density) layers.fill.lineTo(...point)
-  layers.fill.lineTo(density[density.length - 1][0], densityBase).closePath().fill({ color: colors.cyan, alpha: 0.07 })
-  path(layers.glow, re, colors.blue, 8, 0.04)
-  path(layers.lines, im, colors.cyan, 1.5, 0.6)
-  path(layers.lines, re, colors.blue, 2.4)
-  path(layers.lines, density, colors.cyan, 2.4)
+  layers.fill.lineTo(density[density.length - 1][0], densityBase).closePath().fill({ color: colors.comparison, alpha: 0.07 })
+  path(layers.glow, re, colors.trace, 8, 0.04)
+  path(layers.lines, im, colors.comparison, 1.5, 0.6)
+  path(layers.lines, re, colors.trace, 2.4)
+  path(layers.lines, density, colors.comparison, 2.4)
   // A shared center guide makes the relationship between the two plots visible.
   const centerX = mapX(measurementMomentum * time, w)
-  layers.details.moveTo(centerX, waveBase + 18).lineTo(centerX, densityBase - 12).stroke({ color: colors.cyan, alpha: 0.1, width: 1 })
+  layers.details.moveTo(centerX, waveBase + 18).lineTo(centerX, densityBase - 12).stroke({ color: colors.comparison, alpha: 0.1, width: 1 })
   layers.yLabel.text = getCopy().waveFormula
   layers.yLabel.position.set(w * 0.1, waveBase - Math.min(h * 0.15, 102))
   layers.yLabel.visible = true; layers.yLabel.style.fontSize = 20

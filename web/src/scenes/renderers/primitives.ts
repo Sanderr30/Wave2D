@@ -1,7 +1,7 @@
 import type { Graphics } from 'pixi.js'
 import type { Layers, Point } from '../types'
 
-export const colors = { blue: 0x93b5d0, cyan: 0x90bdb2, muted: 0x414141 }
+export const colors = { trace: 0xff729c, comparison: 0xa8cd77, muted: 0x454759 }
 export const mapX = (x: number, width: number) => width * (0.1 + (x + 6) / 12 * 0.8)
 
 export function path(g: Graphics, points: Point[], color: number, width = 2, alpha = 1) {

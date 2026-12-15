@@ -2,12 +2,14 @@ package main
 
 import (
 	"crypto/subtle"
+	"strconv"
 )
 
 const maxRounds = 200
 
 type participant struct {
 	Token  string
+	Demo   bool   `json:",omitempty"`
 	Client string `json:",omitempty"`
 	ISU    string `json:",omitempty"`
 	Ticket int    `json:",omitempty"`
@@ -53,10 +55,15 @@ func (r *room) closeRound() {
 	r.revealed = true
 }
 
+// Synthetic numbers are scoped to one immutable roster. They cannot be supplied
+// by the client, identify a real person or grant access to any other endpoint.
+func demoNumber(index int) string { return strconv.Itoa(900001 + index) }
+
 type resultMember struct {
-	Number int    `json:"number"`
-	ISU    string `json:"isu,omitempty"`
-	Ticket int    `json:"ticket,omitempty"`
+	DemoISU string `json:"demoIsu,omitempty"`
+	Number  int    `json:"number"`
+	ISU     string `json:"isu,omitempty"`
+	Ticket  int    `json:"ticket,omitempty"`
 }
 type resultRound struct {
 	Round   int      `json:"round"`
@@ -79,7 +86,10 @@ func (r *room) results(token string) (any, error) {
 	}
 	out := roomResults{make([]resultMember, len(r.people)), make([]resultRound, len(r.history))}
 	for i, p := range r.people {
-		out.People[i] = resultMember{i + 1, p.ISU, p.Ticket}
+		out.People[i] = resultMember{Number: i + 1, ISU: p.ISU, Ticket: p.Ticket}
+		if p.Demo {
+			out.People[i].DemoISU = demoNumber(i)
+		}
 	}
 	for i, round := range r.history {
 		q := r.questions[round.QuestionID]

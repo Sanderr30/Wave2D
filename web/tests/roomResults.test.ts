@@ -33,9 +33,36 @@ test("report quotes multiline fields, neutralizes spreadsheet formulas and prese
   assert.equal(lines.length, 6);
   assert.equal(
     lines[1],
-    '"1";"123456";"2";"1";"\'=1+1; ""слово"" строка";"A";"\' +1";"\'-2";"Неверно"',
+    '"1";"123456";"2";"1";"\'=1+1; ""слово"" строка";"A";"\' +1";"\'-2";"Неверно";"ITMO ID"',
   );
-  assert.match(lines[2], /"Нет ответа"$/);
-  assert.match(lines[3], /^"2";"";"";"2";"Угол";"A";"30°";"30°";"Верно"$/);
+  assert.match(lines[2], /"Нет ответа";"ITMO ID"$/);
+  assert.match(
+    lines[3],
+    /^"2";"";"";"2";"Угол";"A";"30°";"30°";"Верно";"Гость"$/,
+  );
   assert.match(lines[4], /"'@name";"A";"'＝2"/);
+});
+
+test("demo numbers appear in the ISU column with an explicit source", () => {
+  const rows = resultsCSV({
+    people: [
+      { number: 1, demoIsu: "900001" },
+      { number: 2, isu: "567890" },
+      { number: 3, ticket: 1 },
+    ],
+    rounds: [
+      {
+        round: 1,
+        prompt: "T",
+        options: ["a", "b"],
+        correct: 1,
+        answers: [0, 1, null],
+      },
+    ],
+  })
+    .trim()
+    .split("\r\n");
+  assert.match(rows[1], /^"1";"900001";.*;"Демо"$/);
+  assert.match(rows[2], /^"2";"567890";.*;"ITMO ID"$/);
+  assert.match(rows[3], /^"3";"";"1";.*;"Гость"$/);
 });

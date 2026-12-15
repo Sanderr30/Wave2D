@@ -209,7 +209,7 @@ export function Plot({
               x2={x(position)}
               y1="35"
               y2="280"
-              stroke="#e7b76b"
+              stroke="#ffa443"
               strokeWidth="2"
               strokeDasharray="5 4"
             />
@@ -217,7 +217,7 @@ export function Plot({
               x={x(position)}
               y="29"
               textAnchor="middle"
-              style={{ fill: "#e7b76b" }}
+              style={{ fill: "#ffa443" }}
             >
               {markers.length === 1 ? "⟨x⟩" : index ? "+xₜ" : "−xₜ"}
             </text>
@@ -318,19 +318,19 @@ export function MiniScene({
         role="img"
         aria-label="Сфера Блоха и вероятности измерения вдоль оси X"
       >
-        <g fill="none" stroke="#847f9f">
-          <circle cx="136" cy="86" r="56" fill="#262438" />
+        <g fill="none" stroke="#9698aa">
+          <circle cx="136" cy="86" r="56" fill="#1b1c2a" />
           <ellipse cx="136" cy="86" rx="56" ry="15.68" strokeDasharray="4 3" />
           <path d="M66 86h140M136 17v139" />
         </g>
         <path
           d={"M136 86 L" + u + " " + v}
-          stroke="#76e2cb"
+          stroke="#a8cd77"
           strokeWidth="3"
           strokeDasharray={0.96 * y - 0.28 * z > 0 ? "4 3" : undefined}
         />
-        <circle cx={u} cy={v} r="5" fill="#76e2cb" />
-        <g fill="#c5c2df" fontSize="16">
+        <circle cx={u} cy={v} r="5" fill="#a8cd77" />
+        <g fill="#c4c6d3" fontSize="16">
           <text x="144" y="21">
             +Z
           </text>
@@ -350,14 +350,14 @@ export function MiniScene({
             P(−) = {number(1 - point[1])}
           </text>
         </g>
-        <rect x="290" y="65" width="172" height="22" rx="2" fill="#b09bff" />
+        <rect x="290" y="65" width="172" height="22" rx="2" fill="#ff729c" />
         <rect
           x="290"
           y="65"
           width={172 * point[1]}
           height="22"
           rx="2"
-          fill="#76e2cb"
+          fill="#a8cd77"
         />
       </svg>
     );
@@ -410,7 +410,7 @@ export function MiniScene({
             x2={150 + 24 * Math.sin((angle * Math.PI) / 180)}
             y1={85 - 52 * Math.cos((angle * Math.PI) / 180)}
             y2={85 + 52 * Math.cos((angle * Math.PI) / 180)}
-            stroke="#a9a0b7"
+            stroke="#9698aa"
             opacity={(1 - p.degree) * 0.6}
           />
         ))}
@@ -422,7 +422,7 @@ export function MiniScene({
           stroke="#a8cd77"
           strokeWidth="3"
         />
-        <path d="M183 85 H315" stroke="#b5aaff" strokeWidth="6" />
+        <path d="M183 85 H315" stroke="#ff729c" strokeWidth="6" />
         <path
           d="M385 85 H460"
           stroke="#a8cd77"
@@ -457,7 +457,7 @@ export function MiniScene({
             (_, i) =>
               `${i ? "L" : "M"}${70 + ((x - 90) * i) / 17},${i === 0 || i === 17 ? 60 : i % 2 ? 40 : 80}`,
           ).join(" ")}
-          stroke="#a99cff"
+          stroke="#ff729c"
           strokeWidth="2"
           fill="none"
         />
@@ -467,8 +467,8 @@ export function MiniScene({
           width="40"
           height="44"
           rx="6"
-          fill="#252333"
-          stroke="#ada0ff"
+          fill="#1b1c2a"
+          stroke="#ff729c"
         />
         <text x="490" y="110" textAnchor="end">
           t = {number(point[0])} с · m = {p.mass} кг

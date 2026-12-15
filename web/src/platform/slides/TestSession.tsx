@@ -1,3 +1,5 @@
+import { Mark } from "../Mark";
+import { MediaScope } from "./SlideImage";
 import { Feedback } from "../Notices";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { AccountButton } from "../HostTools";
@@ -144,7 +146,7 @@ export function TestSession({
             ))}
           </div>
           <div className="test-kicker">
-            <Icon name="check" />
+            <Mark name="quiz" />
             Тест · {questionCount(count)}
           </div>
           <h1>{title}</h1>
@@ -242,15 +244,17 @@ function RunningTest({
     }
   }
   return (
-    <Show
-      deck={deck}
-      session={token}
-      test={{ source, open, seen, error, restart, expired }}
-      close={() => {
-        location.hash = back.href;
-      }}
-      exitLabel={back.label}
-      tools={tools}
-    />
+    <MediaScope.Provider value={{ deck: source.id, token }}>
+      <Show
+        deck={deck}
+        session={token}
+        test={{ source, open, seen, error, restart, expired }}
+        close={() => {
+          location.hash = back.href;
+        }}
+        exitLabel={back.label}
+        tools={tools}
+      />
+    </MediaScope.Provider>
   );
 }

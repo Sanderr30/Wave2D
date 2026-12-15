@@ -11,14 +11,14 @@
 .visual-caption { position: absolute; bottom: 175px; width: 100%; display: flex; justify-content: center; align-items: center; gap: 9px; font-size: 12px; color: #9d9d9d; pointer-events: none; }
 .scene-1 .visual-caption, .scene-3 .visual-caption { bottom: 135px; }
 .legend-key { width: 18px; height: 2px; display: inline-block; }
-.legend-bin { width: 12px; height: 9px; background: #90bdb254; display: inline-block; border: 1px solid #90bdb27f; }
-.legend-key.blue { background: #93b5d0; }
-.legend-key.cyan { background: #90bdb2; margin-left: 14px; }
+.legend-bin { width: 12px; height: 9px; background: #a8cd7754; display: inline-block; border: 1px solid #a8cd777f; }
+.legend-key.blue { background: #ff729c; }
+.legend-key.cyan { background: #a8cd77; margin-left: 14px; }
 .legend-key:first-child { margin-left: 0; }
 .evolution-hint { position: absolute; bottom: 104px; left: 0; right: 0; margin: 0; color: #8b8b8b; font-size: 11px; text-align: center; pointer-events: none; }
 .potential-legend { bottom: 205px; font-size: 11px; flex-wrap: wrap; padding: 0 20px; }
 .potential-legend-item { display: inline-flex; align-items: center; gap: 9px; }
-.legend-bin.potential { background: #c4b18bb8; border-color: #c4b18b80; }
+.legend-bin.potential { background: #ffa443b8; border-color: #ffa44380; }
 @keyframes title-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 900px) { .schrodinger-equation { top: 85px; padding: 0; border: 0; font-size: 20px; } .scene-3 h1 { max-width: 100%; } }
 @media (max-width: 600px) {
@@ -45,4 +45,4 @@
   .potential-legend { bottom: 155px; }
 }
 
-.legend-key.blue { background: #93b5d0; }.legend-key.cyan { background: #90bdb2; }.legend-bin { background: #90bdb252; border-color: #90bdb240; }.legend-bin.potential { background: #c4b18bb8; border-color: #c4b18b80; }
+.legend-key.blue { background: #ff729c; }.legend-key.cyan { background: #a8cd77; }.legend-bin { background: #a8cd7752; border-color: #a8cd7740; }.legend-bin.potential { background: #ffa443b8; border-color: #ffa44380; }

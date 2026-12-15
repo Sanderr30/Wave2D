@@ -37,6 +37,7 @@ type roomSnapshot struct {
 	Expires                   time.Time
 	Sequence, Round           int
 	Revealed                  bool
+	DemoLogin                 bool `json:",omitempty"`
 	Poll                      *savedPoll
 	People                    []participant
 	Choices                   []*int
@@ -53,7 +54,7 @@ func (s *classroom) saveRoom(r *room) error {
 	data := roomSnapshot{
 		Version: 1, Code: r.code, TeacherToken: r.teacherToken, Owner: r.owner, RequestID: r.requestID, Fingerprint: r.fingerprint,
 		ModelID: r.modelID, QuestionID: r.questionID, Questions: make(map[string]savedQuestion, len(r.questions)),
-		Parameters: r.parameters, Expires: r.expires, Sequence: r.sequence, Round: r.round, Revealed: r.revealed,
+		Parameters: r.parameters, Expires: r.expires, Sequence: r.sequence, Round: r.round, Revealed: r.revealed, DemoLogin: r.demoLogin,
 		People: r.people, Choices: r.answers(), History: r.history,
 	}
 	if p := r.poll; p != nil {
@@ -209,7 +210,7 @@ func (s *classroom) restoreRooms(dir string) error {
 func (s *classroom) restoreRoom(d roomSnapshot, code string) error {
 	if d.Code != code || !bearer.MatchString("Bearer "+d.TeacherToken) ||
 		d.Round < 1 || d.Round > maxRounds || d.Sequence < 0 || len(d.People) > s.maxMembers ||
-		len(d.People) != len(d.Choices) || d.Owner != "" && !isuNumber.MatchString(d.Owner) ||
+		d.DemoLogin && d.Owner != "" || len(d.People) != len(d.Choices) || d.Owner != "" && !isuNumber.MatchString(d.Owner) ||
 		d.RequestID != "" && (!clientKey.MatchString(d.RequestID) || d.Fingerprint == "" || s.creations[d.RequestID].code != "") {
 		return errInvalidRoom
 	}
@@ -220,7 +221,7 @@ func (s *classroom) restoreRoom(d roomSnapshot, code string) error {
 	if len(d.History) != expected || d.Revealed && d.History[expected-1].QuestionID != d.QuestionID {
 		return errInvalidRoom
 	}
-	r := &room{code: code, teacherToken: d.TeacherToken, owner: d.Owner, requestID: d.RequestID, fingerprint: d.Fingerprint,
+	r := &room{code: code, teacherToken: d.TeacherToken, owner: d.Owner, demoLogin: d.DemoLogin, requestID: d.RequestID, fingerprint: d.Fingerprint,
 		modelID: d.ModelID, questionID: d.QuestionID, questions: make(map[string]question),
 		parameters: d.Parameters, expires: d.Expires, round: d.Round, sequence: d.Sequence, revealed: d.Revealed,
 		people: d.People, history: d.History, joinKeys: make(map[string]string), participants: make(map[string]*int),
@@ -281,10 +282,10 @@ func (s *classroom) restoreRoom(d roomSnapshot, code string) error {
 			return errInvalidRoom
 		}
 		if d.Owner != "" {
-			if !isuNumber.MatchString(p.ISU) || p.Client != "" {
+			if p.Demo || !isuNumber.MatchString(p.ISU) || p.Client != "" {
 				return errInvalidRoom
 			}
-		} else if p.ISU != "" || !clientKey.MatchString(p.Client) {
+		} else if p.ISU != "" || !clientKey.MatchString(p.Client) || d.DemoLogin && !p.Demo {
 			return errInvalidRoom
 		}
 		if r.poll != nil && len(r.poll.codes) > 0 {

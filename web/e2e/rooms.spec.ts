@@ -48,6 +48,31 @@ async function useSeparateAPI(page: Page) {
   );
 }
 
+test("room capacity notice keeps the projector on the same slide for retry", async ({
+  page,
+}) => {
+  const message = "Все комнаты заняты. Повторите через 2 мин.";
+  await page.route(
+    "**/api/classroom/rooms",
+    (route) => route.fulfill({ status: 429, json: { error: message } }),
+    { times: 1 },
+  );
+  await page.goto("/" + audienceRoute(12));
+  const open = page.getByRole("button", { name: openPrompt, exact: true });
+  await expect(open).toBeVisible();
+  const url = page.url();
+  await open.click();
+  const notice = page.getByText(message);
+  await expect(notice).toBeVisible();
+  await expect(page).toHaveURL(url);
+  await expect(open).toBeEnabled();
+  await open.click();
+  await expect(
+    page.getByRole("link", { name: "Ссылка для участников" }),
+  ).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
 test("one launch action opens a normal presentation without starting a room", async ({
   page,
 }) => {
@@ -113,7 +138,7 @@ test("teacher starts a room inside the lecture, gets a public QR and reopens the
   await expect(qr).toBeVisible();
   await expect
     .poll(() => qr.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBe(352);
+    .toBe(704);
   await page.getByRole("button", { name: "Назад", exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Далее", exact: true }).click();

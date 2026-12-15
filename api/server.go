@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/netip"
 	"regexp"
@@ -73,6 +74,7 @@ type room struct {
 	poll                                    *slidePoll
 	questions                               map[string]question
 	owner, requestID, fingerprint           string
+	demoLogin                               bool
 	people                                  []participant
 	history                                 []closedRound
 	pending                                 *roomBatch
@@ -239,7 +241,19 @@ func (s *classroom) view(r *room, token string) map[string]any {
 	if r.owner != "" {
 		out["identified"] = true
 	}
+	if r.demoLogin {
+		out["demoLogin"] = true
+	}
 	if joined {
+		// Only the participant sees their own demonstration number.
+		for i, person := range r.people {
+			if person.Token == token {
+				if person.Demo {
+					out["demoIsu"] = demoNumber(i)
+				}
+				break
+			}
+		}
 		out["ownChoice"] = choice
 		if r.revealed && choice != nil {
 			out["isCorrect"] = *choice == q.Correct
@@ -258,7 +272,7 @@ func (s *classroom) view(r *room, token string) map[string]any {
 	}
 	// Ticketed and identified rooms must validate the join before disclosing
 	// even the current problem. Closing a poll also ends public invitations.
-	if !teacher && !joined && (r.owner != "" || r.poll != nil && len(r.poll.codes) > 0 || r.revealed) {
+	if !teacher && !joined && (r.owner != "" || r.demoLogin || r.poll != nil && len(r.poll.codes) > 0 || r.revealed) {
 		out["question"] = question{Options: []string{}}
 		out["parameters"] = map[string]float64{}
 		return out
@@ -298,7 +312,7 @@ func (s *classroom) create(in command, peer string, now time.Time, poll *slidePo
 		attempts = attempts[1:]
 	}
 	if len(attempts) >= 10 || (len(attempts) == 0 && len(s.creators) >= 2048) {
-		return nil, apiError{429, "Слишком частое создание комнат."}
+		return nil, apiError{429, "Слишком много новых комнат. Повторите через минуту."}
 	}
 	s.creators[peer] = append(attempts, now)
 	m, ok := s.models[in.ModelID]
@@ -328,6 +342,9 @@ func (s *classroom) create(in command, peer string, now time.Time, poll *slidePo
 			return nil, apiError{400, "Некорректный идентификатор запроса."}
 		}
 		fields := []any{in.ModelID, in.QuestionID, params, owner}
+		if in.identity.demoLogin {
+			fields = append(fields, "demo-login")
+		}
 		if poll != nil {
 			fields = append(fields, poll.id, poll.revision, poll.digest, len(poll.codes))
 		}
@@ -344,14 +361,21 @@ func (s *classroom) create(in command, peer string, now time.Time, poll *slidePo
 		}
 	}
 	if len(s.rooms) >= s.maxRooms {
-		return nil, apiError{429, "Слишком много активных комнат. Попробуйте позже."}
+		var first time.Time
+		for _, room := range s.rooms {
+			if first.IsZero() || room.expires.Before(first) {
+				first = room.expires
+			}
+		}
+		minutes := max(1, int(math.Ceil(first.Sub(now).Minutes())))
+		return nil, apiError{429, fmt.Sprintf("Все комнаты заняты. Повторите через %d мин.", minutes)}
 	}
 	code := strings.ToUpper(randomHex(3))
 	for s.rooms[code] != nil {
 		code = strings.ToUpper(randomHex(3))
 	}
 	r := &room{
-		poll: poll, owner: owner, questions: m.questions,
+		poll: poll, owner: owner, demoLogin: in.identity.demoLogin, questions: m.questions,
 		code: code, teacherToken: randomHex(32), modelID: in.ModelID, questionID: in.QuestionID,
 		parameters: params, expires: now.Add(s.ttl), round: 1,
 		participants: make(map[string]*int), joinKeys: make(map[string]string),
@@ -385,6 +409,8 @@ func (s *classroom) update(r *room, action, token string, in command) (any, erro
 			}
 			person.ISU = in.identity.isu
 			person.Client = ""
+		} else {
+			person.Demo = r.demoLogin || in.identity.demo
 		}
 		key := person.joinKey()
 		p := r.joinKeys[key]

@@ -17,5 +17,6 @@ https://{$WAVE2D_DOMAIN} {
 		header_up -X-Wave2D-Role
 		header_up -X-Wave2D-Local
 		header_up -X-Wave2D-Demo
+		header_up -X-Wave2D-Audience-Demo
 	}
 }

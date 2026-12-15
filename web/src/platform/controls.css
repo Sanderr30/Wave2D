@@ -1,49 +1,87 @@
-/* Instrument controls are set in Plex Mono. Keep the text of the lessons,
-   slide content, math and longer option labels in their own typefaces. */
+/* Keep prose and actions proportional. Use fixed-width digits for readings,
+   identifiers and the compact labels around the working area. */
 .platform
   :is(
-    .platform-brand strong,
-    .breadcrumbs,
     .material-number,
-    .course-tabs,
-    .studio-brand,
     .studio-state,
-    .studio-link,
-    .studio-btn,
-    .studio-tool-group,
-    .slide-control,
-    .catalog-switch,
-    .text-button,
-    .button,
-    .sidebar nav,
-    .course-tile > span,
-    .course-tile p,
-    .plot-tools,
     .point-reading,
-    .room-status,
-    .room-button,
     .room-code,
-    .parameter output
+    .parameter output,
+    .course-tile p,
+    .plot-tools output,
+    .breadcrumbs,
+    .workshop-readings strong,
+    .plot-wrap text
   ) {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.platform .platform-brand strong {
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.5px;
+.platform
+  :is(
+    .sidebar nav,
+    .studio-brand,
+    .studio-btn,
+    .studio-link,
+    .studio-icon-btn,
+    .button,
+    .room-button,
+    .course-tabs,
+    .text-button,
+    .slide-control,
+    .studio-tool-group,
+    .studio-dialog,
+    .studio-dialog > header
+  ) {
+  font-family: var(--sans);
 }
+.platform
+  :is(
+    .sidebar nav,
+    .studio-btn,
+    .studio-link,
+    .button,
+    .room-button,
+    .course-tabs,
+    .text-button,
+    .slide-control
+  ) {
+  font-weight: 500;
+}
+.platform .studio-brand,
+.platform .platform-brand strong {
+  font-weight: 680;
+  font-size: 19px;
+  letter-spacing: -0.75px;
+}
+.platform :is(.mark, .studio-icon) {
+  stroke-width: 1.8;
+}
+.platform
+  :is(
+    .button,
+    .studio-btn,
+    .studio-icon-btn,
+    .icon-btn,
+    .sidebar nav a,
+    .wave-popup :is(button, a)
+  ) {
+  transition:
+    color 0.14s,
+    background-color 0.14s,
+    border-color 0.14s;
+}
+
 .platform .brand-emblem {
   background: var(--control);
   color: var(--accent);
   border-color: var(--edge);
-  border-radius: 5px;
+  border-radius: 8px;
 }
 .platform .sidebar {
   background: var(--surface);
 }
 .platform .sidebar nav a {
-  font-size: 13px;
+  font-size: 14px;
   border: 1px solid transparent;
   padding-block: 10px;
 }
@@ -77,25 +115,23 @@
     .studio-icon-btn,
     .studio-link,
     .wave-popup,
-    .studio-dialog,
     .account-popup :is(button, a),
     .reference-search,
     .catalog-switch button,
     .catalog-switch a
   ) {
-  border-radius: 5px;
+  border-radius: 8px;
 }
 .platform :is(.button, .studio-btn, .studio-link) {
-  letter-spacing: -0.25px;
+  letter-spacing: -0.12px;
 }
 .platform :is(.button, .studio-btn) {
-  font-size: 13px;
+  font-size: 14px;
 }
 .platform .studio-state {
   font-size: 12px;
 }
-.platform
-  :is(.studio-bar, .slide-control, .slide-rail, .wave-popup, .studio-dialog) {
+.platform :is(.studio-bar, .slide-control, .slide-rail, .wave-popup) {
   background: var(--surface);
 }
 .platform .studio-state svg {
@@ -107,7 +143,7 @@
 .platform .studio-insert button:nth-child(3) svg {
   color: #ffb043;
 }
-.platform .studio-insert button:nth-child(4) svg {
+.platform .studio-insert button:nth-child(5) svg {
   color: #e584f4;
 }
 .platform .studio-bar .studio-btn:not(.primary),
@@ -171,7 +207,7 @@
   font-family: var(--mono);
 }
 .platform .catalog-switch :is(a, button) {
-  font: 500 13px/1.5 var(--mono);
+  font: 520 14px/1.5 var(--sans);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -223,9 +259,80 @@
   padding: 4px 8px;
   box-sizing: border-box;
 }
-.platform input[type="range"] {
+:is(.platform, .presentation) input[type="range"] {
+  --track: #3a3b4c;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  min-height: 18px;
+  border: none;
+  border-radius: 5px;
+  padding: 0;
   accent-color: var(--accent);
 }
+:is(.platform, .presentation)
+  input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--track);
+  border-radius: 4px;
+}
+:is(.platform, .presentation) input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: var(--track);
+  border-radius: 4px;
+}
+:is(.platform, .presentation) input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  background: var(--accent);
+  border: 2px solid #17141e;
+  box-shadow: 0 0 0 1px var(--accent);
+  border-radius: 50%;
+}
+:is(.platform, .presentation) input[type="range"]::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border: 2px solid #17141e;
+  box-shadow: 0 0 0 1px var(--accent);
+  border-radius: 50%;
+}
+:is(.platform, .presentation) input[type="range"]:enabled:hover {
+  --track: #525568;
+}
+:is(.platform, .presentation) input[type="range"]:active {
+  --accent: var(--action);
+}
+:is(.platform, .presentation) input[type="range"]:disabled {
+  opacity: 0.5;
+}
+.platform .parameter output {
+  font-size: 0.92em;
+}
+.platform :is(.range-ends, .parameter small) {
+  color: var(--muted);
+}
+.platform :is(.experiment-settings, .workshop-settings) .parameter {
+  gap: 5px;
+}
+.platform .preset {
+  font: 500 12px/1.3 var(--sans) !important;
+  color: var(--ink);
+  border-color: var(--edge);
+  border-radius: 6px;
+}
+.platform .preset:hover {
+  color: var(--accent-light);
+  border-color: var(--tint-border);
+}
+@media (forced-colors: active) {
+  :is(.platform, .presentation) input[type="range"] {
+    appearance: auto;
+  }
+}
+
 .platform .plot-gridline {
   stroke: var(--line);
 }
@@ -234,7 +341,189 @@
 }
 .platform .plot-wrap text.axis-label {
   fill: #d9dae3;
-  font-family: "IBM Plex Sans Variable", sans-serif;
+  font-family: var(--sans);
+}
+/* Standalone experiments share a header, control strip and readouts. */
+.platform-main:has(> :is(.experiment-panel, .workshop)) {
+  padding-top: clamp(18px, 2.3vw, 32px);
+}
+.platform-main:has(> :is(.experiment-panel, .workshop)) .page-eyebrow {
+  margin-bottom: 12px;
+  align-items: center;
+  font: 470 12px/1.5 var(--mono);
+  gap: 10px;
+}
+.platform-main > .page-eyebrow a:hover {
+  color: var(--accent);
+}
+.platform-main:has(> :is(.experiment-panel, .workshop)) > h1 {
+  font-size: clamp(25px, 2.6vw, 35px);
+}
+.platform-main:has(> :is(.experiment-panel, .workshop)) > .page-description {
+  margin: 8px 0 20px !important;
+  max-width: 80ch;
+}
+.platform-main > .workshop {
+  background: var(--surface);
+  border-color: var(--edge);
+  margin-top: 20px;
+}
+.platform
+  :is(.workshop-toolbar, .plot-tools, .quantum-lab .button-row)
+  .button
+  svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
+.platform-main > .workshop .physics-drawing,
+.platform .sandbox-preview {
+  background: var(--grid), #0d0e14;
+}
+.platform-main > .workshop .physics-drawing {
+  border-radius: 7px;
+  border: 1px solid var(--line);
+}
+.platform-main > .workshop .workshop-readings {
+  border: 0;
+  gap: 16px 27px;
+  padding-bottom: 12px;
+}
+.platform-main > .workshop .workshop-settings {
+  border-color: var(--edge);
+}
+.platform-main > .workshop h3,
+.platform .experiment-settings h3 {
+  font-size: 16px;
+  font-weight: 580;
+}
+.platform .parameter > span:first-child {
+  font-size: 13px;
+  color: #d3d5df;
+  line-height: 1.45;
+  margin-bottom: 6px;
+}
+.platform .parameter output {
+  font-size: 13px;
+}
+.platform .range-ends {
+  font: 400 11px/1.5 var(--mono);
+}
+.platform .experiment-settings .presets .eyebrow {
+  font: 560 13px/1.5 var(--sans);
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.platform .experiment-panel:not(.in-presentation) .experiment-settings {
+  background: var(--raised);
+}
+.platform .experiment-settings .preset {
+  color: var(--ink);
+  background: var(--control);
+  padding: 7px 10px;
+}
+.platform .experiment-settings .preset:hover {
+  background: var(--tint);
+}
+.platform :is(.quantum-readings, .point-reading, .model-readings span) {
+  color: var(--muted);
+}
+.platform .quantum-lab .model-chip {
+  margin-left: auto;
+  padding: 5px 9px;
+  background: var(--tint);
+  border: 1px solid var(--tint-border);
+  color: var(--accent-light);
+  font: 500 13px/1.5 var(--mono);
+  border-radius: 6px;
+}
+.platform .surface-views:not(.dual-view) {
+  height: clamp(260px, 48dvh, 520px);
+}
+.platform .surface-legend {
+  display: flex;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+.surface-legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.surface-legend span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--plot-main);
+  border-radius: 2px;
+}
+.surface-legend span:last-child::before {
+  background: #ffa443;
+}
+.platform .quantum-lab .model-details {
+  margin-top: 20px;
+}
+.platform .quantum-readings {
+  margin-top: 16px;
+}
+.platform .surface-toolbar {
+  gap: 8px;
+  padding-block: 14px;
+}
+.platform .segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 3px;
+  border: 1px solid var(--line);
+}
+.platform .segmented button {
+  font: 480 13px/1.4 var(--sans);
+  padding: 7px 10px;
+  color: var(--muted);
+  border-radius: 5px;
+}
+.platform .segmented button:hover {
+  color: var(--ink);
+  background: var(--line);
+}
+.platform .segmented button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent-light);
+  box-shadow: inset 0 0 0 1px var(--tint-border);
+}
+@media (max-width: 640px) {
+  .platform .quantum-lab .button-row {
+    gap: 5px;
+  }
+  .platform .quantum-lab .experiment-visual {
+    padding: 13px;
+  }
+  .platform .quantum-lab .button-row .button {
+    font-size: 13px;
+    padding: 8px;
+    min-height: 38px;
+    gap: 4px;
+  }
+  .platform .quantum-lab .button-row .button svg {
+    display: none;
+  }
+  .platform .surface-toolbar .button {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+  .platform .surface-toolbar {
+    gap: 6px;
+  }
+  .platform .segmented button {
+    padding: 7px;
+  }
 }
 .platform .studio-dialog .feedback-settings {
   display: grid;
@@ -292,9 +581,7 @@
 }
 .toast-stack .wave-toast,
 .platform .studio-notice {
-  font:
-    450 15px/1.45 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 450 15px/1.45 var(--sans);
   letter-spacing: 0;
   pointer-events: auto;
   border: 1px solid #444654;
@@ -361,9 +648,7 @@
   margin-top: 6px;
   color: #ffd3ad;
   border: 1px solid #6f5247;
-  font:
-    500 13px "IBM Plex Mono",
-    monospace;
+  font: 500 13px var(--mono);
 }
 body > .toast-stack:has(.toast-action) {
   bottom: max(72px, env(safe-area-inset-bottom));
@@ -441,4 +726,250 @@ body > .toast-stack:has(.toast-action) {
 }
 .platform .test-options .studio-link:hover {
   background: var(--control);
+}
+
+.platform .studio-insert .insert-image svg {
+  color: #81c6f7;
+}
+.platform .image-form {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.image-form > label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 14px;
+}
+.image-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  padding: 20px;
+  border: 1px dashed #555869;
+  border-radius: 12px;
+  background: var(--grid), var(--bg);
+  text-align: center;
+}
+.image-drop.is-over {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.image-drop > .studio-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+.image-drop small {
+  color: var(--muted);
+  font: 400 12px/1.5 var(--mono);
+}
+.image-drop :is(img, .slide-image) {
+  max-width: 100%;
+  max-height: min(250px, 29dvh);
+  object-fit: contain;
+  border-radius: 4px;
+}
+.image-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: end;
+}
+.image-actions .primary {
+  min-width: 120px;
+}
+.platform .image-zoom,
+.studio-mode .image-edit {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.platform .image-zoom {
+  cursor: zoom-in;
+}
+.platform .image-viewer {
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  color: var(--ink);
+}
+.image-viewer::backdrop {
+  background: #07080b;
+}
+.image-viewer[open] {
+  display: grid;
+  place-items: center;
+}
+.image-viewer .viewer-pane {
+  display: grid;
+  place-items: safe center;
+  width: 100vw;
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.workshop-stage {
+  position: relative;
+}
+.platform .workshop-zoom {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  color: var(--ink);
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  cursor: zoom-in;
+}
+.platform .workshop-zoom:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@media (hover: hover) and (min-width: 760px) {
+  .workshop-stage:not(:hover, :focus-within) .workshop-zoom {
+    opacity: 0;
+  }
+}
+.image-viewer .viewer-pane > .physics-drawing {
+  --aspect: 2.0571428571;
+  aspect-ratio: 720 / 350;
+}
+.platform .image-viewer .viewer-pane > :is(img, .physics-drawing) {
+  display: block;
+  width: min(96vw, 92dvh * var(--aspect, 1));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.platform .image-viewer .viewer-pane.magnified > :is(img, .physics-drawing) {
+  width: min(192vw, 184dvh * var(--aspect, 1));
+  cursor: zoom-out;
+}
+.platform .image-viewer :is(.viewer-close, .viewer-zoom, .viewer-motion) {
+  z-index: 1;
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.platform .image-viewer .viewer-zoom {
+  right: max(64px, calc(env(safe-area-inset-right) + 52px));
+}
+.platform .image-viewer .viewer-motion {
+  right: auto;
+  left: max(12px, env(safe-area-inset-left));
+}
+.image-viewer .mark {
+  width: 22px;
+}
+.platform:has(.image-viewer[open]),
+body:has(.image-viewer[open]) {
+  overflow: hidden;
+}
+.slide-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+}
+.slide-image img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.slide-paper .slide-image {
+  height: var(--image-height, 24cqw);
+  min-height: 1px;
+  border-radius: 6px;
+}
+.slide-block:not(.placed):has(.slide-image) {
+  margin-top: 1.6cqw;
+}
+.slide-paper.type-question .slide-image {
+  height: var(--image-height, 16cqw);
+}
+.studio-thumb .image-thumbnail {
+  overflow: hidden;
+  min-height: 0;
+  flex: 1;
+  margin-top: 7%;
+}
+.studio-thumb:has(.image-thumbnail) > b {
+  max-height: 34%;
+  overflow: hidden;
+}
+.room-prompt .slide-image {
+  height: clamp(124px, 18cqw, 240px);
+  margin-top: 12px;
+}
+@media (max-width: 680px) {
+  .slide-paper:not(.editable) .slide-block:not(.placed) .slide-image,
+  .room-prompt .slide-image {
+    height: min(52vw, 270px);
+  }
+}
+@media (min-width: 651px) and (max-width: 1100px) {
+  .platform .studio .studio-tools .studio-btn {
+    padding-inline: 7px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .platform .studio .studio-tools {
+    padding-inline: 9px;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .platform .studio .studio-tools .studio-tool-group {
+    margin-inline-start: auto;
+  }
+}
+@media (max-width: 650px) {
+  .platform .studio .studio-insert {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .platform .studio .studio-insert .studio-btn {
+    padding-inline: 3px;
+    white-space: nowrap;
+    font-size: clamp(11px, 3.35vw, 13px);
+  }
+  .platform .studio .studio-tool-group {
+    margin-left: auto;
+  }
 }

@@ -17,6 +17,10 @@
 bin/
 teacher/
 **/.wave2d-lectures
+**/.media
+**/.incoming-*
+**/storage.env
+**/demo.env
 **/*.key
 **/*.lectures.tar
 **/*.lectures.tar.tmp.*

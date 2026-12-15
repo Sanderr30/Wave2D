@@ -13,7 +13,24 @@ export { validFormula };
 import { visuals } from "./templates";
 export type BlockBox = { x: number; y: number; w: number; h?: number };
 export type Layout = Record<string, BlockBox>;
-export type Extra = { id: string; kind: "text" | "formula"; value: string };
+export type Picture = {
+  id: string;
+  kind: "image";
+  value: string;
+  alt?: string;
+};
+export type Extra =
+  { id: string; kind: "text" | "formula"; value: string } | Picture;
+export const mediaId = /^[0-9a-f]{64}$/;
+export function imageIDs(deck: Deck) {
+  return [
+    ...new Set(
+      deck.slides.flatMap((s) =>
+        (s.extras ?? []).filter((e) => e.kind === "image").map((e) => e.value),
+      ),
+    ),
+  ];
+}
 export type Slide = {
   noTitle?: boolean;
   noText?: boolean;
@@ -252,10 +269,21 @@ export function readDeck(input: unknown): Deck {
           typeof e.id !== "string" ||
           !validId.test(e.id) ||
           keys.has("extra-" + e.id) ||
-          !["text", "formula"].includes(e.kind)
+          !["text", "formula", "image"].includes(e.kind)
         )
           throw error;
         keys.add("extra-" + e.id);
+        if (e.kind === "image") {
+          if (typeof e.value !== "string" || !mediaId.test(e.value))
+            throw error;
+          return {
+            id: e.id,
+            kind: e.kind,
+            value: e.value,
+            ...(e.alt !== undefined ? { alt: string(e.alt, 300) } : {}),
+          };
+        }
+        if ("alt" in e) throw error;
         return {
           id: e.id,
           kind: e.kind,
@@ -366,6 +394,11 @@ export function problem(deck: Deck): DeckIssue | undefined {
     if (s.formula && !validFormula(s.formula)) return error(math, "formula");
     for (const entry of s.extras ?? []) {
       const key = "extra-" + entry.id;
+      if (entry.kind === "image") {
+        if (!mediaId.test(entry.value))
+          return error("Проверьте изображение.", key);
+        continue;
+      }
       if (!entry.value.trim())
         return error("Заполните или удалите пустой блок.", key);
       if (

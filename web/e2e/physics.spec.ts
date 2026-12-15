@@ -120,6 +120,50 @@ test("all workshop controls update the apparatus, including at the limits", asyn
   expect(errors).toEqual([]);
 });
 
+test("a mobile diagram enlarges in place, responds to time and keeps the selected parameters", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 688 });
+  await page.goto("/#sandbox/superposition");
+  const phase = page.getByRole("slider", {
+    name: "Начальная относительная фаза",
+  });
+  await phase.press("ArrowRight");
+  await expect(phase).toHaveValue("5");
+  const open = page.getByRole("button", { name: "Увеличить схему" });
+  await open.focus();
+  await open.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Два состояния в одной яме",
+  });
+  await expect(dialog).toBeVisible();
+  const drawing = dialog.locator("svg.physics-drawing");
+  const label = drawing.locator("text").first();
+  await expect
+    .poll(async () => (await label.boundingBox())!.height)
+    .toBeGreaterThanOrEqual(13);
+  const position = drawing.locator("text").filter({ hasText: "⟨x⟩" });
+  const before = await position.textContent();
+  expect(before).toBeTruthy();
+  await dialog.getByRole("button", { name: "Запустить" }).click();
+  await expect(position).not.toHaveText(before!);
+  await dialog.getByRole("button", { name: "Пауза" }).click();
+  const paused = await position.textContent();
+  await dialog.getByRole("button", { name: "По размеру экрана" }).click();
+  await expect
+    .poll(async () => (await drawing.boundingBox())!.width)
+    .toBeLessThanOrEqual(320);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await expect(phase).toHaveValue("5");
+  await expect(
+    page
+      .locator(".workshop-stage svg.physics-drawing text")
+      .filter({ hasText: "⟨x⟩" }),
+  ).toHaveText(paused!);
+});
+
 test("worked examples use their own measured points and figures", async ({
   page,
 }) => {

@@ -219,7 +219,10 @@ func TestInvalidParametersAndExpiration(t *testing.T) {
 	decode(t, call(s, "POST", "/rooms", strings.Repeat(" ", 17000), "", ""), 413)
 	first := decode(t, call(s, "POST", "/rooms", testCreate, "", ""), 201)
 	path := "/rooms/" + first["code"].(string)
-	decode(t, call(s, "POST", "/rooms", strings.Replace(testCreate, "creation-id-", "another-id-", 1), "", ""), 429)
+	full := decode(t, call(s, "POST", "/rooms", strings.Replace(testCreate, "creation-id-", "another-id-", 1), "", ""), 429)
+	if full["error"] != "Все комнаты заняты. Повторите через 1 мин." {
+		t.Fatalf("no retry time for a full classroom: %v", full)
+	}
 	decode(t, call(s, "POST", path+"/join", `{"clientId":"browser-id-012345678901"}`, "", ""), 201)
 	decode(t, call(s, "POST", path+"/join", `{"clientId":"browser-id-012345678902"}`, "", ""), 429)
 	now = now.Add(time.Minute)

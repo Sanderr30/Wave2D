@@ -53,9 +53,7 @@
   justify-content: space-between;
   color: var(--ink);
   border: none;
-  font:
-    400 14px/1.5 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 400 14px/1.5 var(--sans);
   text-align: left;
 }
 .platform .wave-popup :is(button, a):focus-visible {
@@ -89,7 +87,7 @@
 }
 .platform .account-popup button[aria-pressed="true"] {
   color: var(--accent-light);
-  background: #b1a3ff17;
+  background: var(--tint);
   opacity: 1;
   cursor: default;
 }
@@ -353,4 +351,46 @@
 }
 .studio-mode .slide-paper .slide-content:has(.audience-live) .slide-title {
   display: none;
+}
+
+.account-audience {
+  border-top: 1px solid var(--edge);
+  margin-block: 4px;
+  padding-top: 4px;
+}
+.platform .account-popup .account-audience small {
+  padding: 0 12px 5px;
+  display: block;
+  line-height: 1.42;
+  border: 0;
+  margin: 0;
+}
+.platform .account-popup .demo-toggle {
+  width: 100%;
+  font-weight: 550;
+}
+.demo-toggle span {
+  display: block;
+  width: 34px;
+  height: 20px;
+  border-radius: 12px;
+  background: var(--edge);
+  padding: 3px;
+  flex: none;
+}
+.demo-toggle span::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 0.15s;
+}
+.demo-toggle[aria-checked="true"] span {
+  background: var(--action);
+}
+.demo-toggle[aria-checked="true"] span::before {
+  background: var(--bg);
+  transform: translateX(14px);
 }

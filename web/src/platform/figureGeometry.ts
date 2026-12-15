@@ -1,6 +1,6 @@
-export const purple = "#b5a5fa",
-  teal = "#7fd7c4",
-  gold = "#e7b76b",
+export const trace = "#ff729c",
+  comparison = "#a8cd77",
+  gold = "#ffa443",
   ink = "#e7eaf3";
 export const linePath = (points: number[][]) =>
   points

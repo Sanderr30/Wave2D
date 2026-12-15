@@ -63,6 +63,7 @@ jobs:
           node-version: 24
       - run: docker compose -f compose.yaml -f compose.site.yaml -f compose.lessons.yaml config -q
       - run: docker compose -f compose.yaml -f compose.local.yaml -f compose.lan.yaml config -q
+      - run: WAVE2D_S3_BUCKET=classroom-test AWS_REGION=us-east-1 docker compose -f compose.yaml -f compose.s3.yaml config -q
       - run: WAVE2D_DOMAIN=localhost docker compose -f compose.yaml -f compose.demo.yaml config -q
       - name: Simulate a private checkout with umask 077
         run: chmod -R go-rwx web/public
@@ -83,7 +84,10 @@ jobs:
           npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep="$authors"
           docker compose restart classroom
           docker compose up -d --wait --no-build --wait-timeout 60 classroom
-          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep-invert="$authors"
+          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep-invert="$authors|audience\.spec\.ts"
+          docker compose restart classroom
+          docker compose up -d --wait --no-build --wait-timeout 60 classroom
+          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} audience.spec.ts
       - uses: actions/setup-go@v5
         if: matrix.browser == 'chromium'
         with:

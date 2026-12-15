@@ -84,6 +84,9 @@ func (s *slideStore) openPoll(r *http.Request, in pollRequest, id string, revisi
 	if err := s.validate(d, true); err != nil {
 		return nil, err
 	}
+	if err := s.media.require(r.Context(), d); err != nil {
+		return nil, err
+	}
 	raw, err := json.Marshal(d)
 	if err != nil {
 		return nil, err

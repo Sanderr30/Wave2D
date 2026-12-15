@@ -156,7 +156,7 @@
   display: grid;
   place-items: center;
   color: var(--accent-light);
-  font-family: monospace;
+  font-family: var(--mono);
   font-size: 16px;
 }
 .roadmap-module > header h2 {
@@ -195,7 +195,7 @@
 }
 .roadmap-number {
   color: #686c7b;
-  font-family: monospace;
+  font-family: var(--mono);
   font-size: 16px;
   margin-top: 3px;
 }
@@ -290,7 +290,7 @@
 }
 .source-register span {
   color: var(--muted);
-  font-family: monospace;
+  font-family: var(--mono);
 }
 .source-register small {
   margin-left: auto;

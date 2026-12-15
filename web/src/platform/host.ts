@@ -195,12 +195,37 @@ export function readMockSession(): Session {
   }
 }
 
+// Presentation access is per projector tab and applies only to newly created rooms.
+const demoLoginKey = "wave2d.presentation.demoLogin";
+let inMemoryDemo: boolean | undefined;
+export function audienceDemo() {
+  if (inMemoryDemo !== undefined) return inMemoryDemo;
+  try {
+    return sessionStorage.getItem(demoLoginKey) === "1";
+  } catch {
+    return false;
+  }
+}
+export function setAudienceDemo(value: boolean) {
+  inMemoryDemo = value;
+  try {
+    if (value) sessionStorage.setItem(demoLoginKey, "1");
+    else sessionStorage.removeItem(demoLoginKey);
+  } catch {
+    /* use memory in this tab */
+  }
+}
+
 // The API accepts this tab-specific selector only on its opted-in loopback
 // listener. The site adapter sends a separately verified server-side identity.
 export function demoHeaders(): Record<string, string> {
   if (typeof window === "undefined" || !mockLoginEnabled()) return {};
   const role = readMockSession().user?.role;
-  return role ? { "X-Wave2D-Demo": role } : {};
+  if (!role) return {};
+  const headers: Record<string, string> = { "X-Wave2D-Demo": role };
+  if ((role === "admin" || role === "teacher") && audienceDemo())
+    headers["X-Wave2D-Audience-Demo"] = "1";
+  return headers;
 }
 
 export type AccessStatus = {
@@ -238,6 +263,7 @@ export function clearOldAccess() {
   }
 }
 export function setMockSession(role: Profile | null) {
+  setAudienceDemo(false);
   localRole = role;
   const session = profileSession(role);
   try {

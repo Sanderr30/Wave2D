@@ -24,6 +24,8 @@ export type Room = {
   questions?: { id: string; prompt: string; fixed?: Record<string, number> }[];
   ticketRequired?: boolean;
   identified?: boolean;
+  demoLogin?: boolean;
+  demoIsu?: string;
   tickets?: string[];
   isCorrect?: boolean;
   participants: number;

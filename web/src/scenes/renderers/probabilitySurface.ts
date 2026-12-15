@@ -82,7 +82,7 @@ export function drawProbabilitySurface(layers: Layers, scene: 4 | 5 | 6, w: numb
         points.push(project(x, y, densityAt(x, y) * height))
       }
       const isCenter = j === rowCount / 2
-      path(layers.lines, points, isCenter ? colors.cyan : colors.blue, isCenter ? 2 : 1, opacity * (isCenter ? 1 - mix * 0.2 : p * (0.25 + mix * 0.18)))
+      path(layers.lines, points, isCenter ? colors.comparison : colors.trace, isCenter ? 2 : 1, opacity * (isCenter ? 1 - mix * 0.2 : p * (0.25 + mix * 0.18)))
     }
   }
   drawRows(12, 3, 1 - mix)
@@ -91,7 +91,7 @@ export function drawProbabilitySurface(layers: Layers, scene: 4 | 5 | 6, w: numb
       const row = j * nx, center = j === ny / 2
       layers.lines.moveTo(mesh.x[row], mesh.y[row])
       for (let k = row + 1; k < row + nx; k++) layers.lines.lineTo(mesh.x[k], mesh.y[k])
-      layers.lines.stroke({ color: center ? colors.cyan : colors.blue, width: center ? 2 : 1, alpha: center ? 0.8 : 0.22 })
+      layers.lines.stroke({ color: center ? colors.comparison : colors.trace, width: center ? 2 : 1, alpha: center ? 0.8 : 0.22 })
     }
   } else drawRows(ny / 2, 4, mix)
   if (mix > 0) {
@@ -103,7 +103,7 @@ export function drawProbabilitySurface(layers: Layers, scene: 4 | 5 | 6, w: numb
         const y = -4 + j * config.height / config.ny
         points.push(project(x, y, densityAt(x, y) * height))
       }
-      path(layers.lines, points, colors.cyan, 0.8, mix * 0.16)
+      path(layers.lines, points, colors.comparison, 0.8, mix * 0.16)
     }
     if (scene === 5) drawBarrier(layers, project, mix, state.slitWidth)
     else {
@@ -114,7 +114,7 @@ export function drawProbabilitySurface(layers: Layers, scene: 4 | 5 | 6, w: numb
           const start = i
           while (i + 1 < config.nx && state.potential[j * config.nx + i + 1]) i++
           const x = -6 + (start - 0.5) * dx, end = -6 + (i + 0.5) * dx, y = -4 + (j - 0.5) * dy
-          layers.details.poly([...project(x, y), ...project(end, y), ...project(end, y + dy), ...project(x, y + dy)]).fill({ color: 0xc4b18b, alpha: 0.72 })
+          layers.details.poly([...project(x, y), ...project(end, y), ...project(end, y + dy), ...project(x, y + dy)]).fill({ color: 0xffa443, alpha: 0.72 })
         }
       }
     }

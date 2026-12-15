@@ -17,7 +17,6 @@
   --green: #b4d580;
   --plot-main: #ff729c;
   --plot-comparison: #a8cd77;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
   --grid:
     linear-gradient(#ffffff08 1px, transparent 1px) center / 28px 28px,
     linear-gradient(90deg, #ffffff08 1px, transparent 1px) center / 28px 28px;
@@ -25,8 +24,7 @@
   background: var(--bg);
   color: var(--ink);
   font:
-    15px/1.6 "IBM Plex Sans Variable",
-    sans-serif;
+    15px/1.6 var(--sans);
   letter-spacing: 0;
 }
 .platform * {
@@ -92,7 +90,7 @@
   font-weight: 550;
   margin-bottom: 12px;
 }
-.platform .purple {
+.platform .accent-caption {
   color: var(--accent);
 }
 .platform .sidebar {
@@ -194,10 +192,10 @@
   background: var(--accent);
 }
 .group-1 {
-  background: #7bacb3;
+  background: var(--plot-comparison);
 }
 .group-2 {
-  background: #c9ad7b;
+  background: var(--action);
 }
 .group-3 {
   background: #b89cb8;
@@ -224,7 +222,7 @@
   color: var(--muted);
 }
 .local-symbol {
-  color: #82b5a8;
+  color: var(--green);
 }
 .local-note small {
   display: block;
@@ -466,16 +464,16 @@
   color: var(--accent);
 }
 .color-1 {
-  color: #8cb9bd;
+  color: var(--green);
 }
 .color-2 {
-  color: #c4ad86;
+  color: var(--action);
 }
 .color-3 {
   color: #c2a8c9;
 }
 .lesson-index {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "JetBrains Mono Variable", monospace;
   font-size: 12px;
   color: var(--muted);
   line-height: 18px;
@@ -558,7 +556,7 @@
   background: var(--raised);
   color: var(--accent-light);
   font:
-    14px/1.7 "IBM Plex Mono",
+    14px/1.7 "JetBrains Mono Variable",
     monospace;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -878,7 +876,7 @@
 }
 .point-reading {
   font:
-    11px "IBM Plex Mono",
+    11px "JetBrains Mono Variable",
     monospace;
   color: #c0b5d5;
   margin-left: auto;
@@ -921,7 +919,7 @@
   margin-bottom: 10px;
 }
 .parameter output {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: "JetBrains Mono Variable", monospace;
   white-space: nowrap;
   color: var(--accent);
 }
@@ -941,7 +939,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 10px;
-  color: #766a87;
+  color: #9698aa;
   margin-top: 4px;
 }
 .presets {
@@ -1025,7 +1023,7 @@
 }
 .data-table caption {
   text-align: left;
-  color: #9584ab;
+  color: var(--muted);
   margin: 10px 0;
 }
 .data-table th,
@@ -1381,7 +1379,7 @@
   display: flex;
   justify-content: space-between;
   font:
-    11px "IBM Plex Mono",
+    11px "JetBrains Mono Variable",
     monospace;
   color: var(--muted);
   padding: 10px 12px;
@@ -1396,13 +1394,13 @@
   flex-wrap: wrap;
   margin-top: 24px;
   font-size: 12px;
-  color: #9585a9;
+  color: var(--muted);
 }
 .quantum-readings strong {
   display: block;
   color: var(--accent-light);
   font:
-    18px "IBM Plex Mono",
+    18px "JetBrains Mono Variable",
     monospace;
   margin-top: 5px;
 }
@@ -1440,7 +1438,7 @@
   display: block;
   color: var(--accent);
   font:
-    13px "IBM Plex Mono",
+    13px "JetBrains Mono Variable",
     monospace;
   margin-top: 5px;
 }
@@ -1464,7 +1462,7 @@
 }
 .lecture-show-list a > span {
   font:
-    12px "IBM Plex Mono",
+    12px "JetBrains Mono Variable",
     monospace;
   color: var(--tint-border);
 }

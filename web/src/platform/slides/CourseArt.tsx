@@ -15,7 +15,7 @@ export const CourseArt = memo(function CourseArt({ id }: { id: string }) {
   const rotation = atom ? 0 : (phase % 42) - 21;
   const colors = atom
     ? ["#ff689a", "#ff9c40", "#abc776"]
-    : ["#e580ef", "#77ccba", "#f4b863"];
+    : ["#e580ef", "#a8cd77", "#ffa443"];
   const rx = atom ? 154 : 124 + (phase % 34);
   return (
     <svg

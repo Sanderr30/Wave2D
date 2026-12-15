@@ -15,7 +15,7 @@ export class Drawing {
   private layers: Layers = {
     grid: new Graphics(), fill: new Graphics(), glow: new Graphics(),
     lines: new Graphics(), details: new Graphics(),
-    label: new Text({ text: '', style: { fontFamily: 'IBM Plex Sans Variable, sans-serif', fontSize: 23, fill: 0xd7e2fa } }),
+    label: new Text({ text: '', style: { fontFamily: 'Onest Variable, sans-serif', fontSize: 23, fill: 0xd7e2fa } }),
     xLabel: new Text({ text: en.x, style: { fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 20, fill: 0x8c95a7 } }),
     yLabel: new Text({ text: en.y, style: { fontFamily: 'Georgia, serif', fontStyle: 'italic', fontSize: 20, fill: 0x8c95a7 } }),
   }

@@ -1,3 +1,4 @@
+import { localRole } from "../tests/localRole";
 import { expect, test } from "@playwright/test";
 
 test("roadmap opens the original lecture outline without a direct presentation download", async ({
@@ -21,6 +22,33 @@ test("roadmap opens the original lecture outline without a direct presentation d
   await expect(page.locator(".source-figure img").first()).toBeVisible();
   const old = await request.get("/sources/lecture-01.pdf");
   expect(old.headers()["content-type"]).not.toContain("application/pdf");
+});
+
+test("account can recheck the session after a short outage without granting roles offline", async ({
+  page,
+}) => {
+  await localRole(page, "admin");
+  await page.route("**/api/slides/status", (r) => r.fulfill({ status: 503 }), {
+    times: 1,
+  });
+  await page.goto("/#course");
+  const account = page.getByRole("button", { name: "Аккаунт", exact: true });
+  await account.click();
+  await expect(page.getByText("Профиль недоступен")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Администратор", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Редактор", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Проверить доступ ещё раз" }).click();
+  await expect(
+    page.getByRole("link", { name: "Редактор", exact: true }),
+  ).toBeVisible();
+  await account.click();
+  await expect(
+    page.getByRole("button", { name: "Администратор", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("home and main navigation no longer have a standalone room section", async ({

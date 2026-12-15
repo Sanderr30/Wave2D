@@ -16,7 +16,7 @@ export function drawPositionDistribution(layers: Layers, w: number, h: number, s
     const x = -6 + i * binWidth
     const left = mapX(x, w), right = mapX(x + binWidth, w)
     layers.fill.rect(left + 1, base - bins[i] * scale, Math.max(1, right - left - 2), bins[i] * scale)
-      .fill({ color: colors.cyan, alpha: densityAlpha * 0.33 })
+      .fill({ color: colors.comparison, alpha: densityAlpha * 0.33 })
   }
   const re: Point[] = [], im: Point[] = [], probability: Point[] = []
   const amplitude = Math.min(h * 0.22, 160)
@@ -30,10 +30,10 @@ export function drawPositionDistribution(layers: Layers, w: number, h: number, s
   // Switch opacity only. Interpolating ψ with |ψ|² could produce a negative
   // "density" and would mix quantities of different dimensions.
   const theory = densityAlpha * (state.samples.length ? 1 : state.progress)
-  path(layers.glow, probability, colors.cyan, 8, theory * 0.06)
-  path(layers.lines, probability, colors.cyan, 2.4, theory)
-  path(layers.lines, re, colors.blue, 2.4, waveAlpha)
-  path(layers.lines, im, colors.cyan, 1.5, waveAlpha * 0.65)
+  path(layers.glow, probability, colors.comparison, 8, theory * 0.06)
+  path(layers.lines, probability, colors.comparison, 2.4, theory)
+  path(layers.lines, re, colors.trace, 2.4, waveAlpha)
+  path(layers.lines, im, colors.comparison, 1.5, waveAlpha * 0.65)
   if (densityAlpha === 1) drawMeasuredPosition(layers, w, h, state)
   layers.label.text = densityAlpha > 0.5 ? `N = ${observations.length}` : 'ψ(x,0)'
   layers.label.style.fontSize = 15

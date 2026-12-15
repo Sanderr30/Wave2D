@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import { connect } from "node:tls";
 import { chromium, expect, type Page } from "@playwright/test";
+import { gif } from "../tests/imageFixtures";
 import { audienceRoute } from "../tests/audienceRoute";
 
 const port = Number(process.env.WAVE2D_HTTPS_PORT);
@@ -215,6 +216,15 @@ try {
   const title = "Свободные колебания";
   await form.getByLabel("Название лекции").fill(title);
   await click("Создать");
+  await click("Картинка");
+  await page
+    .locator('.studio-dialog input[type="file"]')
+    .setInputFiles({ name: "lecture.gif", mimeType: "image/gif", buffer: gif });
+  await page
+    .getByLabel("Описание", { exact: true })
+    .fill("Иллюстрация колебаний");
+  await click("Вставить");
+  await expect(page.locator(".image-edit img")).toBeVisible();
   const prompt =
     "Что произойдёт с периодом пружинного маятника при увеличении массы в четыре раза при той же жёсткости?";
   await click("Вопрос с QR");
@@ -239,6 +249,14 @@ try {
   await expect(student.getByRole("heading", { level: 1 })).toHaveText(title);
   await expect(student.locator(".slide-counter")).toHaveText("1 / 1");
   await expect(student.getByText(prompt)).toHaveCount(0);
+  const illustration = student.getByRole("img", {
+    name: "Иллюстрация колебаний",
+  });
+  await expect(illustration).toBeVisible();
+  await illustration.evaluate((el: HTMLImageElement) => el.decode());
+  await illustration.click();
+  await student.getByRole("button", { name: "Увеличить вдвое" }).click();
+  await student.keyboard.press("Escape");
   await expect(
     student.getByRole("button", { name: "Показать QR" }),
   ).toHaveCount(0);
@@ -248,20 +266,27 @@ try {
   assert.ok(page.url().startsWith(presenter + "#deck/"));
   await click("Далее");
   await expect(page.getByRole("heading", { name: prompt })).toBeVisible();
+  await click("Аккаунт");
+  await page.getByRole("switch", { name: "Демо для аудитории" }).click();
+  await page.keyboard.press("Escape");
   await click("Показать QR");
   await expect(link).toBeVisible({ timeout: 10000 });
   const publishedInvitation = (await link.getAttribute("href"))!;
   assert.ok(publishedInvitation.startsWith(base + "#classroom/"));
   assert.notEqual(publishedInvitation, href);
   await student.goto(publishedInvitation);
-  await student.getByRole("button", { name: "Участвовать" }).click();
+  await expect(student.getByText(prompt)).toHaveCount(0);
+  await student.getByRole("button", { name: "Войти как студент" }).click();
+  await expect(student.locator(".room-demo-profile")).toContainText(
+    "Учебный ИСУ 900001",
+  );
   await student.getByRole("radio").first().check();
   await student.getByRole("button", { name: "Отправить ответ" }).click();
   await expect(page.locator(".vote-count")).toHaveText(["1", "0"], {
     timeout: 10000,
   });
   console.log(
-    "Loopback editor, reload, private presentation and public HTTPS QR OK",
+    "Loopback editor, GIF, reload, private presentation and public HTTPS demo QR OK",
   );
 } finally {
   await browser.close();

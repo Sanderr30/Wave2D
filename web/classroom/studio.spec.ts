@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => localRole(page, "admin"));
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import jsQR from "jsqr";
+import { scan } from "../tests/scan";
 
 const btn = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
@@ -56,31 +56,6 @@ async function checkSharing(page: Page, name: string, address: string) {
     "data-last-copied",
     address,
   );
-}
-
-async function scan(page: Page) {
-  const img = page.getByRole("img", { name: /^QR-код/ });
-  await expect(img).toBeVisible();
-  // Decode the pixels that a camera sees, independently of the adjacent link.
-  const pixels = await img.evaluate(async (el: HTMLImageElement) => {
-    await el.decode();
-    const canvas = document.createElement("canvas");
-    const size =
-      (canvas.width =
-      canvas.height =
-        Math.round(el.getBoundingClientRect().width));
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(el, 0, 0, size, size);
-    const { data } = ctx.getImageData(0, 0, size, size);
-    return { size, bytes: Array.from(data) };
-  });
-  const code = jsQR(
-    new Uint8ClampedArray(pixels.bytes),
-    pixels.size,
-    pixels.size,
-  );
-  expect(code).toBeTruthy();
-  return code!.data;
 }
 
 // A lecturer can use the same content in two different material types.
@@ -612,8 +587,16 @@ test("an experiment belongs to a question through save, deletion of an older ver
     await guest.goto(address);
     await btn(guest, "Участвовать").click();
     const remote = guest.getByRole("slider", { name: "Масса", exact: true });
+    const toggle = guest.locator(".room-model-toggle");
+    await expect(guest.getByRole("radio").first()).toBeInViewport();
+    await toggle.click();
     await expect(remote).toHaveValue("4");
     await remote.fill("1");
+    await toggle.click();
+    await expect(remote).not.toBeVisible();
+    await toggle.click();
+    await expect(remote).toHaveValue("1");
+    await toggle.click();
     await expect(guest.getByRole("radio")).toHaveCount(4);
     await guest.getByRole("radio").first().check();
     await btn(guest, "Отправить ответ").click();

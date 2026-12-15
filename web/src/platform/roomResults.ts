@@ -1,5 +1,5 @@
 export type RoomReport = {
-  people: { number: number; isu?: string; ticket?: number }[];
+  people: { number: number; isu?: string; demoIsu?: string; ticket?: number }[];
   rounds: {
     round: number;
     prompt: string;
@@ -29,6 +29,7 @@ export function resultsCSV(report: RoomReport) {
       "Ответ",
       "Правильный ответ",
       "Результат",
+      "Источник номера",
     ]
       .map(cell)
       .join(";"),
@@ -39,7 +40,7 @@ export function resultsCSV(report: RoomReport) {
       rows.push(
         [
           member.number,
-          member.isu ?? "",
+          member.isu ?? member.demoIsu ?? "",
           member.ticket ?? "",
           round.round,
           round.prompt,
@@ -51,6 +52,7 @@ export function resultsCSV(report: RoomReport) {
             : answer === round.correct
               ? "Верно"
               : "Неверно",
+          member.isu ? "ITMO ID" : member.demoIsu ? "Демо" : "Гость",
         ]
           .map(cell)
           .join(";"),

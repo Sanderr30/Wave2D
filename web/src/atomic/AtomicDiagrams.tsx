@@ -16,9 +16,9 @@ import {
   transitionPairs,
 } from "./physics";
 import type { AtomicState } from "./useAtomicLecture";
-const blue = "#93b5d0",
-  teal = "#90bdb2",
-  ochre = "#c4b18b";
+const trace = "#ff729c",
+  comparison = "#a8cd77",
+  marker = "#ffa443";
 const lineY = (n: number) => 45 + (-energy(n) / RYDBERG_EV) * 245;
 const spectrumX = (nm: number) => 80 + spectralCoordinate(nm) * 385;
 const xy = (p: [number, number]) => [450 + p[0] * 65, 175 - p[1] * 65];
@@ -42,13 +42,13 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
               cx="450"
               cy="175"
               r="110"
-              fill={ochre}
+              fill={marker}
               fillOpacity=".06"
-              stroke={ochre}
+              stroke={marker}
               strokeOpacity=".35"
             />
           ) : (
-            <circle cx="450" cy="175" r="10" fill={ochre} />
+            <circle cx="450" cy="175" r="10" fill={marker} />
           )}
           {[-1.6, -0.8, 0.8, 1.6, s.impact].map((b, i) => {
             const points =
@@ -67,11 +67,11 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                 <polyline
                   points={points.map((p) => p.join(",")).join(" ")}
                   fill="none"
-                  stroke={chosen ? teal : blue}
+                  stroke={chosen ? comparison : trace}
                   strokeWidth={chosen ? 2.5 : 1}
                   opacity={chosen ? 1 : 0.25}
                 />
-                {chosen && <circle cx={dot[0]} cy={dot[1]} r="5" fill={teal} />}
+                {chosen && <circle cx={dot[0]} cy={dot[1]} r="5" fill={comparison} />}
               </g>
             );
           })}
@@ -95,7 +95,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
           {[55, 100, 140].map((r) => (
             <circle key={r} cx="500" cy="175" r={r} className="atomic-orbit" />
           ))}
-          <circle cx="500" cy="175" r="9" fill={ochre} />
+          <circle cx="500" cy="175" r="9" fill={marker} />
           <polyline
             points={Array.from({ length: 240 }, (_, i) => {
               const u = (i / 239) * t,
@@ -104,7 +104,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
               return `${500 + Math.cos(a) * r},${175 + Math.sin(a) * r}`;
             }).join(" ")}
             fill="none"
-            stroke={blue}
+            stroke={trace}
             strokeOpacity=".55"
             strokeWidth="1.5"
           />
@@ -112,7 +112,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
             cx={500 + Math.cos(t * Math.PI * 12) * 140 * (1 - 0.96 * t)}
             cy={175 + Math.sin(t * Math.PI * 12) * 140 * (1 - 0.96 * t)}
             r="5"
-            fill={blue}
+            fill={trace}
           />
           {[0, 1, 2].map((i) => (
             <circle
@@ -121,7 +121,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
               cy="175"
               r={50 + ((s.time * 35 + i * 70) % 200)}
               fill="none"
-              stroke={ochre}
+              stroke={marker}
               opacity={0.12 * (1 - ((s.time * 35 + i * 70) % 200) / 200)}
             />
           ))}
@@ -138,7 +138,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
               <path
                 d={`M610 ${lineY(n)}H882`}
                 stroke={
-                  n === (s.scene === 2 ? s.n : s.lower) ? teal : "#525252"
+                  n === (s.scene === 2 ? s.n : s.lower) ? comparison : "#54566a"
                 }
                 strokeWidth="1.5"
               />
@@ -163,10 +163,10 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                   cy="175"
                   r={(((n * n) / 36) * 140) / s.z}
                   className="atomic-orbit"
-                  style={{ stroke: n === s.n ? teal : undefined }}
+                  style={{ stroke: n === s.n ? comparison : undefined }}
                 />
               ))}
-              <circle cx="265" cy="175" r="2" fill={ochre} />
+              <circle cx="265" cy="175" r="2" fill={marker} />
               <circle
                 cx={
                   265 +
@@ -177,7 +177,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                   ((((s.n * s.n) / 36) * 140) / s.z) * Math.sin(s.time * 1.4)
                 }
                 r="5"
-                fill={teal}
+                fill={comparison}
               />
               <text x="265" y="350" textAnchor="middle">
                 r ∝ n² / Z
@@ -187,13 +187,13 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
             <>
               <path
                 d={`M750 ${lineY(s.upper)}V${lineY(s.lower)}`}
-                stroke={teal}
+                stroke={comparison}
                 strokeWidth="2"
               />
               <path
                 d={`m744 ${lineY(s.lower) - 8} 6 8 6-8`}
                 fill="none"
-                stroke={teal}
+                stroke={comparison}
                 strokeWidth="2"
               />
               <circle
@@ -203,20 +203,20 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                   (lineY(s.lower) - lineY(s.upper)) * Math.min(1, s.time / 1.5)
                 }
                 r="5"
-                fill={teal}
+                fill={comparison}
               />
               <rect
                 x={spectrumX(380)}
                 y="140"
                 width={spectrumX(750) - spectrumX(380)}
                 height="85"
-                fill={teal}
+                fill={comparison}
                 fillOpacity=".08"
               />
               <path d="M80 225H465" className="atomic-axis" />
               {[100, 380, 750, 2000, 8000].map((nm) => (
                 <g key={nm}>
-                  <path d={"M" + spectrumX(nm) + " 225v5"} stroke={blue} />
+                  <path d={"M" + spectrumX(nm) + " 225v5"} stroke={trace} />
                   <text x={spectrumX(nm)} y="252" textAnchor="middle">
                     {nm}
                   </text>
@@ -235,14 +235,14 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                     key={nm}
                     data-wavelength={nm}
                     d={`M${x} 190V225`}
-                    stroke={blue}
+                    stroke={trace}
                     opacity=".3"
                   />
                 );
               })}
               <path
                 d={"M" + spectrumX(photon(s.upper, s.lower).nm) + " 140v85"}
-                stroke={teal}
+                stroke={comparison}
                 strokeWidth="3"
               />
               {s.time > 1.5 && (
@@ -253,7 +253,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                       `${90 + i * 4 + Math.min(80, (s.time - 1.5) * 20)},${310 + Math.sin(i * 0.45 - s.time * 4) * 9}`,
                   ).join(" ")}
                   fill="none"
-                  stroke={ochre}
+                  stroke={marker}
                   strokeWidth="1.5"
                 />
               )}
@@ -281,7 +281,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
             cx={70 + ((s.time % 2) / 2) * 400}
             cy="115"
             r="4"
-            fill={teal}
+            fill={comparison}
           />
           <text x="70" y="45">
             e⁻ →
@@ -314,14 +314,14 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                 `${550 + (i / 500) * 380},${290 - franckCurrent((i / 500) * 25) * 210}`,
             ).join(" ")}
             fill="none"
-            stroke={blue}
+            stroke={trace}
             strokeWidth="2"
           />
           <circle
             cx={550 + (s.voltage / 25) * 380}
             cy={290 - franckCurrent(s.voltage) * 210}
             r="5"
-            fill={teal}
+            fill={comparison}
           />
           <text x="550" y="35">
             {c.current}
@@ -333,11 +333,11 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
       )}
       {s.scene === 6 && (
         <>
-          <path d="M80 175H360" stroke={blue} strokeWidth="2" />
+          <path d="M80 175H360" stroke={trace} strokeWidth="2" />
           <text x="140" y="71">
             ↑ z
           </text>
-          <path d="M360 60H620V290H360Z" fill="#ffffff03" stroke="#525252" />
+          <path d="M360 60H620V290H360Z" fill="#ffffff03" stroke="#54566a" />
           <text x="490" y="40" textAnchor="middle">
             ∂B / ∂z
           </text>
@@ -357,21 +357,21 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                 <polyline
                   points={points.map((p) => p.join(",")).join(" ")}
                   fill="none"
-                  stroke={sign > 0 ? teal : blue}
+                  stroke={sign > 0 ? comparison : trace}
                   strokeWidth="2"
                 />
                 <circle
                   cx={point[0]}
                   cy={point[1]}
                   r="4"
-                  fill={sign > 0 ? teal : blue}
+                  fill={sign > 0 ? comparison : trace}
                 />
                 <ellipse
                   cx="900"
                   cy={y}
                   rx="5"
                   ry="10"
-                  fill={sign > 0 ? teal : blue}
+                  fill={sign > 0 ? comparison : trace}
                   fillOpacity=".6"
                 />
                 {(Math.abs(s.gradient) > 0.15 || sign > 0) && (
@@ -418,7 +418,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                   <path
                     d={"M280 " + base + "L650 " + y + "H880"}
                     fill="none"
-                    stroke={m === 0 ? ochre : m > 0 ? teal : blue}
+                    stroke={m === 0 ? marker : m > 0 ? comparison : trace}
                   />
                   {(separate || m === 0) && (
                     <text x="990" textAnchor="end" y={y + 5}>
@@ -446,7 +446,7 @@ export function AtomicDiagrams({ state: s }: { state: AtomicState }) {
                 d={"M" + x + " " + y + "V" + end}
                 data-transition={from + "/" + to}
                 stroke={
-                  from === to || s.field === 0 ? ochre : from > to ? teal : blue
+                  from === to || s.field === 0 ? marker : from > to ? comparison : trace
                 }
                 strokeWidth="2"
                 strokeDasharray="5 5"

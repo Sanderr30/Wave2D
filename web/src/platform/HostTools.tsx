@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { course } from "./course";
 import { Popup } from "./Popup";
 import {
+  audienceDemo,
+  setAudienceDemo,
   clearOldAccess,
   profiles,
   type Profile,
@@ -15,6 +17,8 @@ import {
 export const AccountContext = createContext<{
   session: Session;
   canEdit?: boolean;
+  accessUnavailable?: boolean;
+  isu?: string;
   canPresent?: boolean;
   publicURL?: string;
   serverEnabled?: boolean;
@@ -30,11 +34,13 @@ function safePath(url?: string) {
   }
 }
 export function AccountButton({ locked = false }: { locked?: boolean }) {
-  const { session, lessonId, onSwitch } = useContext(AccountContext);
+  const { session, lessonId, onSwitch, canPresent, isu, accessUnavailable } =
+    useContext(AccountContext);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const config = hostConfig(),
     lesson = course.find((l) => l.id === lessonId);
+  const [demo, setDemo] = useState(audienceDemo);
   const request = useRef(0);
   useEffect(() => {
     setError("");
@@ -63,7 +69,9 @@ export function AccountButton({ locked = false }: { locked?: boolean }) {
   const logout = safePath(config.logoutPath);
   const { user } = session;
   const role = profiles.find((p) => p.role === user?.role)?.title;
-  const name = user?.name.trim() || (user ? "Пользователь" : "Гость");
+  const name = accessUnavailable
+    ? "Профиль недоступен"
+    : user?.name.trim() || (user ? "Пользователь" : "Гость");
   return (
     <Popup
       buttonClass="account-avatar"
@@ -99,7 +107,13 @@ export function AccountButton({ locked = false }: { locked?: boolean }) {
       <div className="account-id">
         <strong>{name}</strong>
         {role && <span>{role}</span>}
+        {isu && name !== "ИСУ " + isu && <span>ИСУ {isu}</span>}
       </div>
+      {accessUnavailable && !locked && (
+        <button type="button" onClick={() => location.reload()}>
+          Проверить доступ ещё раз
+        </button>
+      )}
       {onSwitch && (
         <>
           <small>ITMO ID · тестовый режим</small>
@@ -120,6 +134,26 @@ export function AccountButton({ locked = false }: { locked?: boolean }) {
               {p.role === user?.role ? <span aria-hidden>✓</span> : null}
             </button>
           ))}
+          {canPresent && (
+            <div className="account-audience">
+              <button
+                type="button"
+                className="demo-toggle"
+                role="switch"
+                aria-checked={demo}
+                onClick={() => {
+                  setAudienceDemo(!demo);
+                  setDemo(!demo);
+                }}
+              >
+                Демо для аудитории
+                <span aria-hidden />
+              </button>
+              <small>
+                В новых комнатах студенты получают учебный ИСУ по QR.
+              </small>
+            </div>
+          )}
           {user && (
             <button
               className="account-exit"

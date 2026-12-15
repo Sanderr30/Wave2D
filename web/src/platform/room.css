@@ -2,13 +2,11 @@
 .room-board,
 .room-pending {
   --room-muted: var(--muted);
-  --room-line: #424450;
-  --room-green: #87e2cc;
+  --room-line: var(--edge);
+  --room-green: var(--green);
   --room-accent: var(--accent);
   color: #f5f4fc;
-  font:
-    400 16px/1.4 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 400 16px/1.4 var(--sans);
   letter-spacing: normal;
   text-align: left;
   min-width: 0;
@@ -37,16 +35,32 @@
   flex-wrap: wrap;
   gap: 8px 18px;
   padding-bottom: 16px;
-  margin-bottom: 22px;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--room-line);
 }
 .room-board .room-heading :is(h1, h3) {
-  font:
-    550 clamp(17px, 2.2cqw, 26px)/1.22 "IBM Plex Sans Variable",
-    sans-serif;
-  color: #edebfa;
+  font: 560 clamp(17px, 1.8cqw, 22px)/1.3 var(--sans);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 12px;
   letter-spacing: -0.02em;
   margin: 0;
+}
+.room-heading-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 9px;
+}
+.room-heading-icon .studio-icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.5;
 }
 .room-state {
   color: var(--room-green);
@@ -74,8 +88,8 @@
 }
 .room-host .room-columns {
   display: grid;
-  grid-template-columns: minmax(0, 0.42fr) minmax(0, 1fr);
-  gap: clamp(20px, 3.8cqw, 54px);
+  grid-template-columns: minmax(204px, 29%) minmax(0, 1fr);
+  gap: clamp(20px, 3cqw, 42px);
   align-items: start;
 }
 .room-invitation {
@@ -85,7 +99,10 @@
   gap: 12px;
   min-width: 0;
   text-align: center;
-  padding: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: clamp(12px, 1.65cqw, 20px);
+  border-radius: 14px;
 }
 .room-invitation img {
   display: block;
@@ -96,14 +113,19 @@
   align-self: center;
 }
 .room-invitation a.room-code {
-  display: block;
-  color: #f1eeff;
-  font:
-    550 clamp(22px, 3cqw, 38px)/1.15 ui-monospace,
-    monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink);
+  font: 570 clamp(22px, 2.5cqw, 32px)/1.25 var(--mono);
   letter-spacing: 0.14em;
   text-decoration: none;
   padding-left: 0.14em;
+}
+.room-invitation a.room-code .studio-icon {
+  color: var(--muted);
+  width: 15px;
 }
 .room-invitation a:hover {
   color: var(--room-accent);
@@ -126,8 +148,8 @@
 }
 .platform button.room-button {
   appearance: none;
-  border: 1px solid #494b60;
-  background: var(--line);
+  border: 1px solid var(--edge);
+  background: var(--control);
   color: #efedf9;
   border-radius: 7px;
   min-width: 0;
@@ -138,9 +160,7 @@
   justify-content: center;
   text-align: center;
   text-decoration: none;
-  font:
-    500 15px/1.25 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 500 15px/1.25 var(--sans);
   gap: 8px;
   cursor: pointer;
   transition:
@@ -150,15 +170,15 @@
 .platform button.room-button.primary {
   background: var(--action);
   border-color: transparent;
-  color: #19152a;
+  color: #190e0b;
   font-weight: 600;
 }
 .platform button.room-button:hover:not(:disabled) {
-  background: #424450;
+  background: var(--edge);
   border-color: var(--accent);
 }
 .platform button.room-button.primary:hover:not(:disabled) {
-  background: var(--accent-light);
+  background: #ff9f70;
 }
 .platform button.room-button.room-action-quiet {
   color: #cdcbe2;
@@ -179,9 +199,7 @@
   min-width: 0;
 }
 .room-board .room-prompt > p:first-child {
-  font:
-    500 clamp(20px, 2.35cqw, 32px)/1.32 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 500 clamp(20px, 2.35cqw, 32px)/1.32 var(--sans);
   letter-spacing: -0.016em;
   margin: 0;
   color: #f6f5ff;
@@ -206,6 +224,16 @@
 .room-vote {
   margin-top: 20px;
 }
+.room-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.room-summary > span .studio-icon {
+  width: 16px;
+  height: 16px;
+}
 .room-summary {
   display: flex;
   flex-wrap: wrap;
@@ -219,9 +247,7 @@
 }
 .room-board .room-summary h2 {
   margin: 0;
-  font:
-    500 16px/1.3 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 500 16px/1.3 var(--sans);
   color: #dedbf1;
   letter-spacing: normal;
 }
@@ -235,13 +261,11 @@
   align-items: center;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
-  padding: 10px 16px 10px 12px;
+  padding: 10px 16px;
   border: 1px solid var(--room-line);
   border-radius: 7px;
-  background: var(--line);
-  font:
-    400 clamp(16px, 1.9cqw, 23px)/1.32 "IBM Plex Sans Variable",
-    sans-serif;
+  background: var(--raised);
+  font: 420 clamp(16px, 1.8cqw, 22px)/1.32 var(--sans);
   color: #f1effb;
   isolation: isolate;
   overflow: hidden;
@@ -250,7 +274,10 @@
   position: absolute;
   inset: 0 auto 0 0;
   z-index: -1;
-  background: #f578a22e;
+  background: #ff729c23;
+  border-right: 2px solid #ff729c;
+  box-sizing: border-box;
+  min-width: 0;
   transition: width 0.28s ease;
 }
 .room-option > span {
@@ -280,9 +307,10 @@
   font-size: 15px;
   line-height: 1;
   font-weight: 600;
-  color: #cecadf;
-  background: #ffffff0d;
-  border: 1px solid #ffffff19;
+  font-family: var(--mono);
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--edge);
 }
 .room-board .room-option:has(input:enabled):hover,
 .room-board .room-option.chosen {
@@ -297,15 +325,27 @@
   color: #211a38;
   background: var(--room-accent);
 }
+.room-option .room-tally {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--mono);
+}
+.room-tally small {
+  font-size: 0.77em;
+  color: var(--muted);
+}
 .room-option .vote-count {
-  color: var(--accent-light);
+  min-width: 1.75ch;
+  text-align: right;
+  color: var(--ink);
   font-weight: 600;
   font-size: 1.12em;
   font-variant-numeric: tabular-nums;
 }
 .room-board .room-option.correct {
-  border-color: #5cbbab;
-  background: #1b302f;
+  border-color: #8db356;
+  background: #1c2318;
 }
 .room-option.correct .room-letter {
   background: var(--room-green);
@@ -315,7 +355,8 @@
   color: var(--room-green);
 }
 .room-option.correct .response-bar {
-  background: #50c4ac29;
+  background: #a8cd7726;
+  border-color: var(--green);
 }
 .room-board .room-option.incorrect {
   border-color: #d28382;
@@ -366,9 +407,7 @@
   border: 1px solid #44485c;
   border-radius: 7px;
   color: #eeecf8;
-  font:
-    400 16px/1.35 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 400 16px/1.35 var(--sans);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -394,7 +433,7 @@
 .room-student {
   width: min(100%, 760px);
   margin: clamp(8px, 4vh, 60px) auto 0;
-  border-radius: 20px;
+  border-radius: 14px;
   border: 1px solid var(--edge);
   padding: clamp(20px, 3.2vw, 40px);
   background: var(--raised);
@@ -454,33 +493,81 @@
   color: var(--room-accent);
 }
 .studio-mode .studio-dialog.wide:has(.room-host) {
-  width: 1160px;
+  width: min(1190px, calc(100vw - 32px));
   max-height: calc(100dvh - 24px);
-  padding: clamp(16px, 2vw, 30px);
+  padding: clamp(16px, 2.4vw, 32px);
+  scroll-padding-top: 12px;
 }
 .studio-mode .studio-dialog.wide:has(.room-host) > header {
-  margin-bottom: 8px;
+  margin: 0;
+  height: 0;
+  position: sticky;
+  top: 0;
+  background: none;
+  box-shadow: none;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+.studio-dialog.wide:has(.room-host) > header .studio-icon-btn {
+  background: var(--surface);
+}
+.studio-dialog:has(.room-host) > header h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.studio-dialog .room-board .room-heading {
+  padding-right: 54px;
+}
+.room-host .room-option {
+  border-radius: 10px;
+}
+.room-host .room-actions {
+  gap: 10px;
+}
+.room-host .room-actions .primary {
+  min-height: 44px;
+}
+.room-board .room-model-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--edge);
+  background: var(--control);
+  color: var(--ink);
+  font: 510 14px/1.35 var(--sans);
+  margin-top: 10px;
+  text-align: left;
+  border-radius: 8px;
+}
+.room-board .room-model-toggle:hover {
+  border-color: var(--accent);
+}
+.room-board .room-model-toggle .studio-icon:first-child {
+  color: var(--action);
+}
+.room-board .room-model-toggle .studio-icon:last-child {
+  color: var(--muted);
 }
 @media (min-height: 535px) {
   @container vote (min-width:741px) {
     .studio-dialog .room-invitation {
       position: sticky;
-      top: 48px;
+      top: 0;
     }
     .studio-dialog .room-invitation img {
-      width: min(100%, calc(100dvh - 270px));
+      width: min(100%, calc(100dvh - 290px));
     }
   }
-}
-.studio-dialog:has(.room-host) > header h2 {
-  color: var(--muted);
-  font-size: 15px;
 }
 /* Use the entire width for the next round controls, so revealing the
    explanation doesn't shrink an otherwise full-size projected slide. */
 @container vote (min-width: 880px) {
   .room-host .room-columns:has(.room-explanation) {
-    grid-template-columns: minmax(0, 0.35fr) minmax(0, 1fr);
+    grid-template-columns: minmax(200px, 26%) minmax(0, 1fr);
     row-gap: 0;
   }
   .room-host .room-columns:has(.room-explanation) .room-invitation {
@@ -545,10 +632,11 @@
     align-items: center;
     align-content: center;
     gap: 8px 12px;
+    padding: 12px;
   }
   .room-host .room-invitation img {
     grid-column: 1;
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 4;
   }
   .room-host .room-invitation > :not(img) {
     grid-column: 2;
@@ -569,6 +657,9 @@
   }
 }
 @container vote (max-width: 480px) {
+  .room-tally small {
+    display: none;
+  }
   .room-board .room-heading {
     align-items: start;
     flex-direction: column;
@@ -620,5 +711,40 @@
 @media (prefers-reduced-motion: reduce) {
   .room-option .response-bar {
     transition: none;
+  }
+}
+
+.room-board .demo-badge,
+.room-board .room-demo-profile {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  font: 500 12px/1.5 var(--mono);
+  color: var(--accent-light);
+  background: var(--tint);
+  border-radius: 6px;
+  align-self: center;
+}
+.room-host .room-invitation .demo-badge {
+  justify-self: center;
+}
+.room-student .room-demo-profile {
+  margin-bottom: 16px;
+}
+.room-student:has(.demo-entry) {
+  max-width: 500px;
+}
+.room-board .demo-entry {
+  display: grid;
+  gap: 12px;
+}
+.room-board .demo-entry p {
+  font: 400 16px/1.55 var(--sans);
+  color: var(--muted);
+}
+@container vote (max-width:740px) {
+  .room-host .room-invitation:has(.demo-badge) img {
+    grid-row: 1 / span 5;
   }
 }

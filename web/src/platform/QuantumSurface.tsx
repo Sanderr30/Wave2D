@@ -9,6 +9,8 @@ import {
 } from "../scenes/quantumProjection";
 export { surfaceGridPoint } from "../scenes/quantumProjection";
 
+const initialCamera = { ...defaultCamera, elevation: 0.68 };
+
 type Props = {
   density?: Float32Array;
   potential: Float32Array;
@@ -52,7 +54,7 @@ function Surface({
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.scale(dpr, dpr);
-    ctx.fillStyle = "#11141c";
+    ctx.fillStyle = "#0d0e14";
     ctx.fillRect(0, 0, w, h);
     if (!w || !h) return;
     const { nx, ny } = config;
@@ -70,9 +72,9 @@ function Surface({
     for (let k = 0; k < nx * ny; k++) {
       const v = densityBrightness(p.density?.[k] ?? 0);
       const wall = p.potential[k] / config.barrierHeight;
-      data.data[k * 4] = 18 + v * 143 + wall * 118;
-      data.data[k * 4 + 1] = 20 + v * 116 + wall * 78;
-      data.data[k * 4 + 2] = 28 + v * 215 + wall * 12;
+      data.data[k * 4] = 16 + v * 239 + wall * 191;
+      data.data[k * 4 + 1] = 17 + v * 97 + wall * 104;
+      data.data[k * 4 + 2] = 24 + v * 132 + wall * 17;
       data.data[k * 4 + 3] = 255;
     }
     brush.putImageData(data, 0, 0);
@@ -91,12 +93,12 @@ function Surface({
       ctx.moveTo(...project(-6, y));
       ctx.lineTo(...project(6, y));
     }
-    ctx.strokeStyle = "#bfb4f32b";
+    ctx.strokeStyle = "#ff9aba2b";
     ctx.lineWidth = 0.8;
     ctx.stroke();
 
     // Trace finite barriers on both views, including low potentials.
-    ctx.strokeStyle = "#e7bb72";
+    ctx.strokeStyle = "#ffa443";
     ctx.lineWidth = 1.15;
     ctx.beginPath();
     for (let j = 0; j < ny; j++)
@@ -131,18 +133,18 @@ function Surface({
         const v = i / 255;
         return (
           "rgb(" +
-          Math.round(45 + v * 116) +
+          Math.round(52 + v * 203) +
           " " +
-          Math.round(42 + v * 94) +
+          Math.round(31 + v * 83) +
           " " +
-          Math.round(70 + v * 173) +
+          Math.round(49 + v * 107) +
           ")"
         );
       });
       // Traverse from the back to the front of the projected grid.
       const forwardX = transform[1] >= 0,
         forwardY = transform[3] >= 0;
-      ctx.strokeStyle = "#c4b6ff44";
+      ctx.strokeStyle = "#ff9aba44";
       ctx.lineWidth = 0.55;
       for (let row = 0; row < ny - 1; row++) {
         const j = forwardY ? row : ny - 2 - row;
@@ -166,8 +168,8 @@ function Surface({
         }
       }
       if (scale < 1) {
-        ctx.fillStyle = "#e1daff";
-        ctx.font = "13px sans-serif";
+        ctx.fillStyle = "#eeeff4";
+        ctx.font = '13px "JetBrains Mono Variable", monospace';
         ctx.fillText(
           "Высота × " + scale.toPrecision(2).replace(".", ","),
           12,
@@ -176,7 +178,7 @@ function Surface({
       }
     }
     ctx.fillStyle = "#bec3d0";
-    ctx.font = "13px sans-serif";
+    ctx.font = '13px "JetBrains Mono Variable", monospace';
     for (const [label, x, y] of [
       ["x", 5.8, 0],
       ["y", 0, 3.7],
@@ -250,11 +252,11 @@ function Surface({
 export function QuantumSurface(props: Props) {
   const [view, setView] = useState<"3d" | "2d" | "both">("3d"),
     [tool, setTool] = useState<"draw" | "rotate">("draw"),
-    [camera, setCamera] = useState(defaultCamera);
+    [camera, setCamera] = useState(initialCamera);
   return (
     <div className="quantum-surface">
       <div className="surface-toolbar">
-        <div className="segmented">
+        <div className="segmented" role="group" aria-label="Вид графика">
           {(["3d", "2d", "both"] as const).map((v) => (
             <button
               key={v}
@@ -265,27 +267,34 @@ export function QuantumSurface(props: Props) {
             </button>
           ))}
         </div>
-        <div className="segmented">
-          <button
-            aria-pressed={tool === "draw"}
-            onClick={() => setTool("draw")}
-          >
-            Рисовать
-          </button>
-          <button
-            aria-pressed={tool === "rotate"}
-            disabled={view === "2d"}
-            onClick={() => setTool("rotate")}
-          >
-            Вращать
-          </button>
-        </div>
-        <button
-          className="button ghost"
-          onClick={() => setCamera(defaultCamera)}
-        >
-          Исходный ракурс
-        </button>
+        {view !== "2d" && (
+          <>
+            <div
+              className="segmented"
+              role="group"
+              aria-label="Действие на 3D-графике"
+            >
+              <button
+                aria-pressed={tool === "draw"}
+                onClick={() => setTool("draw")}
+              >
+                Рисовать
+              </button>
+              <button
+                aria-pressed={tool === "rotate"}
+                onClick={() => setTool("rotate")}
+              >
+                Вращать
+              </button>
+            </div>
+            <button
+              className="button ghost"
+              onClick={() => setCamera(initialCamera)}
+            >
+              Исходный ракурс
+            </button>
+          </>
+        )}
       </div>
       <div className={`surface-views ${view === "both" ? "dual-view" : ""}`}>
         {view !== "2d" && (
@@ -307,10 +316,10 @@ export function QuantumSurface(props: Props) {
           />
         )}
       </div>
-      <p className="surface-note">
-        Высота — плотность вероятности, а не третья координата. Охристый —
-        потенциал на плоскости. Оба вида показывают одно состояние.
-      </p>
+      <div className="surface-legend">
+        <span>Плотность вероятности |ψ|²</span>
+        <span>Потенциал V</span>
+      </div>
     </div>
   );
 }

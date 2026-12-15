@@ -1,10 +1,10 @@
 /* Flat instrument surfaces: no decorative blur, gradients, or glow. */
 :root {
-  --glass-tint: #202020;
-  --glass-edge: #393939;
+  --glass-tint: #181920;
+  --glass-edge: #343645;
   --glass-highlight: transparent;
-  --glass-selected: #353535;
-  --glass-hover: #2b2b2b;
+  --glass-selected: #382433;
+  --glass-hover: #242533;
   --glass-shadow: transparent;
 }
 .glass-surface { background: var(--glass-tint); border: 1px solid var(--glass-edge); }

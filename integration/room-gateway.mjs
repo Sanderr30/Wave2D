@@ -39,7 +39,7 @@ export function wave2dRoomGateway({
       return null;
     const path = url.pathname.slice(site.pathname.length);
     if (
-      !/^api\/(?:classroom\/rooms(?:\/[0-9A-F]{6}(?:\/(?:join|answer|action|results))?)?|slides\/(?:status|rooms|editor-legacy|editor-example|(?:editor(?:-courses)?|public|courses|practice|present)(?:\/[a-z0-9-]{1,64}){0,3}))$/.test(
+      !/^api\/(?:classroom\/rooms(?:\/[0-9A-F]{6}(?:\/(?:join|answer|action|results))?)?|slides\/(?:media\/(?:upload|read|check)|status|rooms|editor-legacy|editor-example|(?:editor(?:-courses)?|public|courses|practice|present)(?:\/[a-z0-9-]{1,64}){0,3}))$/.test(
         path,
       )
     )
@@ -61,12 +61,22 @@ export function wave2dRoomGateway({
     if ((origin || request.method !== "GET") && origin !== site.origin)
       return reject(403, "Нужен запрос с сайта курса.");
     const write = request.method !== "GET";
+    const upload = path === "api/slides/media/upload";
+    const readImage = path === "api/slides/media/read";
+    const content = upload ? "application/octet-stream" : "application/json";
     if (
       write &&
-      request.headers.get("content-type")?.split(";")[0].trim() !==
-        "application/json"
+      request.headers.get("content-type")?.split(";")[0].trim() !== content
     )
-      return reject(415, "Требуется JSON.");
+      return reject(
+        415,
+        upload ? "Нужен файл изображения." : "Требуется JSON.",
+      );
+    if (
+      upload &&
+      Number(request.headers.get("content-length")) > 8 * 1024 * 1024
+    )
+      return reject(413, "Изображение больше 8 МиБ.");
     try {
       const session = await readSession(request);
       // Build fresh headers. Never pass through cookies, client-supplied
@@ -75,7 +85,7 @@ export function wave2dRoomGateway({
         Accept: "application/json",
         Origin: target.origin,
       });
-      if (write) headers.set("Content-Type", "application/json");
+      if (write) headers.set("Content-Type", content);
       const auth = request.headers.get("authorization");
       if (auth) headers.set("Authorization", auth);
       if (session) {
@@ -94,15 +104,24 @@ export function wave2dRoomGateway({
         redirect: "error",
         cache: "no-store",
         credentials: "omit",
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(11000)]),
+        signal: AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(upload || readImage ? 25000 : 11000),
+        ]),
         ...(write ? { body: request.body, duplex: "half" } : {}),
       });
-      if (!result.headers.get("content-type")?.startsWith("application/json"))
+      const type = result.headers.get("content-type");
+      const image =
+        readImage &&
+        result.ok &&
+        /^image\/(?:jpeg|png|gif|webp)$/.test(type ?? "");
+      if (!image && !type?.startsWith("application/json"))
         return reject(502, "Сервис курса временно недоступен.");
       return new Response(result.body, {
         status: result.status,
         headers: {
-          "Content-Type": "application/json; charset=utf-8",
+          "Content-Type": image ? type : "application/json; charset=utf-8",
+          "Cross-Origin-Resource-Policy": "same-origin",
           "X-Content-Type-Options": "nosniff",
           "Cache-Control": "private, no-store",
         },

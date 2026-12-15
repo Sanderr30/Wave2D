@@ -95,7 +95,29 @@ func main() {
 	if err := checkPrivateStore(webDir, slideDir); err != nil {
 		log.Fatal(err)
 	}
+	roomsDir := os.Getenv("WAVE2D_ROOMS_DIR")
+	if roomsDir == "" && slideDir != "" {
+		roomsDir = filepath.Join(slideDir, ".rooms")
+	}
+	if err := checkPrivateStore(webDir, roomsDir); err != nil {
+		log.Fatal("WAVE2D_ROOMS_DIR must be a writable directory outside WAVE2D_WEB_DIR")
+	}
+	if len(os.Args) > 1 && os.Args[1] == "media-copy" {
+		if len(os.Args) != 3 {
+			log.Fatal("usage: classroom media-copy local|s3")
+		}
+		n, err := migrateMedia(slideDir, roomsDir, os.Args[2])
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("Checked %d image(s) at destination %s", n, os.Args[2])
+		return
+	}
 	slides, err := openSlides(slideDir, data, handler)
+	if err != nil {
+		log.Fatal(err)
+	}
+	slides.media.store, err = configuredMedia(slideDir)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -112,19 +134,12 @@ func main() {
 	if len(handler.models) == 0 {
 		log.Fatal("empty classroom catalog")
 	}
-	roomsDir := os.Getenv("WAVE2D_ROOMS_DIR")
-	if roomsDir == "" && slideDir != "" {
-		roomsDir = filepath.Join(slideDir, ".rooms")
-	}
-	if err := checkPrivateStore(webDir, roomsDir); err != nil {
-		log.Fatal("WAVE2D_ROOMS_DIR must be a writable directory outside WAVE2D_WEB_DIR")
-	}
 	if err := handler.restoreRooms(roomsDir); err != nil {
 		log.Fatal(err)
 	}
 	go handler.sweepRooms()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /ready", storeReadiness(slideDir, roomsDir))
+	mux.HandleFunc("GET /ready", mediaReadiness(slides.media.store, slideDir, roomsDir))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -149,8 +164,8 @@ func main() {
 	}
 	server := &http.Server{
 		Addr:    net.JoinHostPort(env("HOST", "127.0.0.1"), env("PORT", "4318")),
-		Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: 24 * time.Second, IdleTimeout: apiIdleTimeout, MaxHeaderBytes: 16 << 10,
+		Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 24 * time.Second,
+		WriteTimeout: 35 * time.Second, IdleTimeout: apiIdleTimeout, MaxHeaderBytes: 16 << 10,
 	}
 	log.Printf("Wave2D API listening on %s", server.Addr)
 	log.Fatal(server.ListenAndServe())

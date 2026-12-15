@@ -1,6 +1,6 @@
 import { gaussian, quadraticPacket } from "../physics/gaussian";
 import { experimentById } from "./models";
-import { curve, gold, purple, teal } from "./figureGeometry";
+import { curve, gold, trace, comparison } from "./figureGeometry";
 
 const decimal = (n: number) => n.toFixed(2).replace(".", ",");
 
@@ -46,14 +46,14 @@ export function DispersionFigure({ time }: { time: number }) {
                   250,
                 )}
                 fill="none"
-                stroke={teal}
+                stroke={comparison}
                 strokeWidth="2"
                 strokeDasharray="5 5"
               />
             ))}
             <path
               d={curve((u) => wave(u).re, 50, 660, y, 16, 450)}
-              stroke={purple}
+              stroke={trace}
               strokeWidth="2.7"
               fill="none"
             />
@@ -78,7 +78,7 @@ export function UncertaintyFigure({ time }: { time: number }) {
               x={x + 145}
               y="44"
               textAnchor="middle"
-              fill={i ? teal : purple}
+              fill={i ? comparison : trace}
             >
               {i ? "Импульс · Δp = " : "Координата · Δx = "}
               {decimal(s)}
@@ -93,7 +93,7 @@ export function UncertaintyFigure({ time }: { time: number }) {
                 104,
                 300,
               )}
-              stroke={i ? teal : purple}
+              stroke={i ? comparison : trace}
               strokeWidth="3"
               fill="none"
             />
@@ -155,7 +155,7 @@ export function MomentumShiftFigure({ time }: { time: number }) {
               280,
             )}
             fill="none"
-            stroke={i ? teal : purple}
+            stroke={i ? comparison : trace}
             strokeWidth={i ? 2.5 : 4}
             strokeDasharray={i ? "7 5" : undefined}
           />
@@ -163,7 +163,7 @@ export function MomentumShiftFigure({ time }: { time: number }) {
             x={i ? 460 : 260}
             y="323"
             textAnchor="middle"
-            fill={i ? teal : purple}
+            fill={i ? comparison : trace}
           >
             ⟨p⟩ = {k}
           </text>
@@ -209,14 +209,14 @@ export function GratingFigure() {
       <path
         d={curve(intensity(1), 60, 660, 258, 198, 480)}
         fill="none"
-        stroke={teal}
+        stroke={comparison}
         strokeDasharray="7 5"
         strokeWidth="2"
       />
       <path
         d={curve(intensity(6), 60, 660, 258, 198, 960)}
         fill="none"
-        stroke={purple}
+        stroke={trace}
         strokeWidth="2.5"
       />
       {[-3, 3].map((m) => (
@@ -234,13 +234,13 @@ export function GratingFigure() {
 export function RefractionFigure({ id }: { id: string }) {
   return (
     <>
-      <rect x="44" y="170" width="632" height="153" fill={teal} opacity=".06" />
+      <rect x="44" y="170" width="632" height="153" fill={comparison} opacity=".06" />
       <path d="M44 170H676M360 16V326" className="science-axis" />
       {[1, 1.5].map((n, i) => {
         const sin = Math.SQRT1_2 / n,
           cos = Math.sqrt(1 - sin * sin);
         const y = i ? 150 : -150;
-        const color = i ? teal : purple;
+        const color = i ? comparison : trace;
         const dx = (y * sin) / cos;
         const end = 360 + dx + " " + (170 + y);
         return (
@@ -307,13 +307,13 @@ export function FilmFigure({ id }: { id: string }) {
   );
   return (
     <>
-      <rect x="43" y="143" width="634" height="120" fill={teal} opacity=".08" />
+      <rect x="43" y="143" width="634" height="120" fill={comparison} opacity=".08" />
       <path d="M43 143H677M43 263H677" className="science-axis" />
-      {ray(x - outer, 37, x, 143, purple)}
-      {ray(x, 143, x + outer, 37, purple)}
-      {ray(x, 143, x + dx, 263, teal)}
-      {ray(x + dx, 263, x + 2 * dx, 143, teal)}
-      {ray(x + 2 * dx, 143, x + 2 * dx + outer, 37, teal)}
+      {ray(x - outer, 37, x, 143, trace)}
+      {ray(x, 143, x + outer, 37, trace)}
+      {ray(x, 143, x + dx, 263, comparison)}
+      {ray(x + dx, 263, x + 2 * dx, 143, comparison)}
+      {ray(x + 2 * dx, 143, x + 2 * dx + outer, 37, comparison)}
       <text x="67" y="93">
         Воздух
       </text>
@@ -323,10 +323,10 @@ export function FilmFigure({ id }: { id: string }) {
       <text x="67" y="313">
         Воздух
       </text>
-      <text x="655" y="110" textAnchor="end" fill={purple}>
+      <text x="655" y="110" textAnchor="end" fill={trace}>
         Скачок фазы π
       </text>
-      <text x="655" y="237" textAnchor="end" fill={teal}>
+      <text x="655" y="237" textAnchor="end" fill={comparison}>
         Без скачка фазы
       </text>
       <text x="656" y="313" textAnchor="end">

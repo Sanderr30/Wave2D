@@ -175,7 +175,18 @@ test("the model picker never covers the first parameter, even after narrowing a 
   await check();
   await btn(page, "Масштаб 100%").click();
   await model.hover();
-  await drag(page, btn(page, "Изменить ширину · Опыт"), -480, 0);
+  const resize = btn(page, "Изменить ширину · Опыт");
+  await expect
+    .poll(() =>
+      resize.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return (
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e
+        );
+      }),
+    )
+    .toBe(true);
+  await drag(page, resize, -480, 0);
   await expect(btn(page, "Авторасстановка")).toBeVisible();
   await check();
   await expect

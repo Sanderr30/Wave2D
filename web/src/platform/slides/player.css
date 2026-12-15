@@ -78,7 +78,7 @@
 }
 .studio-mode .slide-choice:has(input:checked):not(.answer-error, .answer-key) {
   border-color: var(--accent);
-  background: #424450;
+  background: var(--tint);
 }
 .studio-mode .slide-choice.answer-error {
   border-color: #f6a499;
@@ -414,9 +414,7 @@
   --instrument-border: var(--edge);
   background: var(--surface);
   color: #eeeef6;
-  font:
-    400 16px/1.35 "IBM Plex Sans Variable",
-    sans-serif;
+  font: 400 16px/1.35 var(--sans);
   border-radius: 7px;
 }
 .platform .scene-player .polarization.embedded-scene .lecture-footer[hidden] {
@@ -449,7 +447,7 @@
   right: 4%;
 }
 .platform .polarization.embedded-scene .optics-diagram text {
-  fill: #d7d6ed;
+  fill: var(--ink);
   font-size: 17px;
 }
 .polar-actions {
@@ -471,10 +469,8 @@
   max-width: 520px;
   gap: 6px;
   min-width: 0;
-  font:
-    400 16px/1.35 "IBM Plex Sans Variable",
-    sans-serif;
-  color: #e3e3f1;
+  font: 400 16px/1.35 var(--sans);
+  color: var(--ink);
 }
 .platform .scene-player .embedded-scene .polar-slider input {
   width: 100%;
@@ -483,8 +479,8 @@
 }
 .platform .embedded-scene .polar-slider output {
   color: var(--accent);
-  font-family: inherit;
-  font-weight: 550;
+  font-family: var(--mono);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .platform .embedded-scene .polar-reading {
@@ -496,15 +492,15 @@
   font-size: 14px;
 }
 .platform .embedded-scene .polar-reading strong {
-  font-family: inherit;
+  font-family: var(--mono);
   font-size: 20px;
-  color: #76e3cc;
+  color: var(--plot-comparison);
 }
 .platform .embedded-scene .polar-reading small {
   font-size: 14px;
 }
 .platform .embedded-scene .intensity-track > span {
-  background: #70dfc9;
+  background: #a8cd77;
 }
 .platform .embedded-scene .polar-controls .segmented {
   background: none;
@@ -518,7 +514,7 @@
 .platform .embedded-scene .polar-controls .segmented button {
   padding: 8px;
   font-size: 14px;
-  color: #d4d1e8;
+  color: var(--ink);
   border: 1px solid #424450;
   border-radius: 7px;
   background: var(--raised);
@@ -618,13 +614,6 @@
     font-size: 13px;
     padding: 8px 9px;
   }
-  .studio-mode .slide-control:has(.finish-button) .slide-picker {
-    width: 40px;
-    flex: none;
-  }
-  .studio-mode .slide-control:has(.finish-button) .slide-picker span {
-    display: none;
-  }
   .studio-mode .slide-control:has(.finish-button) .slide-counter {
     font-size: 12px;
   }
@@ -640,12 +629,14 @@
     .polarization.embedded-scene
     .polar-controls:has(.segmented) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px 12px;
+    grid-template-columns: auto repeat(2, minmax(0, 1fr));
+    gap: 6px 9px;
     padding: 8px;
   }
   .platform .embedded-scene .polar-controls:has(.segmented) .polar-slider {
     grid-row: 1;
+    width: 100%;
+    align-self: end;
     gap: 2px;
     font-size: 13px;
   }
@@ -658,7 +649,7 @@
     gap: 2px 6px;
   }
   .platform .embedded-scene .polar-controls:has(.segmented) .polar-actions {
-    grid-row: 2;
+    grid-row: 1;
     grid-column: 1;
     z-index: 1;
     gap: 4px;
@@ -684,17 +675,51 @@
   .platform .embedded-scene .polar-controls .segmented {
     grid-row: 2;
     grid-column: 1/-1;
-    padding-left: 76px;
-    justify-content: flex-end;
+    padding-left: 0;
+    justify-content: space-between;
   }
   .platform .embedded-scene .polar-controls .segmented button {
     font-size: 12px;
     padding: 6px 4px;
+    flex: 1 0 auto;
     min-height: 34px;
   }
   .platform .polarization.embedded-scene .wave-end-label {
     width: 40%;
     text-align: right;
+  }
+}
+.platform
+  .polarization.embedded-scene
+  .polar-wave[data-stacked]
+  :is(.wave-axis-label, .wave-end-label) {
+  width: 100%;
+  max-width: none;
+  left: 0;
+  text-align: center;
+  font: 12px/1.4 var(--sans);
+  color: var(--ink);
+}
+.platform
+  .polarization.embedded-scene
+  .polar-wave[data-stacked]
+  .wave-axis-label {
+  bottom: 53%;
+}
+.platform
+  .polarization.embedded-scene
+  .polar-wave[data-stacked]
+  .wave-end-label {
+  bottom: 2%;
+}
+@media (max-width: 680px) {
+  .slide-show .slide-block .scene-player:has(.polar-wave) {
+    height: clamp(314px, min(62dvh, 100dvh - 312px), 530px);
+  }
+}
+@media (max-width: 355px) {
+  .platform .embedded-scene .polar-controls:has(.segmented) .polar-actions {
+    flex-direction: column;
   }
 }
 @media (min-width: 651px) {

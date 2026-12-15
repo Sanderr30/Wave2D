@@ -18,7 +18,8 @@ var adminOnly = apiError{403, "Требуются права администр�
 var presenterOnly = apiError{403, "Показ вопросов доступен преподавателю."}
 
 type identity struct {
-	isu             string // Only verified identities can be written to attendance reports.
+	isu             string // Only verified identities can populate the ISU field.
+	demo, demoLogin bool   // Local profile and opt-in presentation mode, never a site identity.
 	lecturer, admin bool
 }
 
@@ -28,7 +29,7 @@ func (id identity) role() string {
 		return "admin"
 	case id.lecturer:
 		return "teacher"
-	case id.isu != "":
+	case id.isu != "" || id.demo:
 		return "student"
 	default:
 		return "guest"
@@ -118,11 +119,14 @@ func (s *classroom) trustsProxy(ip netip.Addr) bool {
 // separately restricted to the server's ISU allowlist, even for site staff.
 func (s *classroom) identityFor(r *http.Request) identity {
 	if s.localDemo(r) {
+		demonstration := r.Header.Get("X-Wave2D-Audience-Demo") == "1"
 		switch r.Header.Get("X-Wave2D-Demo") {
 		case "admin":
-			return identity{admin: true, lecturer: true}
+			return identity{admin: true, lecturer: true, demo: true, demoLogin: demonstration}
 		case "teacher":
-			return identity{lecturer: true}
+			return identity{lecturer: true, demo: true, demoLogin: demonstration}
+		case "student":
+			return identity{demo: true}
 		}
 	}
 	if s.identityKey == "" {
@@ -145,9 +149,6 @@ func (s *classroom) identityFor(r *http.Request) identity {
 func (s *classroom) accessStatus(r *http.Request, enabled bool) map[string]any {
 	id := s.identityFor(r)
 	mock := s.localDemo(r)
-	role := id.role()
-	if mock && r.Header.Get("X-Wave2D-Demo") == "student" {
-		role = "student"
-	}
-	return map[string]any{"enabled": enabled, "publicURL": s.publicURL, "legacyArchive": id.admin && os.Getenv("WAVE2D_LEGACY_LESSONS") != "", "mock": mock, "role": role, "isu": id.isu}
+
+	return map[string]any{"enabled": enabled, "publicURL": s.publicURL, "legacyArchive": id.admin && os.Getenv("WAVE2D_LEGACY_LESSONS") != "", "mock": mock, "role": id.role(), "isu": id.isu}
 }

@@ -1,3 +1,4 @@
+import { MediaScope, SlideImage } from "./slides/SlideImage";
 import { useNotice } from "./Notices";
 import { profileKey } from "./host";
 import { AccountContext } from "./HostTools";
@@ -25,7 +26,15 @@ import { experimentById } from "./models";
 
 const lectureRooms = new Map<string, string>();
 
-function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
+function Invitation({
+  code,
+  lecture,
+  demo,
+}: {
+  code: string;
+  lecture: boolean;
+  demo?: boolean;
+}) {
   const { publicURL } = useContext(AccountContext);
   const address = sharedLink(
     "classroom/" + code + (lecture ? "/lecture" : ""),
@@ -37,7 +46,7 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
     void import("qrcode")
       .then(({ toDataURL }) =>
         toDataURL(address, {
-          width: 352,
+          width: 704,
           margin: 4,
           errorCorrectionLevel: "M",
         }),
@@ -54,6 +63,7 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
   }, [address]);
   return (
     <div className="room-invitation">
+      {demo && <span className="demo-badge">Демо для аудитории</span>}
       {qr && (
         <img
           width={176}
@@ -71,6 +81,7 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
         title="Открыть ссылку для участников"
       >
         {code}
+        <Icon name="link" />
       </a>
       <CopyLink
         address={address}
@@ -356,7 +367,12 @@ export function Classroom({
   return (
     <div className={"room-board " + (host ? "room-host" : "room-student")}>
       <div className="room-heading" ref={heading}>
-        <Title>{workshop?.title ?? room.title}</Title>
+        <Title>
+          <span className="room-heading-icon">
+            <Icon name="poll" />
+          </span>
+          {workshop?.title ?? room.title}
+        </Title>
         <span className={"room-state " + (!online ? "offline" : room.phase)}>
           Задание {room.round} ·{" "}
           {!online
@@ -375,7 +391,14 @@ export function Classroom({
         </div>
       )}
       <div className="room-columns">
-        {host && <Invitation key={code} code={code} lecture={lecture} />}
+        {host && (
+          <Invitation
+            key={code}
+            code={code}
+            lecture={lecture}
+            demo={room.demoLogin}
+          />
+        )}
         <Round
           key={room.round}
           lecture={lecture}
@@ -441,7 +464,13 @@ function Round({
     room.phase === "open" && draft !== null && draft !== confirmed;
   const choice = editing ? draft : confirmed;
   const open = room.phase === "open";
+  // Defer mounting the simulation until it is opened. Keep its values
+  // when the learner collapses it to answer on a small screen.
+  const [showModel, setModel] = useState<boolean>();
+  const model =
+    room.question.experiment && experimentById(room.question.experiment);
   const observer = room.role === "observer";
+  const demoEntrance = observer && open && room.demoLogin;
   const canVote = !teacher && open && online && !busy;
 
   useEffect(() => () => activeRequest.current?.abort(), []);
@@ -552,35 +581,67 @@ function Round({
 
   return (
     <div className="room-layout">
-      <div className="room-prompt">
-        <p>
-          {room.question.prompt ? (
-            <InlineMath text={room.question.prompt} />
-          ) : open ? (
-            "Войдите в комнату, чтобы увидеть вопрос"
-          ) : (
-            "Голосование закрыто"
-          )}
+      {room.demoIsu && (
+        <p className="room-demo-profile">
+          Студент · Учебный ИСУ {room.demoIsu}
         </p>
+      )}
+      <div className="room-prompt">
+        {demoEntrance ? (
+          <div className="demo-entry">
+            <span className="demo-badge">Демонстрация</span>
+            <h2>Вход в аудиторию</h2>
+            <p>
+              В этой комнате вы получите учебный номер ИСУ. Он будет виден
+              преподавателю вместе с ответами.
+            </p>
+          </div>
+        ) : (
+          <p>
+            {room.question.prompt ? (
+              <InlineMath text={room.question.prompt} />
+            ) : open ? (
+              "Войдите в комнату, чтобы увидеть вопрос"
+            ) : (
+              "Голосование закрыто"
+            )}
+          </p>
+        )}
         {room.question.text && <MarkdownWithMath text={room.question.text} />}
         {room.question.formula && <MathBlock value={room.question.formula} />}
-        {room.question.experiment &&
-          experimentById(room.question.experiment) && (
-            <div className="studio-mode poll-experiment">
-              <Model
-                key={room.code + "-" + room.round}
-                slide={{
-                  id: room.question.id,
-                  kind: "experiment",
-                  title: room.question.prompt,
-                  experiment: room.question.experiment,
-                  parameters: room.question.parameters,
-                }}
-              />
-            </div>
-          )}
+        {model && (
+          <button
+            type="button"
+            className="room-model-toggle"
+            aria-expanded={!!showModel}
+            onClick={() => setModel(!showModel)}
+          >
+            <Icon name="experiment" />
+            {model.title}
+            <Icon name={showModel ? "up" : "down"} />
+          </button>
+        )}
+        {model && showModel !== undefined && (
+          <div className="studio-mode poll-experiment" hidden={!showModel}>
+            <Model
+              active={showModel}
+              key={room.code + "-" + room.round}
+              slide={{
+                id: room.question.id,
+                kind: "experiment",
+                title: room.question.prompt,
+                experiment: room.question.experiment,
+                parameters: room.question.parameters,
+              }}
+            />
+          </div>
+        )}
         {room.question.extras?.map((e) =>
-          e.kind === "formula" ? (
+          e.kind === "image" ? (
+            <MediaScope.Provider key={e.id} value={{ room: room.code, token }}>
+              <SlideImage picture={e} />
+            </MediaScope.Provider>
+          ) : e.kind === "formula" ? (
             <MathBlock key={e.id} value={e.value} />
           ) : (
             <MarkdownWithMath key={e.id} text={e.value} />
@@ -592,6 +653,7 @@ function Round({
           <div className="room-summary">
             <h2>Ответы группы</h2>
             <span>
+              <Icon name="users" />
               Участников: {room.participants} · Ответов: {room.answered}
             </span>
           </div>
@@ -612,7 +674,7 @@ function Round({
                 }
                 key={i}
               >
-                {count !== undefined && (
+                {pct > 0 && (
                   <span
                     className="response-bar"
                     style={{ width: pct + "%" }}
@@ -643,7 +705,10 @@ function Round({
                   <InlineMath text={option} />
                 </span>
                 {count !== undefined && (
-                  <strong className="vote-count">{count}</strong>
+                  <span className="room-tally">
+                    {room.answered ? <small>{Math.round(pct)}%</small> : null}
+                    <strong className="vote-count">{count}</strong>
+                  </span>
                 )}
               </label>
             );
@@ -706,7 +771,9 @@ function Round({
                 {confirmed !== null
                   ? "Изменить ответ"
                   : observer && choice === null
-                    ? "Участвовать"
+                    ? demoEntrance
+                      ? "Войти как студент"
+                      : "Участвовать"
                     : "Отправить ответ"}
               </button>
             )}
@@ -766,7 +833,7 @@ function Round({
                   disabled={busy || !online}
                   onClick={() => void command("reveal")}
                 >
-                  Закрыть голосование и показать ответ
+                  <Icon name="check" /> Закрыть голосование и показать ответ
                 </button>
               ) : (
                 <button

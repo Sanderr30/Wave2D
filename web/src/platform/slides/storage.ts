@@ -1,3 +1,4 @@
+import { syncImages } from "./images";
 import { profileKey, demoHeaders } from "../host";
 import { uniqueId } from "../id";
 import {
@@ -116,17 +117,28 @@ export async function recover(d: Draft): Promise<Version | undefined> {
 }
 
 export async function saveDeck(d: Draft, mode: SaveMode) {
-  const v = await slidesAPI<Version>(
-    "editor/" + d.id,
-    {
-      base: d.revision,
-      courseId: d.courseId,
-      mutation: d.mutation,
-      mode,
-      deck: d.deck,
-    },
-    "PUT",
-  );
+  const store = () =>
+    slidesAPI<Version>(
+      "editor/" + d.id,
+      {
+        base: d.revision,
+        courseId: d.courseId,
+        mutation: d.mutation,
+        mode,
+        deck: d.deck,
+      },
+      "PUT",
+    );
+  // A normal save needs just one batch of server-side size checks. Only
+  // recover missing blobs if the server asks, using the same operation ID.
+  let v: Version;
+  try {
+    v = await store();
+  } catch (e) {
+    if (!(e instanceof SlideError) || e.status !== 422) throw e;
+    await syncImages(d.deck);
+    v = await store();
+  }
   if (
     v.id !== d.id ||
     v.revision !== d.revision + (v.unchanged ? 0 : 1) ||

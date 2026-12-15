@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -150,7 +151,34 @@ func (s *slideStore) list(private bool) ([]deckMeta, error) {
 	sort.SliceStable(list, func(i, j int) bool { return list[i].Updated > list[j].Updated })
 	return list, nil
 }
-func (s *slideStore) save(id string, c deckChange) (deckVersion, error) {
+
+// Hiding a previously saved deck must still work while the bucket is down.
+// Newly referenced files always require a size and existence check. The
+// revision is checked again inside the write lock below.
+func (s *slideStore) knownImages(id string, base int, d deck) bool {
+	ids := imageIDs(d)
+	if len(ids) == 0 {
+		return true
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	v, err := s.read(id, 0)
+	if err != nil || v.Revision != base {
+		return false
+	}
+	known := map[string]bool{}
+	for _, k := range imageIDs(v.Deck) {
+		known[k] = true
+	}
+	for _, k := range ids {
+		if !known[k] {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *slideStore) saveContext(ctx context.Context, id string, c deckChange) (deckVersion, error) {
 	var current deckVersion
 	if c.CourseID != "" && !slideID.MatchString(c.CourseID) {
 		return current, apiError{400, "Неизвестный курс."}
@@ -160,6 +188,11 @@ func (s *slideStore) save(id string, c deckChange) (deckVersion, error) {
 	}
 	if err := s.validate(c.Deck, c.Mode == "publish"); err != nil {
 		return current, err
+	}
+	if c.Mode != "unpublish" || !s.knownImages(id, *c.Base, c.Deck) {
+		if err := s.media.require(ctx, c.Deck); err != nil {
+			return current, err
+		}
 	}
 	payload, err := json.Marshal(c)
 	if err != nil {

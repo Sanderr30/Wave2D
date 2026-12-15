@@ -82,17 +82,30 @@ export function Publication({
               )}
             </div>
             {visible && (
-              <a
-                className="publication-url"
-                title={address}
-                href={address}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {address}
-              </a>
+              <div className="publication-link">
+                <Icon name="link" />
+                <a
+                  className="publication-url"
+                  title={address}
+                  href={address}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {address}
+                </a>
+                <CopyLink
+                  compact
+                  address={address}
+                  label={
+                    draft.deck.kind === "test"
+                      ? "Адрес теста"
+                      : "Адрес презентации"
+                  }
+                  className="studio-icon-btn"
+                />
+              </div>
             )}
-            <div className="studio-doc-tools">
+            <div className="publication-actions">
               {current && (
                 <button
                   className={"studio-btn" + (changes ? "" : " primary")}
@@ -105,23 +118,13 @@ export function Publication({
                     : "Открыть показ"}
                 </button>
               )}
-              {visible && (
-                <CopyLink
-                  address={address}
-                  label={
-                    draft.deck.kind === "test"
-                      ? "Адрес теста"
-                      : "Адрес презентации"
-                  }
-                  className="studio-btn"
-                />
-              )}
               {changes && (
                 <button
                   className="studio-btn primary"
                   disabled={blocked || !current}
                   onClick={() => save("publish")}
                 >
+                  <Icon name="share" />
                   Опубликовать изменения
                 </button>
               )}
@@ -130,7 +133,7 @@ export function Publication({
               <div className="studio-doc-tools publication-management">
                 {draft.courseId && (
                   <a className="studio-link" href={courseHref(draft.courseId)}>
-                    К курсу
+                    <Icon name="back" />К курсу
                   </a>
                 )}
                 {(!draft.courseId || !visible || attachFailed) && (
@@ -142,6 +145,7 @@ export function Publication({
                       (draft.courseId ? "&course=" + draft.courseId : "")
                     }
                   >
+                    <Icon name={draft.courseId ? "folder" : "plus"} />
                     {draft.courseId
                       ? "Открыть состав курса"
                       : "Добавить в курс"}
@@ -152,6 +156,7 @@ export function Publication({
                   disabled={blocked || !current}
                   onClick={() => save("unpublish")}
                 >
+                  <Icon name="hidden" />
                   {data && !visible
                     ? "Снять с публикации"
                     : "Скрыть от студентов"}
@@ -173,6 +178,7 @@ export function Publication({
               disabled={blocked}
               onClick={() => save("publish")}
             >
+              <Icon name="share" />
               {draft.courseId ? "Опубликовать в курсе" : "Опубликовать"}
             </button>
           </>

@@ -224,3 +224,64 @@ test("a lost grading receipt cannot turn a checked answer back into an editable 
   await expect(page.getByRole("radio").first()).toBeChecked();
   await expect(page.getByRole("radio").first()).toBeDisabled();
 });
+
+test("course copy opens an independent draft and narrow formula controls leave the preceding text visible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await localRole(page, "admin");
+  await page.goto("./#program");
+  await button(page, "Редактировать курс").click();
+  const original = "Поляризация света и фазовые пластинки";
+  const copy = page.getByRole("link", { name: "Создать копию " + original });
+  await expect(copy).toBeInViewport();
+  await expect(copy).toHaveText("Создать копию");
+  await expect(copy).toHaveCSS("border-top-width", "1px");
+  await expect(copy.locator("svg")).toHaveCount(1);
+  await copy.click();
+  const title = page.getByLabel("Название лекции", { exact: true });
+  await expect(title).toHaveValue(original);
+  await page.locator(".slide-block[data-block=formula] .katex").click();
+  const equation = page.getByRole("textbox", { name: "Формула", exact: true });
+  await expect(equation).toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(
+    page.locator("[data-block=formula] > .block-actions"),
+  ).toBeInViewport({ ratio: 0.98 });
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-block=formula] > .block-actions")
+        .evaluate((toolbar) => {
+          const rect = toolbar.getBoundingClientRect();
+          return Array.from(document.querySelectorAll(".slide-block")).every(
+            (el) => {
+              const b = el.getBoundingClientRect();
+              return (
+                b.right <= rect.left ||
+                b.left >= rect.right ||
+                b.bottom <= rect.top ||
+                b.top >= rect.bottom
+              );
+            },
+          );
+        }),
+    )
+    .toBe(true);
+  await equation.press("Enter");
+  const save = button(page, "Сохранить");
+  const y = (await save.boundingBox())!.y;
+  await title.fill("Семинар по поляризации");
+  await expect(title).toBeFocused();
+  // Losing focus happens between pointerdown and click in mobile WebKit.
+  expect((await save.boundingBox())!.y).toBeCloseTo(y, 0);
+  await save.click();
+  await expect(page.locator(".studio-state")).toHaveText("Черновик сохранён");
+  await page.goto("./#program");
+  await expect(
+    page.locator(".course-materials .lectures").first(),
+  ).toContainText(original);
+  await expect(page.locator(".course-materials")).not.toContainText(
+    "Семинар по поляризации",
+  );
+});

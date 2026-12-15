@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { DopplerFigure, SolenoidFigure, ToroidFigure } from "./FieldFigures";
-import { curve, gold, ink, linePath, purple, teal } from "./figureGeometry";
+import { curve, gold, ink, linePath, trace, comparison } from "./figureGeometry";
 import {
   DispersionFigure,
   FilmFigure,
@@ -89,7 +89,7 @@ export function PhysicsDrawing({
     y: number,
     dx: number,
     dy: number,
-    color = teal,
+    color = comparison,
     text?: string,
   ) =>
     Math.hypot(dx, dy) < 1e-6 ? null : (
@@ -123,7 +123,7 @@ export function PhysicsDrawing({
           width="240"
           height="170"
           rx="4"
-          fill={teal}
+          fill={comparison}
           opacity=".08"
         />
         {Array.from({ length: 24 }, (_, i) => (
@@ -132,7 +132,7 @@ export function PhysicsDrawing({
               cx={280 + (i % 6) * 40}
               cy={90 + Math.floor(i / 6) * 44}
               r="7"
-              stroke={teal}
+              stroke={comparison}
               fill="none"
               opacity=".5"
             />
@@ -140,11 +140,11 @@ export function PhysicsDrawing({
               cx={280 + (i % 6) * 40}
               cy={90 + Math.floor(i / 6) * 44}
               r="2"
-              fill={teal}
+              fill={comparison}
             />
           </g>
         ))}
-        <text x="270" y="50" fill={teal}>
+        <text x="270" y="50" fill={comparison}>
           B к наблюдателю
         </text>
         <path
@@ -155,7 +155,7 @@ export function PhysicsDrawing({
           strokeWidth="5"
         />
         {arrow(px + 60, 85, v * 60, 0, gold, "v")}
-        {s.emf !== 0 && arrow(px + 60, 125, s.emf > 0 ? -35 : 35, 0, purple)}
+        {s.emf !== 0 && arrow(px + 60, 125, s.emf > 0 ? -35 : 35, 0, trace)}
         <text x="55" y="290">
           NΦ: {s.flux.toFixed(2)} Вб
         </text>
@@ -192,7 +192,7 @@ export function PhysicsDrawing({
               90 + Math.sin((i / 120) * Math.PI * 12) * 18,
             ]),
           )}
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
           fill="none"
         />
@@ -209,12 +209,12 @@ export function PhysicsDrawing({
         <text x="614" y="196">
           R
         </text>
-        <text x="330" y="50" fill={purple}>
+        <text x="330" y="50" fill={trace}>
           L
         </text>
         <path
           d={source ? "M114 175H166M125 190H155" : "M140 175V190"}
-          stroke={source ? teal : "#9099b0"}
+          stroke={source ? comparison : "#9099b0"}
           strokeWidth="4"
         />
         <text x="40" y="160">
@@ -240,10 +240,10 @@ export function PhysicsDrawing({
                   : 250 - (dot - 1040)
           }
           r="4"
-          fill={teal}
+          fill={comparison}
           opacity={bright}
         />
-        {s.current > 1e-6 && arrow(250, 250, -60, 0, teal, "I")}
+        {s.current > 1e-6 && arrow(250, 250, -60, 0, comparison, "I")}
         <text x="70" y="310">
           I = {s.current.toFixed(3)} А
         </text>
@@ -273,7 +273,7 @@ export function PhysicsDrawing({
             ]),
           )}
           fill="none"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
         />
         <rect
@@ -282,9 +282,9 @@ export function PhysicsDrawing({
           width="80"
           height="80"
           rx="10"
-          fill={purple}
+          fill={trace}
           fillOpacity=".15"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="2"
         />
         <text x={x} y="177" textAnchor="middle">
@@ -341,7 +341,7 @@ export function PhysicsDrawing({
                 cy={cy}
                 r={i * 43 + ((t * 35) % 43)}
                 fill="none"
-                stroke={j ? teal : purple}
+                stroke={j ? comparison : trace}
                 opacity=".4"
                 strokeWidth="2"
               />
@@ -362,7 +362,7 @@ export function PhysicsDrawing({
               y={60 + i * 1.4}
               width="38"
               height="1.5"
-              fill={purple}
+              fill={trace}
               opacity={intensity}
             />
           );
@@ -377,7 +377,7 @@ export function PhysicsDrawing({
             ]),
           )}
           fill="none"
-          stroke={teal}
+          stroke={comparison}
           strokeWidth="2"
         />
         <text x="495" y="32">
@@ -429,12 +429,12 @@ export function PhysicsDrawing({
                 ry="72"
                 opacity={i === 1 && !inserted ? 0.25 : 1}
                 fill="#171b27"
-                stroke={i === 1 ? teal : purple}
+                stroke={i === 1 ? comparison : trace}
                 strokeWidth="2"
               />
               <path
                 d={`M${x - Math.sin(r) * 26} ${160 + Math.cos(r) * 62}L${x + Math.sin(r) * 26} ${160 - Math.cos(r) * 62}`}
-                stroke={i === 1 ? teal : purple}
+                stroke={i === 1 ? comparison : trace}
                 opacity={i === 1 && !inserted ? 0.25 : 1}
                 strokeWidth="4"
               />
@@ -475,13 +475,13 @@ export function PhysicsDrawing({
             62,
           )}
           fill="none"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
         />
         <path
           d={curve((x) => 2 * Math.sin(Math.PI * x) ** 2, 70, 650, 270, 62)}
           fill="none"
-          stroke={teal}
+          stroke={comparison}
           strokeDasharray="5 5"
           opacity=".5"
         />
@@ -502,7 +502,7 @@ export function PhysicsDrawing({
         <text x="200" y="320">
           ⟨x⟩ = {s.mean.toFixed(3)}
         </text>
-        <text x="440" y="320" fill={teal}>
+        <text x="440" y="320" fill={comparison}>
           Пунктир: n = 1
         </text>
       </>
@@ -547,7 +547,7 @@ export function PhysicsDrawing({
               cx={130 + (i % 6) * 90}
               cy={110 + Math.floor(i / 6) * 110}
               r="3"
-              fill={teal}
+              fill={comparison}
               opacity=".4"
             />
           ))}
@@ -560,7 +560,7 @@ export function PhysicsDrawing({
               }),
             )}
             fill="none"
-            stroke={purple}
+            stroke={trace}
             strokeWidth="3"
           />
           <circle cx={x} cy={y} r="7" fill={ink} />
@@ -569,7 +569,7 @@ export function PhysicsDrawing({
             y,
             point.vx * vectorScale,
             -point.vy * vectorScale,
-            purple,
+            trace,
             "v",
           )}
         </g>
@@ -594,16 +594,16 @@ export function PhysicsDrawing({
     art = (
       <>
         <circle cx="225" cy="175" r="95" className="science-axis" />
-        {arrow(x, y, -65 * s, 65 * c, teal)}
+        {arrow(x, y, -65 * s, 65 * c, comparison)}
         {arrow(x, y, -76 * c, -76 * s, gold)}
-        <circle cx={x} cy={y} r="7" fill={purple} />
+        <circle cx={x} cy={y} r="7" fill={trace} />
         <text x="430" y="95">
           B ⊙ · к наблюдателю
         </text>
-        <text x="430" y="140" fill={purple}>
+        <text x="430" y="140" fill={trace}>
           q &gt; 0 · E = 0
         </text>
-        <text x="430" y="205" fill={teal}>
+        <text x="430" y="205" fill={comparison}>
           v⊥ · по касательной
         </text>
         <text x="430" y="250" fill={gold}>
@@ -622,7 +622,7 @@ export function PhysicsDrawing({
               165 + Math.sin(t * 0.4 + i) * r,
               Math.sin(t * 0.4 + i) * 24,
               -Math.cos(t * 0.4 + i) * 24,
-              purple,
+              trace,
             )}
           </g>
         ))}
@@ -645,13 +645,13 @@ export function PhysicsDrawing({
           width="230"
           height="175"
           rx="4"
-          fill={purple}
+          fill={trace}
           fillOpacity=".08"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="2"
         />
         {[115, 160, 205, 245].map((y) => (
-          <g key={y}>{arrow(80, y, 545, 0, teal)}</g>
+          <g key={y}>{arrow(80, y, 545, 0, comparison)}</g>
         ))}
         {arrow(245, 170, -70, 0, gold, "n")}
         {arrow(475, 170, 70, 0, gold, "n")}
@@ -686,8 +686,8 @@ export function PhysicsDrawing({
           r={80 * Math.sqrt(3)}
           className="science-axis"
         />
-        {arrow(250, 180, x1, y1, purple, "A₁")}
-        {arrow(250 + x1, 180 + y1, x2, y2, teal, "A₂")}
+        {arrow(250, 180, x1, y1, trace, "A₁")}
+        {arrow(250 + x1, 180 + y1, x2, y2, comparison, "A₂")}
         {arrow(250, 180, x1 + x2, y1 + y2, gold, "A₁ + A₂")}
         <path
           d={`M${250 + x1 + x2} ${180 + y1 + y2}V180`}
@@ -717,14 +717,14 @@ export function PhysicsDrawing({
         <path
           d={curve((u) => 0.5 * (6 * u - 3) ** 2, 108, 612, 190, 28)}
           fill="none"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
         />
         {[0.5, 1.5, 2.5].map((energy, n) => (
           <g key={n}>
             <path
               d={`M${xscreen(-Math.sqrt(2 * energy))} ${190 - 28 * energy}H${xscreen(Math.sqrt(2 * energy))}`}
-              stroke={n === 0 ? gold : teal}
+              stroke={n === 0 ? gold : comparison}
               strokeWidth="2"
             />
             <text x="560" y={195 - 28 * energy}>
@@ -749,7 +749,7 @@ export function PhysicsDrawing({
             120,
           )}
           fill="none"
-          stroke={teal}
+          stroke={comparison}
           strokeWidth="3"
         />
         <text x="95" y="35">
@@ -771,14 +771,14 @@ export function PhysicsDrawing({
       <>
         {[90, 150, 210].map((y) => (
           <g key={y}>
-            {arrow(80, y, 560, 0, teal, y === 90 ? "B" : undefined)}
+            {arrow(80, y, 560, 0, comparison, y === 90 ? "B" : undefined)}
           </g>
         ))}
         <path
           d={`M${360 - c * 100} ${165 + s * 28 - 75}L${360 + c * 100} ${165 - s * 28 - 75}L${360 + c * 100} ${165 - s * 28 + 75}L${360 - c * 100} ${165 + s * 28 + 75}Z`}
-          fill={purple}
+          fill={trace}
           fillOpacity=".16"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
         />
         {arrow(360, 165, s * 100, c * 28, gold, "n")}
@@ -808,7 +808,7 @@ export function PhysicsDrawing({
                 y,
                 Math.cos(a) * 34,
                 Math.sin(a) * 34,
-                i % 3 ? purple : teal,
+                i % 3 ? trace : comparison,
               )}
             </g>
           );
@@ -833,7 +833,7 @@ export function PhysicsDrawing({
             <path d={"M90 " + y + "H650"} className="science-axis" />
             <path
               d={curve(field, 90, 650, y, 45)}
-              stroke={i ? teal : purple}
+              stroke={i ? comparison : trace}
               strokeWidth="3"
               fill="none"
             />
@@ -843,7 +843,7 @@ export function PhysicsDrawing({
               strokeWidth="2"
             />
             <circle cx="370" cy={y - 45 * field(0.5)} r="5" fill={gold} />
-            <text x="24" y={y + 6} fill={i ? teal : purple}>
+            <text x="24" y={y + 6} fill={i ? comparison : trace}>
               {i ? "Bz/B₀" : "Eᵧ/E₀"}
             </text>
             <text x="662" y={y + 6}>
@@ -867,7 +867,7 @@ export function PhysicsDrawing({
           t
         </text>
         {[0.25, 1, 2].map((damping, i) => {
-          const color = [purple, teal, gold][i];
+          const color = [trace, comparison, gold][i];
           return (
             <g key={damping}>
               <path
@@ -924,7 +924,7 @@ export function PhysicsDrawing({
         <path d="M60 175H670" className="science-axis" />
         <path
           d={curve(wave, 70, 650, 175, 75)}
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
           fill="none"
         />
@@ -936,7 +936,7 @@ export function PhysicsDrawing({
               cx={70 + 580 * x}
               cy={175 - 75 * wave(x)}
               r={i === 10 ? 6 : 2.5}
-              fill={i === 10 ? gold : teal}
+              fill={i === 10 ? gold : comparison}
             />
           );
         })}
@@ -963,7 +963,7 @@ export function PhysicsDrawing({
             cy="165"
             r={(i + 1) * 1.7}
             fill="none"
-            stroke={purple}
+            stroke={trace}
             strokeWidth="2"
             opacity={Math.sin(((i + 1) / 70) ** 2 * 7 * Math.PI) ** 2}
           />
@@ -996,7 +996,7 @@ export function PhysicsDrawing({
                 cy={y}
                 r={20 + i * 43}
                 fill="none"
-                stroke={purple}
+                stroke={trace}
                 opacity=".22"
                 strokeWidth="1.5"
               />
@@ -1013,7 +1013,7 @@ export function PhysicsDrawing({
             y={60 + i * 1.45}
             width="35"
             height="1.6"
-            fill={purple}
+            fill={trace}
             opacity={sinc((i / 149 - 0.5) * 16) ** 2}
           />
         ))}
@@ -1024,7 +1024,7 @@ export function PhysicsDrawing({
               60 + i * 1.45,
             ]),
           )}
-          stroke={teal}
+          stroke={comparison}
           fill="none"
           strokeWidth="2"
         />
@@ -1043,7 +1043,7 @@ export function PhysicsDrawing({
           cx="111"
           cy="163"
           r="54"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="4"
           fill="none"
         />
@@ -1068,7 +1068,7 @@ export function PhysicsDrawing({
           Пластинка
         </text>
         {arrow(332, 163, 46, 0)}
-        <path d="M414 201l76 -76" stroke={purple} strokeWidth="4" />
+        <path d="M414 201l76 -76" stroke={trace} strokeWidth="4" />
         <text x="452" y="278">
           Линейная
         </text>
@@ -1092,7 +1092,7 @@ export function PhysicsDrawing({
         </text>
         <path
           d={curve((u) => franckCurrent(u * 25), 70, 650, 270, 190)}
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
           fill="none"
         />
@@ -1137,10 +1137,10 @@ export function PhysicsDrawing({
                 height="85"
                 rx="8"
                 fill="none"
-                stroke={purple}
+                stroke={trace}
                 strokeWidth="2"
               />
-              {arrow(x - 16, 206, 0, -47, teal)}
+              {arrow(x - 16, 206, 0, -47, comparison)}
               {arrow(x + 16, 159, 0, 47, gold)}
               <text x={x} y="266">
                 m = {["0", "−1", "0", "+1"][i]}
@@ -1166,7 +1166,7 @@ export function PhysicsDrawing({
         <path
           d="M140 127H305M140 264H570"
           fill="none"
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
         />
         {[-1, 0, 1].map((m) => {
@@ -1176,7 +1176,7 @@ export function PhysicsDrawing({
               <path
                 d={"M305 127L445 " + y + "H570"}
                 fill="none"
-                stroke={teal}
+                stroke={comparison}
                 strokeWidth="2.5"
               />
               <text x="590" y={y + 6}>
@@ -1201,15 +1201,15 @@ export function PhysicsDrawing({
     art = (
       <>
         {axis}
-        <text x="70" y="30" fill={purple}>
+        <text x="70" y="30" fill={trace}>
           |ψ|²
         </text>
-        <text x="260" y="30" fill={teal}>
+        <text x="260" y="30" fill={comparison}>
           4πr²|ψ|²
         </text>
         <path
           d={curve((u) => rho(5 * u) / rho(0), 70, 650, 270, 185)}
-          stroke={purple}
+          stroke={trace}
           strokeWidth="3"
           fill="none"
         />
@@ -1221,7 +1221,7 @@ export function PhysicsDrawing({
             270,
             185,
           )}
-          stroke={teal}
+          stroke={comparison}
           strokeWidth="3"
           fill="none"
         />
@@ -1266,7 +1266,7 @@ export function PhysicsDrawing({
             <g key={n}>
               <path
                 d={`M141 ${y}H380`}
-                stroke={n === 1 ? "#858fa6" : purple}
+                stroke={n === 1 ? "#858fa6" : trace}
                 strokeWidth="3"
                 strokeLinecap="round"
               />
@@ -1319,7 +1319,7 @@ export function PhysicsDrawing({
               ]),
             )}
             fill="none"
-            stroke={i % 2 ? teal : purple}
+            stroke={i % 2 ? comparison : trace}
             strokeWidth="2"
           />
         ))}
@@ -1341,22 +1341,22 @@ export function PhysicsDrawing({
           stroke={gold}
           strokeWidth="3"
         />
-        <path d={"M70 " + level + "H660"} stroke={teal} strokeDasharray="6 6" />
-        <text x="610" y={level - 10} fill={teal}>
+        <path d={"M70 " + level + "H660"} stroke={comparison} strokeDasharray="6 6" />
+        <text x="610" y={level - 10} fill={comparison}>
           E
         </text>
         <text x="315" y="75" fill={gold}>
           V₀
         </text>
-        {arrow(70, 300, 80, 0, purple)}
+        {arrow(70, 300, 80, 0, trace)}
         <text x="70" y="327">
           Падающий
         </text>
-        {arrow(330, 300, -80, 0, teal)}
+        {arrow(330, 300, -80, 0, comparison)}
         <text x="230" y="327">
           Отражённый
         </text>
-        {arrow(490, 300, 80, 0, purple)}
+        {arrow(490, 300, 80, 0, trace)}
         <text x="485" y="327">
           Прошедший
         </text>
@@ -1375,18 +1375,18 @@ export function PhysicsDrawing({
           cy="115"
           rx="75"
           ry="65"
-          fill={purple}
+          fill={trace}
           fillOpacity=".2"
-          stroke={purple}
+          stroke={trace}
         />
         <ellipse
           cx="355"
           cy="245"
           rx="75"
           ry="65"
-          fill={teal}
+          fill={comparison}
           fillOpacity=".2"
-          stroke={teal}
+          stroke={comparison}
         />
         <circle cx="355" cy="180" r="6" fill={gold} />
         <path d="M205 180H505" stroke={ink} strokeDasharray="4 5" />
@@ -1401,7 +1401,7 @@ export function PhysicsDrawing({
   } else if (kind === "hybrid") {
     art = (
       <>
-        <circle cx="360" cy="170" r="17" fill={purple} />
+        <circle cx="360" cy="170" r="17" fill={trace} />
         {[
           [260, 65],
           [485, 120],
@@ -1411,11 +1411,11 @@ export function PhysicsDrawing({
           <g key={i}>
             <path
               d={`M360 170L${x} ${y}`}
-              stroke={teal}
+              stroke={comparison}
               strokeWidth="5"
               strokeDasharray={i === 3 ? "5 5" : undefined}
             />
-            <circle cx={x} cy={y} r="21" fill="#243b3c" stroke={teal} />
+            <circle cx={x} cy={y} r="21" fill="#263020" stroke={comparison} />
             <text x={x} y={y + 6} textAnchor="middle">
               H
             </text>

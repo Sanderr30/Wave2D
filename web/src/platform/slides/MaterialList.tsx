@@ -43,7 +43,7 @@ export function MaterialList({
                   {model ? (
                     <Curve model={model} />
                   ) : (
-                    <Mark name={section === "tests" ? "check" : "lab"} />
+                    <Mark name={section === "tests" ? "quiz" : "lab"} />
                   )}
                 </span>
               )}

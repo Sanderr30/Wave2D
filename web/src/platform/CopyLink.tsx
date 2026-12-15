@@ -1,3 +1,4 @@
+import { Mark } from "./Mark";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // Keep the deployment prefix, drop the teacher's query and projector state.
@@ -49,11 +50,13 @@ export function CopyLink({
   label,
   className,
   showAddress = false,
+  compact = false,
 }: {
   address: string;
   label: string;
   className: string;
   showAddress?: boolean;
+  compact?: boolean;
 }) {
   const field = useRef<HTMLInputElement>(null);
   const [result, report] = useState<{ address: string; copied: boolean }>();
@@ -76,6 +79,7 @@ export function CopyLink({
     report({ address, copied: await copyText(event.currentTarget, address) });
   }
 
+  const title = current?.copied ? "Ссылка скопирована" : "Скопировать ссылку";
   return (
     <>
       {(showAddress || manual) && (
@@ -98,8 +102,11 @@ export function CopyLink({
         type="button"
         onClick={copy}
         aria-live="polite"
+        title={title}
+        aria-label={title}
       >
-        {current?.copied ? "Ссылка скопирована" : "Скопировать ссылку"}
+        <Mark name={current?.copied ? "check" : "copy"} />
+        {!compact && title}
       </button>
     </>
   );

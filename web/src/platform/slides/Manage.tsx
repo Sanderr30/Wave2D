@@ -1,3 +1,4 @@
+import { Mark } from "../Mark";
 import { AccountButton, AccountContext } from "../HostTools";
 import { matchTerms } from "../course";
 import { CopyLink, sharedLink } from "../CopyLink";
@@ -11,6 +12,7 @@ import {
 import { useNotice, Feedback } from "../Notices";
 import { Stamp, RevisionDelete } from "./Dialogs";
 import { Icon, Modal } from "./Visuals";
+import { quantity } from "./CourseArt";
 import { LectureTestsDialog } from "./LectureTestsDialog";
 import { validId, type Meta, type SaveMode } from "./deck";
 import { slidesAPI, SlideError } from "./storage";
@@ -232,12 +234,12 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
               </section>
             )}
             {list.courses.length > 0 ? (
-              <section>
-                <h2>Курсы</h2>
+              <section aria-label="Курсы">
+                {local.drafts.length > 0 && <h2>На сервере</h2>}
                 {list.courses.map((c) => (
                   <button
                     key={c.id}
-                    className="studio-item"
+                    className="studio-item managed-course"
                     onClick={() =>
                       edit(c.damaged ? clone(newCourse(c)) : newCourse(c))
                     }
@@ -251,8 +253,14 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
                           : c.published
                             ? "Опубликован v" + c.published
                             : "Черновик"}{" "}
-                      · {c.items.length}
+                      ·{" "}
+                      {quantity(c.items.length, [
+                        "материал",
+                        "материала",
+                        "материалов",
+                      ])}
                     </span>
+                    <Icon name="next" />
                   </button>
                 ))}
               </section>
@@ -748,7 +756,11 @@ function CourseBuilder({
                           title={tests.join(", ") || "Добавить тест к лекции"}
                           onClick={() => chooseLecture(it)}
                         >
-                          <Icon name={tests.length ? "check" : "plus"} />
+                          {tests.length ? (
+                            <Mark name="quiz" />
+                          ) : (
+                            <Icon name="plus" />
+                          )}
                           <span>
                             {tests.length === 0
                               ? "Добавить тест"

@@ -343,7 +343,9 @@ export function Platform({ hash }: { hash: string }) {
         canEdit,
         canPresent,
         publicURL: access?.publicURL,
+        isu: access?.isu,
         serverEnabled: !!access?.enabled,
+        accessUnavailable: !access && mockLoginEnabled(),
         legacyArchive: access?.legacyArchive,
         lessonId: active === "lecture" ? Number(parts[1]) : undefined,
         onSwitch: mockEnabled ? switchProfile : undefined,
@@ -521,7 +523,7 @@ export function Platform({ hash }: { hash: string }) {
                 ? [["sandbox", "lab", "Опыты"]]
                 : []),
               ...(hostConfig().menuTests === true
-                ? [["practice", "check", "Тесты"]]
+                ? [["practice", "quiz", "Тесты"]]
                 : []),
               ["saved", "save", "Сохранённое"],
               ...(canEdit ? [["author", "edit", "Редактор"]] : []),
@@ -784,7 +786,7 @@ function LessonPage({
       </div>
       <div className="section-heading">
         <div>
-          <p className="eyebrow purple">ПОПРОБУЙТЕ САМИ</p>
+          <p className="eyebrow accent-caption">ПОПРОБУЙТЕ САМИ</p>
           <h2>{experiment.title}</h2>
           <p>{experiment.description}</p>
         </div>
@@ -794,7 +796,7 @@ function LessonPage({
       </div>
       <ExperimentPanel key={id} experiment={experiment} compact />
       <section className="control-example">
-        <span className="eyebrow purple">КОНТРОЛЬНЫЙ ПРИМЕР</span>
+        <span className="eyebrow accent-caption">КОНТРОЛЬНЫЙ ПРИМЕР</span>
         <p>{controlExamples[id]}</p>
       </section>
       <div className="related-models button-row">
@@ -953,7 +955,7 @@ function Saved() {
     <>
       <div className="section-heading">
         <div>
-          <div className="eyebrow purple">ВАШИ ЭКСПЕРИМЕНТЫ</div>
+          <div className="eyebrow accent-caption">ВАШИ ЭКСПЕРИМЕНТЫ</div>
           <h1>Сохранённое</h1>
         </div>
         <button className="button" onClick={() => input.current?.click()}>

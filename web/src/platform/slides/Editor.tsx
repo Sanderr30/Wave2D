@@ -5,11 +5,15 @@ import { attachPublished } from "./quickCourse";
 import { notify, useNotice, usePendingNotice } from "../Notices";
 import { AccountButton } from "../HostTools";
 import { useState, useRef, useEffect } from "react";
-import { download } from "../storage";
+import { useBackup } from "./useBackup";
+import { syncImages } from "./images";
+import { ImageDialog } from "./ImageDialog";
 import { Publication } from "./Publication";
 import { uniqueId } from "../id";
 import {
   type Slide,
+  type Picture,
+  imageIDs,
   type DeckIssue,
   type Draft,
   type SaveMode,
@@ -43,6 +47,7 @@ import "./studio.css";
 import "./workspace.css";
 
 type Dialog =
+  | "picture"
   | "gallery"
   | "attach"
   | "new"
@@ -87,6 +92,10 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
   }
 
   const [dialog, open] = useState<Dialog>(null);
+  const [picture, setPicture] = useState<{
+    previous?: Picture;
+    initial?: File;
+  }>({});
   const [resume, clearResume] = useState(() => resumeProjection(query));
   // Check only on reload. A different draft must not silently replace the projected deck.
   const [missingProjection] = useState(
@@ -112,6 +121,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
   const drag = useRef(-1);
   const close = () => {
     d.cancelRead();
+    setPicture({});
     open(null);
   };
   const last = deck.slides.length - 1,
@@ -141,20 +151,21 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
             (entry, i) => entry.value !== slide.extras?.[i].value,
           )
         : undefined;
-    const group = changedExtra
-      ? slide.id + "extra-" + changedExtra.id
-      : patch.options?.length !== slide.options?.length && patch.options
-        ? ""
-        : [
-              "text",
-              "formula",
-              "title",
-              "explanation",
-              "parameters",
-              "options",
-            ].includes(field)
-          ? slide.id + field + (option ?? "")
-          : "";
+    const group =
+      changedExtra && changedExtra.kind !== "image"
+        ? slide.id + "extra-" + changedExtra.id
+        : patch.options?.length !== slide.options?.length && patch.options
+          ? ""
+          : [
+                "text",
+                "formula",
+                "title",
+                "explanation",
+                "parameters",
+                "options",
+              ].includes(field)
+            ? slide.id + field + (option ?? "")
+            : "";
     d.change(
       {
         ...deck,
@@ -185,13 +196,14 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                     ? 'input[type="radio"]'
                     : part === "explanation"
                       ? ".slide-feedback"
-                      : 'textarea,input,.slide-description[role="button"]',
+                      : 'textarea,input,.slide-description[role="button"],.equation-preview,.image-edit',
                 );
       if (!el) return;
       el.focus({ preventScroll: true });
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
-      // Rich text is a rendered preview until the author starts editing.
-      if (el.matches('.slide-description[role="button"]')) el.click();
+      // Text and formula blocks are rendered between edits.
+      if (el.matches('.slide-description[role="button"],.equation-preview'))
+        el.click();
     });
   }
   function validForShow() {
@@ -223,6 +235,38 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     changeSlide({ extras: [...extras, { id, kind, value: "" }] });
     focusBlock("extra-" + id);
   }
+  function pictureDialog(previous?: Picture, initial?: File) {
+    if (!previous && (slide.extras?.length ?? 0) >= 10) {
+      notify("На слайде уже десять дополнительных блоков.", "error");
+      return;
+    }
+    setPicture({ previous, initial });
+    open("picture");
+  }
+  function applyPicture(item: Picture) {
+    const extras = slide.extras ?? [];
+    const next = picture.previous
+      ? extras.map((e) => (e.id === item.id ? item : e))
+      : [...extras, item];
+    changeSlide({ extras: next });
+    close();
+    focusBlock("extra-" + item.id);
+  }
+  useEffect(() => {
+    if (show || dialog) return;
+    const take = (files?: FileList) => {
+      if (files?.length === 1) pictureDialog(undefined, files[0]);
+      else if (files?.length)
+        notify("Вставляйте по одному изображению.", "error");
+    };
+    const paste = (event: ClipboardEvent) => {
+      if (!event.clipboardData?.files.length) return;
+      event.preventDefault();
+      take(event.clipboardData.files);
+    };
+    window.addEventListener("paste", paste);
+    return () => window.removeEventListener("paste", paste);
+  });
   function insert(s: Slide) {
     if (full) return;
     const list = deck.slides.slice();
@@ -281,13 +325,8 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
       );
     } else if (params.has("template")) tell("Шаблон не найден");
   }, [query, saving, show]);
-  function exportDeck() {
-    download(
-      (deck.title || "Лекция").replace(/[\\/:*?"<>|]/g, "-") + ".json",
-      JSON.stringify({ version: 1, deck }, null, 2),
-      "application/json",
-    );
-  }
+  const backup = useBackup(deck, dialog === "collection");
+  const { exportDeck } = backup;
   usePendingNotice(
     (saving || adding) && !show && !d.storageError && dialog !== "collection",
     "Сервер долго отвечает",
@@ -332,10 +371,12 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     const storageKey = roomKey(draft);
     // A retry after an autosave must use the same route and immutable
     // question set as the first attempt, even if the draft got a revision.
+    const questions = deck.slides.filter((slide) => slide.kind === "question");
+    await syncImages({ ...deck, slides: questions });
     const result = await slidesAPI<Created>("rooms", {
       ...options,
       title: deck.title,
-      slides: deck.slides.filter((slide) => slide.kind === "question"),
+      slides: questions,
     });
     return { ...result, storageKey };
   };
@@ -421,7 +462,22 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                   : "Черновик сохранён"
               : "Пример";
   return (
-    <div className="studio">
+    <div
+      className="studio"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        if (dialog) return;
+        if (e.dataTransfer.files.length !== 1) {
+          notify("Вставляйте по одному изображению.", "error");
+          return;
+        }
+        pictureDialog(undefined, e.dataTransfer.files[0]);
+      }}
+    >
       <header className="studio-bar">
         <a
           className="studio-brand"
@@ -700,6 +756,15 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                 Опыт
               </button>
               <button
+                type="button"
+                className="studio-btn insert-image"
+                title="Добавить изображение или GIF"
+                onClick={() => pictureDialog()}
+              >
+                <Icon name="image" />
+                Картинка
+              </button>
+              <button
                 className="studio-btn"
                 ref={newQuestion}
                 disabled={full}
@@ -771,12 +836,34 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
               slide={slide}
               change={changeSlide}
               choose={() => open("replace")}
+              editImage={(item) => pictureDialog(item)}
               showFormula={form === slide.id}
               hideFormula={() => setForm("")}
             />
           </Workspace>
         </div>
       </div>
+      {dialog === "picture" && (
+        <ImageDialog
+          previous={picture.previous}
+          retained={imageIDs({
+            ...deck,
+            slides: deck.slides.map((s) =>
+              s.id === slide.id
+                ? {
+                    ...s,
+                    extras: s.extras?.filter(
+                      (e) => e.id !== picture.previous?.id,
+                    ),
+                  }
+                : s,
+            ),
+          })}
+          initial={picture.initial}
+          close={close}
+          accept={applyPicture}
+        />
+      )}
       {dialog === "templates" && (
         <Templates close={close} select={add} test={deck.kind === "test"} />
       )}
@@ -826,7 +913,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
           }}
           example={() => load(newDraft(example))}
           create={create}
-          exportDeck={exportDeck}
+          backup={backup}
         />
       )}
       {dialog === "feedback" && (

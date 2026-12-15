@@ -15,7 +15,7 @@
 .collection-heading { display: flex; justify-content: space-between; margin: 0 0 18px; color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; }
 .lecture-collection { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .lecture-card { position: relative; display: block; overflow: hidden; color: inherit; text-decoration: none; border: 1px solid var(--border); border-radius: 3px; background: var(--surface); transition: border-color .2s, background .2s; }
-.lecture-card:hover { background: #202020; border-color: #626262; }.lecture-card:focus-visible, .library-link:focus-visible, .library-brand:focus-visible { outline: 2px solid var(--focus); outline-offset: 5px; }
+.lecture-card:hover { background: #181920; border-color: #626262; }.lecture-card:focus-visible, .library-link:focus-visible, .library-brand:focus-visible { outline: 2px solid var(--focus); outline-offset: 5px; }
 .card-top { display: flex; justify-content: space-between; padding: 24px 28px 0; color: var(--text-secondary); font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; }.card-top > span:last-child { color: var(--text-muted); }
 .lecture-cover { display: block; width: 100%; height: 200px; margin: 0 0 4px; }
 .card-copy { display: flex; align-items: center; gap: 20px; padding: 0 28px 28px; }.card-meta { color: var(--text-muted); font-size: 9px; letter-spacing: .8px; }

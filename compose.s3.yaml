@@ -1,0 +1,13 @@
+# Add this overlay for private object storage. JSON data stays in /lectures and /rooms.
+services:
+  classroom:
+    environment:
+      WAVE2D_MEDIA_STORAGE: "${WAVE2D_MEDIA_STORAGE:-s3}"
+      WAVE2D_S3_BUCKET: "${WAVE2D_S3_BUCKET:?Set WAVE2D_S3_BUCKET}"
+      WAVE2D_S3_ENDPOINT: "${WAVE2D_S3_ENDPOINT:-}"
+      WAVE2D_S3_PREFIX: "${WAVE2D_S3_PREFIX:-wave2d/media}"
+      WAVE2D_S3_PATH_STYLE: "${WAVE2D_S3_PATH_STYLE:-0}"
+      AWS_REGION: "${AWS_REGION:?Set AWS_REGION}"
+      AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+      AWS_SESSION_TOKEN: "${AWS_SESSION_TOKEN:-}"
