@@ -1,5 +1,6 @@
 import {
   useState,
+  useMemo,
   useRef,
   useLayoutEffect,
   type ReactNode,
@@ -14,6 +15,8 @@ import {
   positions,
   removeBlock,
   fillBlock,
+  fittedLayout,
+  minimumWidth,
   blockHeights,
   type Heights,
   type Handle,
@@ -67,7 +70,28 @@ export function BlockPlane({
   const drag = useRef<Drag | null>(null);
   const [selected, select] = useState("");
   const [moving, move] = useState<Layout>();
-  const layout = moving ?? slide.layout;
+  const [canvasWidth, setCanvasWidth] = useState(0);
+  useLayoutEffect(() => {
+    const root = ref.current!;
+    const size = () => setCanvasWidth(root.clientWidth);
+    const observer = new ResizeObserver(size);
+    observer.observe(root);
+    size();
+    return () => observer.disconnect();
+  }, []);
+  const authored = moving ?? slide.layout;
+  const layout = useMemo(
+    () => fittedLayout(authored, canvasWidth),
+    [authored, canvasWidth],
+  );
+  // Moving one block on a phone must not overwrite neighbouring positions
+  // with the wider, temporarily stacked layout needed by that device.
+  const keepOthers = (id: string, boxes: Layout): Layout => ({
+    ...boxes,
+    ...slide.layout,
+    [id]: boxes[id],
+  });
+
   const manual = !!layout && !!Object.keys(layout).length;
   // Unplaced blocks keep flowing just below the manually positioned ones.
   useLayoutEffect(() => {
@@ -91,19 +115,6 @@ export function BlockPlane({
       for (const b of resolved) {
         const el = placed.find((e) => e.dataset.block === b.id)!;
         el.style.setProperty("--shift", (b.y - layout![b.id].y) * scale + "px");
-        const tools = el.querySelector<HTMLElement>(":scope > .block-actions");
-        if (tools) {
-          // A narrow block near either edge must keep all actions on the sheet.
-          const right = (b.x + b.w) * scale;
-          el.style.setProperty(
-            "--tools-right",
-            Math.min(0, right - tools.offsetWidth - 1) + "px",
-          );
-          el.toggleAttribute(
-            "data-tools-below",
-            b.y * scale < tools.offsetHeight + 8,
-          );
-        }
         bottom = Math.max(bottom, (b.y + b.height) * scale);
       }
       root.style.setProperty("--bottom", Math.ceil(bottom) + "px");
@@ -113,6 +124,59 @@ export function BlockPlane({
     measure();
     return () => observer.disconnect();
   }, [layout, blocks, manual]);
+  // Tool buttons stay at screen size while the slide scales. Clamp them to
+  // both the paper and the visible portion of a zoomed or scrolled canvas.
+  useLayoutEffect(() => {
+    const root = ref.current!;
+    const stage = root.closest<HTMLElement>(".editor-stage");
+    const bounds = root.closest<HTMLElement>(".display-bounds");
+    if (!change || moving || !stage || !bounds) return;
+    const items = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        ":scope > [data-block] > .block-actions",
+      ),
+    );
+    const position = () => {
+      const frame = stage.getBoundingClientRect();
+      const page = bounds.getBoundingClientRect();
+      const zoom =
+        page.width / (bounds.firstElementChild as HTMLElement).offsetWidth;
+      if (!zoom) return;
+      const left = Math.max(page.left, frame.left) + 4;
+      const right = Math.min(page.right, frame.left + stage.clientWidth) - 4;
+      const top = Math.max(page.top, frame.top) + 3;
+      const bottom = Math.min(page.bottom, frame.top + stage.clientHeight) - 4;
+      const factor = Math.min(1, Math.max(0.55, (right - left) / 108));
+      const boxes = items.map((tools) => ({
+        rect: tools.parentElement!.getBoundingClientRect(),
+        width: tools.offsetWidth * factor,
+        height: tools.offsetHeight * factor,
+      }));
+      items.forEach((tools, i) => {
+        const { rect, width, height } = boxes[i];
+        const gap = 6;
+        const below = rect.top - height - gap < top;
+        const y = below
+          ? Math.max(top, Math.min(rect.bottom + gap, bottom - height))
+          : rect.top - height - gap;
+        const x = Math.max(left + width, Math.min(right, rect.right));
+        tools.style.top = (y - rect.top) / zoom + "px";
+        tools.style.right = (rect.right - x) / zoom + "px";
+        tools.style.transform = "scale(" + factor / zoom + ")";
+        tools.toggleAttribute("data-below", below);
+      });
+    };
+    const observer = new ResizeObserver(position);
+    observer.observe(bounds);
+    observer.observe(stage);
+    items.forEach((tool) => observer.observe(tool.parentElement!));
+    stage.addEventListener("scroll", position);
+    position();
+    return () => {
+      observer.disconnect();
+      stage.removeEventListener("scroll", position);
+    };
+  }, [blocks, layout, !!change, moving]);
   function cancel() {
     drag.current = null;
     move(undefined);
@@ -183,10 +247,11 @@ export function BlockPlane({
           dy * d.scale,
           d.handle,
           d.heights,
+          minimumWidth(d.key, canvasWidth),
         ),
       };
-      if (commit) change?.({ layout: result });
-      else move(result);
+      if (commit) change?.({ layout: keepOthers(d.key, result) });
+      else move(keepOthers(d.key, result));
     } else if (!commit) move(undefined);
     if (commit) cancel();
   }
@@ -210,7 +275,17 @@ export function BlockPlane({
       1000 / ref.current!.getBoundingClientRect().width,
     );
     change?.({
-      layout: { ...boxes, [id]: adjust(boxes[id], dx, dy, handle, heights) },
+      layout: keepOthers(id, {
+        ...boxes,
+        [id]: adjust(
+          boxes[id],
+          dx,
+          dy,
+          handle,
+          heights,
+          minimumWidth(id, canvasWidth),
+        ),
+      }),
     });
   };
   function handle(block: ContentBlock, side: Handle) {
@@ -309,7 +384,12 @@ export function BlockPlane({
                   title="Заполнить свободное место"
                   aria-label={"Заполнить свободное место · " + name}
                   onClick={() =>
-                    change({ layout: fillBlock(ref.current!, id, layout) })
+                    change({
+                      layout: keepOthers(
+                        id,
+                        fillBlock(ref.current!, id, layout),
+                      ),
+                    })
                   }
                 >
                   <Icon name="screen" />

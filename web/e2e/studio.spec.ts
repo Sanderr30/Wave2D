@@ -682,9 +682,113 @@ test("edge and corner grips at 120% resize the frame without moving the far side
   const e = await rect();
   expect(Math.abs(d.height - e.height - 24)).toBeLessThan(3);
   expect(Math.abs(d.width - e.width - 24)).toBeLessThan(3);
-  const layout = () => block.evaluate((el: HTMLElement) => [el.style.top, el.style.left, el.style.width, el.style.minHeight]);
+  const layout = () =>
+    block.evaluate((el: HTMLElement) => [
+      el.style.top,
+      el.style.left,
+      el.style.width,
+      el.style.minHeight,
+    ]);
   const saved = await layout();
   await page.reload();
   await expect(title).toBeVisible();
   expect(await layout()).toEqual(saved);
+});
+
+test("tools stay on the slide and narrow questions reflow on phones without rewriting desktop geometry", async ({
+  page,
+}) => {
+  const desktop = { width: 1280, height: 660 };
+  await page.setViewportSize(desktop);
+  await page.goto("/#author?template=practice/polarizers");
+  await page.locator(".slide-mini").nth(1).click();
+  await btn(page, "Опыт").click();
+  await page.locator(".model-card").first().click();
+  const question = field(page, "Текст вопроса");
+  const tool = btn(page, "Переместить · Текст вопроса");
+  const checkToolbar = async () => {
+    await question.click();
+    await expect(tool).toBeInViewport({ ratio: 0.99 });
+    await expect
+      .poll(async () => {
+        const area = (await page.locator(".display-bounds").boundingBox())!;
+        const frame = (await page.locator(".editor-stage").boundingBox())!;
+        const r = (await tool.boundingBox())!;
+        return (
+          r.width >= 27 &&
+          r.height >= 26 &&
+          r.y >= Math.max(area.y, frame.y) &&
+          r.y + r.height <=
+            Math.min(area.y + area.height, frame.y + frame.height)
+        );
+      })
+      .toBe(true);
+  };
+  await checkToolbar();
+  const answers = page.locator("[data-block=answers]");
+  const model = page.locator("[data-block=model]");
+  await field(page, "Вариант 2").click();
+  const original = (await answers.boundingBox())!;
+  const grip = btn(page, "Левая граница · Варианты ответа");
+  await drag(page, grip, original.width - 35, 0);
+  const narrow = (await answers.boundingBox())!;
+  expect(narrow.width).toBeLessThan(original.width - 50);
+  expect(
+    Math.abs(narrow.x + narrow.width - original.x - original.width),
+  ).toBeLessThan(3);
+  const widths = async () =>
+    Promise.all(
+      [model, answers].map((block) =>
+        block.evaluate((el: HTMLElement) => [
+          el.style.left,
+          el.style.width,
+          el.style.top,
+        ]),
+      ),
+    );
+  const saved = await widths();
+  for (const width of [375, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    await field(page, "Вариант 2").click();
+    await expect
+      .poll(async () => {
+        const a = (await answers.boundingBox())!;
+        const b = (await model.boundingBox())!;
+        return (
+          [a, b].every(
+            (r) => r.width >= 219 && r.x >= 0 && r.x + r.width <= width,
+          ) &&
+          (a.y + a.height <= b.y || b.y + b.height <= a.y)
+        );
+      })
+      .toBe(true);
+    for (const block of [model, answers]) {
+      // The resize grips extend 5 px outside the frame by design.
+      await expect
+        .poll(() =>
+          block.evaluate((el) =>
+            Math.max(
+              ...Array.from(
+                el.querySelectorAll(
+                  ":scope > :not(.block-actions, .block-handle)",
+                ),
+                (c) => c.scrollWidth - c.clientWidth,
+              ),
+            ),
+          ),
+        )
+        .toBeLessThan(3);
+    }
+    await expect(btn(page, "Удалить блок · Варианты ответа")).toBeInViewport();
+    await page.reload();
+    await expect
+      .poll(async () => (await answers.boundingBox())?.width ?? 0)
+      .toBeGreaterThanOrEqual(219);
+  }
+  await page.setViewportSize(desktop);
+  await expect.poll(widths).toEqual(saved);
+  await page.reload();
+  await expect(question).toBeVisible();
+  await expect.poll(widths).toEqual(saved);
+  await checkToolbar();
 });

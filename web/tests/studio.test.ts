@@ -14,6 +14,7 @@ import {
 } from "../src/platform/slides/deck";
 import {
   arrange,
+  fittedLayout,
   adjust,
   removeBlock,
   freeArea,
@@ -492,6 +493,12 @@ test("each resize grip anchors the opposite corner even at slide boundaries", ()
   assert.deepEqual(adjust(b, -999, -999, "nw"), { x: 0, y: 0, w: 400, h: 220 });
   assert.deepEqual(adjust(b, 999, 999, "se"), { ...b, w: 900, h: 563 });
   assert.deepEqual(adjust(b, 999, 999, "w"), { ...b, x: 280, w: 120 });
+  assert.deepEqual(adjust(b, 999, 0, "w", undefined, 220), {
+    ...b,
+    x: 180,
+    w: 220,
+  });
+  assert.deepEqual(adjust(b, -999, 0, "e", undefined, 220), { ...b, w: 220 });
   assert.deepEqual(adjust(b, -999, 999, "n", { height: 120, minimum: 80 }), {
     ...b,
     y: 140,
@@ -502,4 +509,20 @@ test("each resize grip anchors the opposite corner even at slide boundaries", ()
     h: 80,
   });
   assert.deepEqual(adjust(b, 10, 999, "e"), { ...b, w: 310 });
+});
+
+test("phone layout keeps question controls usable without modifying authored widths", () => {
+  const boxes = {
+    answers: { x: 810, y: 120, w: 190 },
+    model: { x: 0, y: 120, w: 520 },
+    title: { x: 10, y: 10, w: 980 },
+  };
+  const fitted = fittedLayout(boxes, 320)!;
+  assert.equal(fitted.answers.w, 688);
+  assert.equal(fitted.answers.x + fitted.answers.w, 1000);
+  assert.equal(fitted.model.w, 688);
+  assert.equal(fitted.title, boxes.title);
+  assert.equal(boxes.answers.w, 190);
+  assert.equal(boxes.model.w, 520);
+  assert.equal(fittedLayout(boxes, 1400), boxes);
 });

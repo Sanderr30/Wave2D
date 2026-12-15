@@ -5,6 +5,27 @@ const clamp = (v: number, min: number, max: number) =>
 export type Handle = "move" | "n" | "e" | "s" | "w" | "nw" | "ne" | "sw" | "se";
 export type Heights = { height: number; minimum: number };
 
+export function minimumWidth(id: string, width: number) {
+  const pixels = id === "answers" || id === "model" ? 220 : 120;
+  return width > 0
+    ? Math.min(1000, Math.max(120, Math.ceil((pixels * 1000) / width)))
+    : 120;
+}
+
+// Small displays may need more than the authored fraction of the canvas.
+// Preserve the anchor and keep this display adjustment out of the saved deck.
+export function fittedLayout(boxes: Layout | undefined, width: number) {
+  if (!boxes || width <= 0) return boxes;
+  let result = boxes;
+  for (const [id, b] of Object.entries(boxes)) {
+    const w = minimumWidth(id, width);
+    if (b.w >= w) continue;
+    if (result === boxes) result = { ...boxes };
+    result[id] = { ...b, w, x: Math.round((b.x * (1000 - w)) / (1000 - b.w)) };
+  }
+  return result;
+}
+
 // Dragging a side keeps its opposite side still. Height is a minimum so a
 // longer answer or a narrower student screen can always reflow the text.
 export function adjust(
@@ -13,14 +34,16 @@ export function adjust(
   dy: number,
   handle: Handle,
   { height, minimum }: Heights = { height: box.h ?? 32, minimum: 32 },
+  minWidth = 120,
 ): BlockBox {
   const { x, y, w } = box;
   if (handle === "move")
     return { ...box, x: clamp(x + dx, 0, 1000 - w), y: clamp(y + dy, 0, 8000) };
   const next = { ...box };
-  if (handle.includes("e")) next.w = clamp(w + dx, 120, 1000 - x);
+  const min = Math.min(w, minWidth);
+  if (handle.includes("e")) next.w = clamp(w + dx, min, 1000 - x);
   if (handle.includes("w")) {
-    next.x = clamp(x + dx, 0, x + w - 120);
+    next.x = clamp(x + dx, 0, x + w - min);
     next.w = x + w - next.x;
   }
   if (height <= 563 && dy !== 0) {

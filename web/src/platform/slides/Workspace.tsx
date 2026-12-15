@@ -281,7 +281,7 @@ export function Workspace({
           <button
             className="studio-btn"
             onClick={reset}
-            title="Сбросить положение и ширину блоков"
+            title="Сбросить положение и размеры блоков"
           >
             Авторасстановка
           </button>

@@ -16,21 +16,22 @@
 .workspace-sheet .slide-paper {
   width: 100%;
   min-height: 562.5px;
+  overflow: clip;
+  overflow-clip-margin: 8px;
+}
+.workspace .display-bounds {
+  overflow-clip-margin: 8px;
 }
 @media (max-width: 750px) {
   .workspace-sheet .slide-paper {
     min-height: 0;
   }
-  .workspace-sheet .slide-content:not(.arranged) {
-    padding-top: 48px;
-  }
 }
-@media (min-width: 751px) {
+.workspace
   .workspace-sheet
-    :is(.type-question, .type-experiment)
-    .slide-content:not(.arranged) {
-    padding-top: 40px;
-  }
+  .slide-paper.editable
+  .slide-content:not(.arranged) {
+  padding-top: max(5.5cqw, 48px);
 }
 .workspace-zoom {
   position: absolute;
@@ -248,8 +249,8 @@
   position: absolute;
   visibility: hidden;
   z-index: 5;
-  right: var(--tools-right, 0);
-  bottom: calc(100% + 6px);
+  right: 0;
+  transform-origin: top right;
   display: flex;
   padding: 3px;
   gap: 2px;
@@ -265,11 +266,7 @@
   inset: 100% 0 auto;
   height: 8px;
 }
-.placed[data-tools-below] .block-actions {
-  bottom: auto;
-  top: calc(100% + 6px);
-}
-.placed[data-tools-below] .block-actions::after {
+.block-actions[data-below]::after {
   inset: auto 0 100%;
 }
 .studio-mode .block-actions .studio-icon-btn {
