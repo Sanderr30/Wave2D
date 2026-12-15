@@ -77,6 +77,13 @@ export function useDraft() {
     setState(next);
     history.current.last = "";
   }
+  function prepareProjection() {
+    // The starter deck has no local copy until the first edit. Keep its
+    // generated IDs and current slide if the first action is a presentation
+    // or a QR poll. Leave dirty=false so this never triggers a server save.
+    const { draft, index } = current.current;
+    if (!draft.revision && !draft.dirty) apply(draft, index);
+  }
   function edit(deck: Deck, index: number) {
     warn("");
     if (!conflict && key) setIssue("");
@@ -265,6 +272,7 @@ export function useDraft() {
     warn,
     change,
     select,
+    prepareProjection,
     open,
     push,
     undo,

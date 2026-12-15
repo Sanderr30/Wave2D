@@ -962,10 +962,16 @@ test("a local QR needs no editor key, recovers a lost creation receipt and expor
   }
 });
 
-test("projector keeps a missing room on retry and replaces it only on an explicit choice", async ({
+test("the untouched example returns to the same question and room after an outage until explicitly replaced", async ({
   page,
 }) => {
-  await page.goto("./#author?template=practice/polarizers");
+  let created = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url().endsWith("/api/slides/rooms"))
+      created++;
+  });
+  await page.goto("./#author");
+  await page.getByRole("button", { name: /^Слайд 4\./ }).click();
   await btn(page, "Показать QR").click();
   const address = await scan(page);
   const code = address.split("/").at(-2);
@@ -977,9 +983,19 @@ test("projector keeps a missing room on retry and replaces it only on an explici
   await expect(btn(page, "Повторить подключение")).toBeVisible();
   await expect(btn(page, "Открыть новую комнату")).toHaveCount(0);
   await btn(page, "Вернуться к заданию").click();
+  await expect(page.locator(".slide-counter")).toHaveText(/^4 \/ 4/);
+  await expect(page.locator(".editable,.answer-key")).toHaveCount(0);
+  await expect(btn(page, "Комната " + code)).toBeVisible();
   await page.unroute(route);
   await btn(page, "Комната " + code).click();
   expect(await scan(page)).toBe(address);
+  await btn(page, "Закрыть").click();
+  await btn(page, "В редактор").click();
+  await page.reload();
+  await expect(field(page, "Текст вопроса")).toHaveValue(/увеличить массу/);
+  await btn(page, "Показать QR").click();
+  expect(await scan(page)).toBe(address);
+  expect(created).toBe(1);
   const fail = () =>
     page.route(route, (r) =>
       r.fulfill({
@@ -998,6 +1014,7 @@ test("projector keeps a missing room on retry and replaces it only on an explici
   await btn(page, "Открыть новую комнату").click();
   const fresh = await scan(page);
   expect(fresh).not.toBe(address);
+  expect(created).toBe(2);
   await page.reload();
   expect(await scan(page)).toBe(fresh);
   await expect(page.getByLabel("Ключ преподавателя")).toHaveCount(0);

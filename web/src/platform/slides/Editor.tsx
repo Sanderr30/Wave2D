@@ -317,6 +317,7 @@ export function Editor({ query = "" }: { query?: string }) {
   };
   function preview(qr: PollMode = null) {
     if (!validForShow()) return;
+    d.prepareProjection();
     d.warn("");
     startPoll(qr);
     present(true);
