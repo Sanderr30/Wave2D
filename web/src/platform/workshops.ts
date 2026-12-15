@@ -1,3 +1,4 @@
+import { cosPi, sinPi } from "../physics/angles";
 export type WorkshopId =
   | "induction"
   | "rl"
@@ -49,7 +50,7 @@ export const workshops: Workshop[] = [
     formula: String.raw`\Psi=N\Phi=NB\ell w(x),\qquad\mathcal E=-\frac{\mathrm d\Psi}{\mathrm dt}`,
     limits:
       "Прямоугольная рамка: ширина 1 м, высота 0,5 м, 10 витков. Поле резко ограничено областью 0…2 м и направлено к наблюдателю. Самоиндукцией пренебрегаем. Положительный обход — против часовой стрелки. В точках излома потока производная не определена, на индикаторе условно стоит ноль.",
-    question: "Рамка целиком движется внутри однородного поля. Есть ли ЭДС?",
+    question: "Жёсткая рамка движется поступательно внутри однородного постоянного магнитного поля. Возникает ли ЭДС индукции?",
     choices: ["Да, ведь рамка движется", "Нет, поток не меняется"],
     correct: 1,
     explanation:
@@ -71,7 +72,7 @@ export const workshops: Workshop[] = [
     limits:
       "Идеальный источник 5 В, линейная индуктивность и резистор. При отключении источника контур остаётся замкнутым через R. Модель не описывает искру при разрыве цепи.",
     question:
-      "Источник отключили, оставив катушку и резистор в замкнутом контуре. Что происходит?",
+      "Через катушку течёт ток. Источник отключили, оставив катушку и резистор в замкнутом контуре. Как изменится ток?",
     choices: ["Ток сразу равен нулю", "Ток постепенно затухает"],
     correct: 1,
     explanation:
@@ -90,9 +91,9 @@ export const workshops: Workshop[] = [
       "Меняйте частоту внешней силы и потери. Наблюдайте переходный процесс и отставание движения от силы.",
     formula: String.raw`m\ddot x+c\dot x+kx=F_0\cos\Omega t`,
     limits:
-      "m = 1 кг, k = 4 Н/м, F₀ = 0,4 Н, начальные x = v = 0. Линейное вязкое трение, ζ = c/(2√mk) < 1. Использовано точное решение с переходным процессом.",
+      "m = 1 кг, k = 4 Н/м, F₀ = 0,4 Н, начальные x = v = 0. Линейное вязкое трение, ζ = c/(2√(mk)) < 1. Использовано точное решение с переходным процессом.",
     question:
-      "При совпадении частот и ненулевом трении амплитуда растёт без ограничения?",
+      "При частоте внешней силы Ω = ω₀ и ненулевом вязком трении амплитуда растёт без ограничения?",
     choices: [
       "Нет, потери ограничивают отклик",
       "Да, при резонансе всегда бесконечность",
@@ -114,7 +115,7 @@ export const workshops: Workshop[] = [
       "Две щели остаются открытыми. Уменьшайте взаимную когерентность и сравнивайте контраст картины.",
     formula: String.raw`\frac I{4I_s}=\frac{1+\gamma\cos\Delta\varphi}{2},\quad\Delta\varphi\approx\frac{2\pi dy}{\lambda L}`,
     limits:
-      "Одинаковые интенсивности и поляризации двух источников, γ — вещественный модуль степени взаимной когерентности. Дальнее поле, малые углы, L = 2 м. Дифракционная огибающая щелей не учитывается; волновые фронты нарисованы схематически.",
+      "Одинаковые интенсивности Iₛ и поляризации двух источников. γ — модуль степени взаимной когерентности, постоянная разность начальных фаз равна нулю. Дальнее поле, малые углы, L = 2 м. Дифракционная огибающая щелей не учитывается; волновые фронты нарисованы схематически.",
     question: "При γ = 0 и двух открытых щелях свет на экране исчезнет?",
     choices: [
       "Да, интерференция погасит свет",
@@ -122,7 +123,7 @@ export const workshops: Workshop[] = [
     ],
     correct: 1,
     explanation:
-      "Исчезает средний интерференционный член. При равных источниках видность полос равна γ, а средняя интенсивность остаётся прежней.",
+      "Исчезает средний интерференционный член. У одинаково поляризованных пучков равной интенсивности видность равна γ. Средняя по периоду полос интенсивность равна сумме интенсивностей пучков.",
     controls: [
       knob("wavelength", "Длина волны", 400, 700, 10, 550, "нм"),
       knob("separation", "Расстояние между щелями", 0.1, 1, 0.05, 0.3, "мм"),
@@ -168,7 +169,7 @@ export const workshops: Workshop[] = [
     choices: ["Да, вместе с фазой ψ", "Нет, меняется только общая фаза"],
     correct: 1,
     explanation:
-      "Для одного собственного состояния фазовый множитель исчезает в |ψ|². Смешение двух энергий даёт зависящий от времени интерференционный член.",
+      "Для одного собственного состояния фазовый множитель исчезает в |ψ|². В когерентной суперпозиции состояний с разными энергиями интерференционный член зависит от времени.",
     controls: [
       knob("weight", "Вероятность состояния n = 2", 0, 1, 0.05, 0.5),
       knob("phase", "Начальная относительная фаза", 0, 360, 5, 0, "°"),
@@ -184,7 +185,7 @@ export const workshops: Workshop[] = [
     formula: String.raw`\mathbf F=q(\mathbf E+\mathbf v\times\mathbf B),\qquad v_{\rm straight}=E/B\quad(B>0)`,
     limits:
       "Безразмерные единицы, m = 1. E направлено вверх, B — к наблюдателю; начальная скорость горизонтальна вправо. Однородные постоянные поля, нерелятивистская частица. При B = 0 прямолинейный полёт возможен только при E = 0. Смена q сохраняет начальную скорость.",
-    question: "Если E = vB, будет ли знак заряда влиять на отклонение частицы?",
+    question: "Частица летит вправо, поле E направлено вверх, B — к наблюдателю. При E = vB зависит ли отклонение от знака заряда?",
     choices: [
       "Нет, обе силы всё равно компенсируются",
       "Да, отрицательная частица отклонится",
@@ -223,6 +224,12 @@ export function workshopParameters(w: Workshop, input: unknown): Knobs {
     }),
   );
 }
+export function loopPosition(t: number, v: number) {
+  const progress = (t * Math.abs(v)) % 3.5;
+  const x = v > 0 ? -1.2 + progress : 2.2 - progress;
+  // Avoid changing the sign indicator just at a prescribed break point.
+  return Math.abs(x - Math.round(x)) < 1e-12 ? Math.round(x) : x;
+}
 export function inductionAt(x: number, v: number, b: number) {
   const overlap = Math.max(0, Math.min(x + 1, 2) - Math.max(x, 0));
   const slope = x > -1 && x < 0 ? 1 : x > 1 && x < 2 ? -1 : 0;
@@ -236,10 +243,14 @@ export function rlAt(
   t: number,
 ) {
   const target = source ? 5 / r : 0;
-  const current =
-    target + (initial - target) * Math.exp((-r * Math.max(0, t)) / l);
+  const elapsed = Math.max(0, t);
+  const charge =
+    target * elapsed +
+    (initial - target) * (l / r) * -Math.expm1((-r * elapsed) / l);
+  const current = target + (initial - target) * Math.exp((-r * elapsed) / l);
   return {
     current,
+    charge,
     energy: 0.5 * l * current ** 2,
     power: r * current ** 2,
     tau: l / r,
@@ -286,11 +297,16 @@ export function polarizerAt(
   analyzer: number,
   inserted: boolean,
 ) {
-  const c = (d: number) => Math.cos((d * Math.PI) / 180) ** 2;
-  const afterMiddle = inserted ? 0.5 * c(middle) : 0.5;
+  // Keep the sign of each field projection for the animated vector.
+  // Amplitudes are relative to the field after the first polarizer.
+  const middleField = inserted ? cosPi(middle / 180) : 1;
+  const exitField =
+    middleField * cosPi((analyzer - (inserted ? middle : 0)) / 180);
   return {
-    afterMiddle,
-    intensity: afterMiddle * c(analyzer - (inserted ? middle : 0)),
+    middleField,
+    exitField,
+    afterMiddle: 0.5 * middleField ** 2,
+    intensity: 0.5 * exitField ** 2,
   };
 }
 export function superpositionAt(
@@ -302,11 +318,11 @@ export function superpositionAt(
   const a = Math.sqrt(1 - p),
     b = Math.sqrt(p),
     delta = (phase * Math.PI) / 180 - 1.5 * Math.PI * Math.PI * t;
-  const u = Math.SQRT2 * Math.sin(Math.PI * x),
-    v = Math.SQRT2 * Math.sin(2 * Math.PI * x);
+  const u = Math.SQRT2 * sinPi(x),
+    v = Math.SQRT2 * sinPi(2 * x);
   return {
     density:
-      a * a * u * u + b * b * v * v + 2 * a * b * u * v * Math.cos(delta),
+      (a * u + b * v * Math.cos(delta)) ** 2 + (b * v * Math.sin(delta)) ** 2,
     mean: 0.5 - (32 * a * b * Math.cos(delta)) / (9 * Math.PI ** 2),
     energy: ((1 + 3 * p) * Math.PI ** 2) / 2,
     delta,
@@ -325,7 +341,7 @@ export function selectorAt(
     drift = e / b;
   return {
     x: drift * t + ((v0 - drift) * Math.sin(w * t)) / w,
-    y: ((v0 - drift) * (Math.cos(w * t) - 1)) / w,
+    y: (-2 * (v0 - drift) * Math.sin((w * t) / 2) ** 2) / w,
     vx: drift + (v0 - drift) * Math.cos(w * t),
     vy: -(v0 - drift) * Math.sin(w * t),
   };

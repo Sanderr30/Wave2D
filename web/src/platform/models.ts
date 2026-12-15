@@ -1,4 +1,6 @@
+import { sinPi, cosPi } from "../physics/angles";
 import { atomicExperiments, atomicReadings } from "./atomicModels";
+import { energy as hydrogenEnergy } from "../atomic/physics";
 export type Parameters = Record<string, number>;
 export type Point = [number, number];
 export interface Control {
@@ -35,9 +37,8 @@ const c = (
   step: number,
   initial: number,
 ): Control => ({ key, label, unit, min, max, step, initial });
-const rad = (x: number) => (x * Math.PI) / 180;
 export const sinc = (x: number) =>
-  Math.abs(x) < 1e-8 ? 1 - (x * x) / 6 : Math.sin(x) / x;
+  Math.abs(x) < 1e-8 ? 1 - (x * x) / 6 : sinPi(x / Math.PI) / x;
 export function quantumDensity(x: number, n: number, omega: number) {
   const u = Math.sqrt(omega) * x;
   let a = 1,
@@ -66,8 +67,8 @@ export function springState(t: number, p: Parameters) {
   } else if (d > 0) {
     const w = Math.sqrt(d),
       decay = Math.exp(-b * t);
-    c = decay * Math.cos(w * t);
-    s = (decay * Math.sin(w * t)) / w;
+    c = decay * cosPi((w * t) / Math.PI);
+    s = (decay * sinPi((w * t) / Math.PI)) / w;
   } else {
     const w = Math.sqrt(-d);
     const slow = Math.exp((-w2 * t) / (b + w)),
@@ -89,11 +90,7 @@ export function oscillator(t: number, p: Parameters) {
 }
 
 function coherentCenter(p: Parameters) {
-  // The slider includes exact quarter periods. Avoid displaying cos(π/2)
-  // rounding error as a nonzero displacement in scientific notation.
-  return p.time === 0.25 || p.time === 0.75 || p.amplitude === 0
-    ? 0
-    : p.amplitude * Math.cos(2 * Math.PI * p.time);
+  return p.amplitude === 0 ? 0 : p.amplitude * cosPi(2 * p.time);
 }
 export function coherentState(p: Parameters) {
   return {
@@ -111,16 +108,12 @@ export function transmission(e: number, v: number, a: number) {
   if (a === 0 || v === 0) return 1;
   if (e <= 0) return 0;
   const delta = v - e;
-  if (Math.abs(delta) < 1e-8) return 1 / (1 + (v * a * a) / 2);
-  if (delta > 0) {
-    const z = Math.sqrt(2 * delta) * a;
-    if (z > 350) return 0;
-    return 1 / (1 + (v * v * Math.sinh(z) ** 2) / (4 * e * delta));
-  }
-  return (
-    1 /
-    (1 + (v * v * Math.sin(Math.sqrt(-2 * delta) * a) ** 2) / (4 * e * -delta))
-  );
+  // Divide by the wave number analytically. Both branches have the same
+  // finite limit at E=V and no constant plateau around the barrier top.
+  const z = a * Math.sqrt(2 * Math.abs(delta));
+  if (delta > 0 && z > 350) return 0;
+  const factor = delta > 0 ? Math.sinh(z) / z : sinc(z);
+  return 1 / (1 + (v * a * factor) ** 2 / (2 * e));
 }
 export const experiments: Experiment[] = [
   {
@@ -149,7 +142,7 @@ export const experiments: Experiment[] = [
     presets: [
       { title: "Основное состояние", values: { state: 0 } },
       { title: "Первое возбуждённое", values: { state: 1 } },
-      { title: "Восьмое состояние", values: { state: 8 } },
+      { title: "Восьмое возбуждённое", values: { state: 8 } },
     ],
   },
   {
@@ -202,9 +195,7 @@ export const experiments: Experiment[] = [
     domain: () => [0, 6],
     value: (x, p) =>
       p.amplitude *
-      Math.cos(
-        2 * Math.PI * p.frequency * 1e6 * (x / 299792458 - p.time * 1e-9),
-      ),
+      cosPi(2 * p.frequency * 1e6 * (x / 299792458 - p.time * 1e-9)),
     presets: [
       { title: "100 МГц", values: { frequency: 100 } },
       { title: "300 МГц", values: { frequency: 300 } },
@@ -218,7 +209,7 @@ export const experiments: Experiment[] = [
     formula:
       "y=A\\sin\\frac{n\\pi x}{L}\\cos\\frac{n\\pi vt}{L};\\quad f_n=\\frac{nv}{2L}",
     assumption:
-      "Однородная струна закреплена на обоих концах. Линейные поперечные колебания без затухания. A — максимальное смещение в пучности.",
+      "Однородная струна закреплена на обоих концах. Линейные поперечные колебания без затухания. A — максимальное смещение в пучности. Для реальной струны линейное приближение требует малого наклона nπA/L ≪ 1.",
     xLabel: "Координата",
     yLabel: "Смещение",
     xUnit: "м",
@@ -233,8 +224,8 @@ export const experiments: Experiment[] = [
     domain: (p) => [0, p.length],
     value: (x, p) =>
       p.amplitude *
-      Math.sin((p.mode * Math.PI * x) / p.length) *
-      Math.cos((p.mode * Math.PI * p.speed * p.time) / p.length),
+      sinPi((p.mode * x) / p.length) *
+      cosPi((p.mode * p.speed * p.time) / p.length),
     presets: [
       { title: "Основной тон", values: { mode: 1, time: 0 } },
       { title: "Третья мода", values: { mode: 3, time: 0 } },
@@ -322,12 +313,12 @@ export const experiments: Experiment[] = [
     assumption:
       "Идеальный анализатор. Вход — смесь линейно поляризованного света с долей P и неполяризованного света. I₀ измеряется перед анализатором.",
     xLabel: "Угол анализатора",
-    yLabel: "Относительная интенсивность",
+    yLabel: "Относительная интенсивность I/I₀",
     xUnit: "°",
-    yUnit: "I/I₀",
+    yUnit: "",
     controls: [c("degree", "Доля линейной поляризации", "", 0, 1, 0.05, 1)],
     domain: () => [0, 180],
-    value: (x, p) => p.degree * Math.cos(rad(x)) ** 2 + (1 - p.degree) / 2,
+    value: (x, p) => p.degree * cosPi(x / 180) ** 2 + (1 - p.degree) / 2,
     presets: [
       { title: "Линейный свет", values: { degree: 1 } },
       { title: "Смесь 50/50", values: { degree: 0.5 } },
@@ -410,7 +401,7 @@ export const experiments: Experiment[] = [
     description: "Посмотрите, как частота и скорость определяют длину волны.",
     formula: "y(x,t)=A\\cos\\left[2\\pi f\\left(\\frac xv-t\\right)\\right]",
     assumption:
-      "Одномерная гармоническая волна без дисперсии. Смещение — поперечное; частицы среды не движутся вместе с гребнем.",
+      "Идеальная одномерная волна без дисперсии. Форму задаём непосредственно, без модели упругости среды. Смещение — поперечное; частицы среды не движутся вместе с гребнем.",
     xLabel: "Координата",
     yLabel: "Смещение",
     xUnit: "м",
@@ -423,8 +414,7 @@ export const experiments: Experiment[] = [
     ],
     domain: () => [0, 12],
     value: (x, p) =>
-      p.amplitude *
-      Math.cos(2 * Math.PI * p.frequency * (x / p.speed - p.time)),
+      p.amplitude * cosPi(2 * p.frequency * (x / p.speed - p.time)),
     presets: [
       { title: "Длинная волна", values: { frequency: 0.5, speed: 3 } },
       { title: "Короткая волна", values: { frequency: 2, speed: 3 } },
@@ -441,9 +431,9 @@ export const experiments: Experiment[] = [
     assumption:
       "Две одинаковые когерентные узкие щели, дальнее поле и малые углы. Огибающая от конечной ширины щелей в этой модели не учитывается.",
     xLabel: "Координата на экране",
-    yLabel: "Относительная интенсивность",
+    yLabel: "Относительная интенсивность I/Imax",
     xUnit: "мм",
-    yUnit: "I/Imax",
+    yUnit: "",
     controls: [
       c("wavelength", "Длина волны", "нм", 380, 750, 5, 550),
       c("separation", "Расстояние между щелями", "мм", 0.05, 0.8, 0.01, 0.2),
@@ -452,10 +442,9 @@ export const experiments: Experiment[] = [
     ],
     domain: () => [-20, 20],
     value: (x, p) =>
-      Math.cos(
-        (Math.PI * p.separation * 1e-3 * x * 1e-3) /
-          (p.wavelength * 1e-9 * p.distance) +
-          rad(p.phase) / 2,
+      cosPi(
+        (p.separation * x) / (p.wavelength * 0.001 * p.distance) +
+          p.phase / 360,
       ) ** 2,
     presets: [
       { title: "В фазе", values: { phase: 0 } },
@@ -473,9 +462,9 @@ export const experiments: Experiment[] = [
     assumption:
       "Дифракция Фраунгофера, одинаковые равномерно освещённые щели. β = πa sinθ/λ, α = πd sinθ/λ; d ≥ a. Пиковая интенсивность нормирована.",
     xLabel: "Угол наблюдения",
-    yLabel: "Относительная интенсивность",
+    yLabel: "Относительная интенсивность I/Imax",
     xUnit: "°",
-    yUnit: "I/Imax",
+    yUnit: "",
     controls: [
       c("wavelength", "Длина волны", "нм", 380, 750, 5, 550),
       c("width", "Ширина щели", "мкм", 2, 20, 1, 8),
@@ -484,13 +473,13 @@ export const experiments: Experiment[] = [
     ],
     domain: () => [-12, 12],
     value: (x, p) => {
-      const s = Math.sin(rad(x)),
+      const s = sinPi(x / 180),
         b = (Math.PI * p.width * 1000 * s) / p.wavelength,
-        a = (Math.PI * p.spacing * 1000 * s) / p.wavelength;
-      const comb =
-        Math.abs(Math.sin(a)) < 1e-9
-          ? 1
-          : Math.sin(p.slits * a) / (p.slits * Math.sin(a));
+        order = (p.spacing * 1000 * s) / p.wavelength,
+        residual = Math.PI * (order - Math.round(order));
+      // Reduce modulo π before taking the ratio. This includes every
+      // principal maximum, where direct evaluation would divide by zero.
+      const comb = sinc(p.slits * residual) / sinc(residual);
       return sinc(b) ** 2 * comb ** 2;
     },
     presets: [
@@ -507,17 +496,17 @@ export const experiments: Experiment[] = [
       "Изменяйте толщину плёнки и следите за чередованием светлых и тёмных состояний.",
     formula: "\\frac I{I_{\\max}}=\\sin^2\\frac{2\\pi nt}{\\lambda}",
     assumption:
-      "Нормальное падение, две отражённые волны одинаковой амплитуды и один скачок фазы π. Учебная двухлучевая модель; многократные отражения не учитываются.",
+      "Нормальное падение, две отражённые волны одинаковой амплитуды и один скачок фазы π. Длина волны задана в вакууме. Многократные отражения не учитываются.",
     xLabel: "Толщина плёнки",
-    yLabel: "Относительная интенсивность",
+    yLabel: "Относительная интенсивность I/Imax",
     xUnit: "нм",
-    yUnit: "I/Imax",
+    yUnit: "",
     controls: [
       c("index", "Показатель преломления", "", 1.1, 2, 0.05, 1.5),
       c("wavelength", "Длина волны", "нм", 380, 750, 5, 550),
     ],
     domain: () => [0, 1200],
-    value: (x, p) => Math.sin((2 * Math.PI * p.index * x) / p.wavelength) ** 2,
+    value: (x, p) => sinPi((2 * p.index * x) / p.wavelength) ** 2,
     presets: [
       { title: "Зелёный свет", values: { wavelength: 550 } },
       { title: "Красный свет", values: { wavelength: 650 } },
@@ -531,20 +520,17 @@ export const experiments: Experiment[] = [
       "Изменяйте кривизну линзы и сравнивайте радиусы колец в отражённом свете.",
     formula: "r_m^2=m\\lambda R",
     assumption:
-      "Тонкий воздушный зазор между линзой и плоскостью, нормальное падение. В центре — контакт и минимум отражения. Показана нормированная двухлучевая интенсивность.",
+      "Тонкий воздушный зазор между линзой и плоскостью, нормальное падение. Формула задаёт радиусы тёмных колец, m = 0, 1, 2 и далее. В центре — контакт и минимум отражения. Показана нормированная двухлучевая интенсивность.",
     xLabel: "Расстояние от центра",
-    yLabel: "Относительная интенсивность",
+    yLabel: "Относительная интенсивность I/Imax",
     xUnit: "мм",
-    yUnit: "I/Imax",
+    yUnit: "",
     controls: [
       c("radius", "Радиус кривизны линзы", "м", 0.3, 3, 0.1, 1),
       c("wavelength", "Длина волны", "нм", 380, 750, 5, 550),
     ],
     domain: () => [0, 3],
-    value: (x, p) =>
-      Math.sin(
-        (Math.PI * (x * 1e-3) ** 2) / (p.wavelength * 1e-9 * p.radius),
-      ) ** 2,
+    value: (x, p) => sinPi((x * x) / (p.wavelength * 0.001 * p.radius)) ** 2,
     presets: [
       { title: "Крутая линза", values: { radius: 0.5 } },
       { title: "Пологая линза", values: { radius: 2 } },
@@ -588,7 +574,7 @@ export const experiments: Experiment[] = [
       c("area", "Площадь", "см²", 10, 500, 10, 100),
     ],
     domain: () => [0, 180],
-    value: (x, p) => p.field * p.area * 0.1 * Math.cos(rad(x)),
+    value: (x, p) => p.field * p.area * 0.1 * cosPi(x / 180),
     presets: [
       { title: "Малая рамка", values: { area: 100 } },
       { title: "Большая рамка", values: { area: 300 } },
@@ -613,7 +599,7 @@ export const experiments: Experiment[] = [
       c("length", "Длина участка", "м", 0.1, 2, 0.1, 0.4),
     ],
     domain: () => [0, 180],
-    value: (x, p) => p.field * p.current * p.length * Math.sin(rad(x)),
+    value: (x, p) => p.field * p.current * p.length * sinPi(x / 180),
     presets: [
       { title: "5 А", values: { current: 5 } },
       { title: "10 А", values: { current: 10 } },
@@ -646,7 +632,7 @@ export const experiments: Experiment[] = [
       2 *
       Math.PI *
       p.frequency *
-      Math.sin(2 * Math.PI * p.frequency * x),
+      sinPi(2 * p.frequency * x),
     presets: [
       { title: "Медленное изменение", values: { frequency: 0.2 } },
       { title: "Быстрое изменение", values: { frequency: 1 } },
@@ -694,8 +680,7 @@ export const experiments: Experiment[] = [
       c("state", "Квантовое число n", "", 1, 8, 1, 1),
     ],
     domain: (p) => [0, p.width],
-    value: (x, p) =>
-      (2 / p.width) * Math.sin((p.state * Math.PI * x) / p.width) ** 2,
+    value: (x, p) => (2 / p.width) * sinPi((p.state * x) / p.width) ** 2,
     presets: [
       { title: "Основное состояние", values: { state: 1 } },
       { title: "Третье состояние", values: { state: 3 } },
@@ -712,9 +697,9 @@ export const experiments: Experiment[] = [
     assumption:
       "Стационарное рассеяние на прямоугольном барьере; ℏ = m = 1, потенциал снаружи нулевой. κ = √(2(V₀ − E)). Для E ≥ V₀ используется соответствующее точное продолжение формулы.",
     xLabel: "Энергия частицы",
-    yLabel: "Вероятность прохождения",
+    yLabel: "Вероятность прохождения T",
     xUnit: "усл. ед.",
-    yUnit: "T",
+    yUnit: "",
     controls: [
       c("height", "Высота барьера", "усл. ед.", 0.5, 8, 0.1, 3),
       c("width", "Ширина барьера", "усл. ед.", 0.1, 3, 0.1, 1),
@@ -735,13 +720,13 @@ export const experiments: Experiment[] = [
     formula: "E_n=-\\frac{13.6057 Z^2}{n^2}\\,\\mathrm{eV}",
     assumption:
       "Один электрон, неподвижное ядро, без тонкой структуры. Значения определены только при целых n; соединяющая линия служит ориентиром.",
-    xLabel: "Главное квантовое число",
+    xLabel: "Главное квантовое число n",
     yLabel: "Энергия",
-    xUnit: "n",
+    xUnit: "",
     yUnit: "эВ",
     controls: [c("charge", "Зарядовое число Z", "", 1, 4, 1, 1)],
     domain: () => [1, 8],
-    value: (x, p) => (-13.605693 * p.charge * p.charge) / (x * x),
+    value: (x, p) => hydrogenEnergy(x, p.charge),
     presets: [
       { title: "Водород", values: { charge: 1 } },
       { title: "Ион гелия", values: { charge: 2 } },
@@ -835,12 +820,20 @@ export function readings(
   if (e.id === "oscillator") {
     const w0 = Math.sqrt(p.stiffness / p.mass);
     const result: [string, number, string][] = [
-      ["Собственная частота ω₀", w0, "рад/с"],
+      ["Собственная угловая частота ω₀", w0, "рад/с"],
       ["Критическое β", w0, "с⁻¹"],
     ];
     const d = p.stiffness / p.mass - p.damping ** 2;
     if (d > 1e-10) result.push(["Период T", (2 * Math.PI) / Math.sqrt(d), "с"]);
     return result;
+  }
+  if (e.id === "resonance") {
+    const w2 = p.stiffness / p.mass;
+    const peak = Math.sqrt(Math.max(0, w2 - 2 * p.damping ** 2));
+    return [
+      ["Собственная угловая частота ω₀", Math.sqrt(w2), "рад/с"],
+      ["Максимум амплитуды при ω", peak, "рад/с"],
+    ];
   }
   if (e.id === "rlc")
     return [
@@ -888,7 +881,7 @@ export function sampleExperiment(e: Experiment, p: Parameters): Point[] {
     return Array.from({ length: 8 }, (_, i) => [i + 1, e.value(i + 1, p)]);
   const [a, b] = e.domain(p);
   // Dense sampling preserves narrow grating maxima; no random data are generated.
-  const n =
+  const intervals =
     e.id === "diffraction"
       ? Math.max(
           2400,
@@ -908,8 +901,10 @@ export function sampleExperiment(e: Experiment, p: Parameters): Point[] {
         : e.id === "rings"
           ? Math.max(960, Math.ceil(360 / (p.wavelength * 0.001 * p.radius)))
           : 960;
+  // Include the centre of a symmetric pattern even with adaptive spacing.
+  const n = intervals + (intervals % 2);
   return Array.from({ length: n + 1 }, (_, i) => {
-    const x = a + ((b - a) * i) / n;
+    const x = i === n ? b : a + ((b - a) * i) / n;
     return [x, e.value(x, p)];
   });
 }

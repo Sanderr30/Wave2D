@@ -16,7 +16,9 @@ export const config = {
   slitSeparation: 1.5,
   slitWidth: 0.65,
   absorberWidth: 1,
-  absorberStrength: 28,
+  // Imaginary potential -i W. The old ramp let the outgoing packet wrap
+  // through the periodic FFT grid, even with both apertures closed.
+  absorberStrength: 160,
   endTime: 1.15,
 };
 
@@ -30,6 +32,32 @@ export function normalizeSlitWidth(value = config.slitWidth) {
       Math.min(max, min + Math.round((value - min) / step) * step),
     ).toFixed(2),
   );
+}
+
+// Fraction of a grid cell covered by an interval centred at zero. A test of
+// the centre alone makes multiple slider settings produce identical slits.
+function coverage(offset: number, width: number, step: number) {
+  const left = Math.max(offset - step / 2, -width / 2);
+  const right = Math.min(offset + step / 2, width / 2);
+  return Math.max(0, Math.min(1, (right - left) / step));
+}
+
+/** Cell averages of a finite rectangular potential with two equal apertures. */
+export function barrierField(slitWidth: number, height = config.barrierHeight) {
+  const { nx, ny, width, height: span, slitSeparation, barrierWidth } = config;
+  const dx = width / nx,
+    dy = span / ny;
+  const field = new Float32Array(nx * ny);
+  for (let i = 0; i < nx; i++) {
+    const fill = coverage(i * dx - width / 2, barrierWidth, dx);
+    if (!fill) continue;
+    for (let j = 0; j < ny; j++) {
+      const offset = Math.abs(j * dy - span / 2) - slitSeparation / 2;
+      const opening = coverage(offset, slitWidth, dy);
+      field[j * nx + i] = height * fill * (1 - opening);
+    }
+  }
+  return field;
 }
 
 export class DoubleSlit {
@@ -58,7 +86,8 @@ export class DoubleSlit {
     } = {},
   ) {
     this.slitWidth = normalizeSlitWidth(options.slitWidth);
-    const c = { ...config, ...options.packet },
+    const { k, sigmaX, sigmaY } = options.packet ?? config;
+    const c = { ...config, k, sigmaX, sigmaY },
       n = c.nx * c.ny;
     if (
       ![c.k, c.sigmaX, c.sigmaY].every(Number.isFinite) ||
@@ -78,7 +107,11 @@ export class DoubleSlit {
         options.potential.some((v) => !Number.isFinite(v)))
     )
       throw new Error("Invalid potential field");
-    this.potential = new Float32Array(n);
+    this.potential = options.potential
+      ? options.potential.slice()
+      : options.barrier === false
+        ? new Float32Array(n)
+        : barrierField(this.slitWidth);
     this.kr = new Float64Array(n);
     this.ki = new Float64Array(n);
     this.vr = new Float64Array(n);
@@ -100,19 +133,7 @@ export class DoubleSlit {
         this.re[index] = envelope * Math.cos(c.k * x);
         this.im[index] = envelope * Math.sin(c.k * x);
         norm += envelope * envelope;
-        const inSlit =
-          this.slitWidth > 0 &&
-          Math.abs(Math.abs(y) - c.slitSeparation / 2) <= this.slitWidth / 2;
-        // Sub-cell apertures gradually close instead of retaining one fully open row.
-        const aperture = inSlit
-          ? Math.min(1, this.slitWidth / (c.height / c.ny))
-          : 0;
-        const v = options.potential
-          ? options.potential[index]
-          : options.barrier !== false && Math.abs(x) <= c.barrierWidth / 2
-            ? c.barrierHeight * (1 - aperture)
-            : 0;
-        this.potential[index] = v;
+        const v = this.potential[index];
         this.wall[index] = +(v !== 0);
         const ex = Math.max(
           0,

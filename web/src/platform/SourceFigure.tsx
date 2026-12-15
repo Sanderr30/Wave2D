@@ -2,10 +2,12 @@ export function SourceFigure({
   lecture,
   page,
   caption,
+  note,
 }: {
   lecture: number;
   page: number;
   caption: string;
+  note?: string;
 }) {
   return (
     <details className="source-figure">
@@ -18,6 +20,7 @@ export function SourceFigure({
         />
         <figcaption>
           Материалы по атомной физике, лекция {lecture}, с. {page}.
+          {note && " " + note}
         </figcaption>
       </figure>
     </details>

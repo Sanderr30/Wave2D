@@ -1,4 +1,3 @@
-import { getCopy } from '../../content/i18n'
 import { gaussian } from '../../physics/gaussian'
 import { binWidth, measurementMomentum, measurementSigma, positionHistogram } from '../measurements'
 import type { Layers, Point, VisualState } from '../types'
@@ -7,28 +6,36 @@ import { drawMeasuredPosition } from './positionMeasurements'
 
 export function drawPositionDistribution(layers: Layers, w: number, h: number, state: VisualState) {
   const base = h * 0.56
-  const scale = Math.min(h * 0.43, 310)
   const observations = state.samples.length ? [...state.observations, ...state.samples] : state.observations
   const bins = positionHistogram(observations)
-  for (let i = 0; i < bins.length; i++) {
+  // Sparse batches can have a bin above 1. Fit theory and observations together.
+  const scale = Math.min(h * 0.43 / Math.max(1, ...bins), 310)
+  const densityAlpha = state.densityMix
+  const waveAlpha = 1 - densityAlpha
+  for (let i = 0; densityAlpha > 0 && i < bins.length; i++) {
     const x = -6 + i * binWidth
     const left = mapX(x, w), right = mapX(x + binWidth, w)
     layers.fill.rect(left + 1, base - bins[i] * scale, Math.max(1, right - left - 2), bins[i] * scale)
-      .fill({ color: colors.cyan, alpha: 0.08 + state.densityMix * 0.25 })
+      .fill({ color: colors.cyan, alpha: densityAlpha * 0.33 })
   }
-  const re: Point[] = [], im: Point[] = []
+  const re: Point[] = [], im: Point[] = [], probability: Point[] = []
   const amplitude = Math.min(h * 0.22, 160)
   for (let i = 0; i <= 440; i++) {
     const x = -6 + i * 12 / 440
     const psi = gaussian(x, 0, 0, measurementSigma, measurementMomentum)
-    re.push([mapX(x, w), base - psi.density * scale * state.densityMix - psi.re * amplitude * (1 - state.densityMix)])
+    probability.push([mapX(x, w), base - psi.density * scale])
+    re.push([mapX(x, w), base - psi.re * amplitude])
     im.push([mapX(x, w), base - psi.im * amplitude])
   }
-  path(layers.glow, re, colors.cyan, 8, state.progress * 0.06)
-  path(layers.lines, re, state.densityMix > 0.5 ? colors.cyan : colors.blue, 2.4, state.progress)
-  path(layers.lines, im, colors.cyan, 1.5, state.progress * (1 - state.densityMix) * 0.65)
-  drawMeasuredPosition(layers, w, h, state)
-  layers.label.text = `${observations.length} ${getCopy().measurements}`
+  // Switch opacity only. Interpolating ψ with |ψ|² could produce a negative
+  // "density" and would mix quantities of different dimensions.
+  const theory = densityAlpha * (state.samples.length ? 1 : state.progress)
+  path(layers.glow, probability, colors.cyan, 8, theory * 0.06)
+  path(layers.lines, probability, colors.cyan, 2.4, theory)
+  path(layers.lines, re, colors.blue, 2.4, waveAlpha)
+  path(layers.lines, im, colors.cyan, 1.5, waveAlpha * 0.65)
+  if (densityAlpha === 1) drawMeasuredPosition(layers, w, h, state)
+  layers.label.text = densityAlpha > 0.5 ? `N = ${observations.length}` : 'ψ(x,0)'
   layers.label.style.fontSize = 15
   layers.label.position.set((w - layers.label.width) / 2, base + 60); layers.label.visible = true
 }

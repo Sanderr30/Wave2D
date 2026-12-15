@@ -48,7 +48,7 @@ export class SceneRuntime {
     this.scene = next
     this.state.time = 0; this.state.field = null; this.state.densityMix = next === 2 ? 1 : 0; this.state.samples = []
     this.measurements.reset(); this.syncMeasurements()
-    this.state.progress = next >= 5 ? (fromDimensions ? previousProgress : 1) : next === 3 ? 1 : 0
+    this.state.progress = next >= 5 ? (fromDimensions ? previousProgress : 1) : next === 3 || (next === 2 && this.reducedMotion) ? 1 : 0
     this.state.simulationMix = next >= 5 && !fromDimensions ? 1 : 0
     this.callbacks.onTime(0)
     this.revision++
@@ -134,7 +134,7 @@ export class SceneRuntime {
     this.measurements.reset(); this.syncMeasurements()
     this.callbacks.onTime(0)
     this.revision++
-    if (this.scene === 2) this.state.progress = 0
+    if (this.scene === 2) this.state.progress = this.reducedMotion ? 1 : 0
     if (this.scene === 3) { this.state.progress = 1; this.state.densityMix = 0 }
     if (this.scene === 4) {
       this.state.progress = 0; this.animation?.restart().pause()
@@ -160,7 +160,7 @@ export class SceneRuntime {
       if (this.scene === 1 || this.scene === 2) {
         this.measurements.advance(dt, this.scene === 2)
         this.syncMeasurements()
-        if (this.scene === 2) this.state.progress = Math.min(1, Math.max(0, (this.measurements.elapsed - 2) / 4))
+        if (this.scene === 2 && !this.reducedMotion) this.state.progress = Math.min(1, Math.max(0, (this.measurements.elapsed - 2) / 4))
       }
       // Finish the layout transition before beginning physical propagation.
       if (this.scene >= 5 && !this.editing && this.state.simulationMix === 1 && !this.busy && stepsToLimit(this.state.time, this.endTime) > 0 && now - this.lastStep > 32) {

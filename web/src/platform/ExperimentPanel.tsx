@@ -158,7 +158,12 @@ export function ExperimentPanel({
           <span className="eyebrow">РАСЧЁТНАЯ МОДЕЛЬ</span>
           <span className="model-chip">{e.category}</span>
         </div>
-        <MiniScene experiment={e} parameters={parameters} point={point} />
+        <MiniScene
+          data={data}
+          experiment={e}
+          parameters={parameters}
+          point={point}
+        />
         {!compact && modelRuns.length > 0 && (
           <label className="compare-control">
             Сравнить с запуском
@@ -426,10 +431,12 @@ export function ExperimentPanel({
                 <thead>
                   <tr>
                     <th>
-                      {e.xLabel}, {e.xUnit}
+                      {e.xLabel}
+                      {e.xUnit && ", " + e.xUnit}
                     </th>
                     <th>
-                      {e.yLabel}, {e.yUnit}
+                      {e.yLabel}
+                      {e.yUnit && ", " + e.yUnit}
                     </th>
                   </tr>
                 </thead>

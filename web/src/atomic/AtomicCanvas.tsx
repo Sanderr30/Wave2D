@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Application, Graphics, Text } from 'pixi.js'
+import { Application, Graphics, Text } from '../graphics'
 import { useAtomic, useCopy } from '../content/i18n'
 import { orbitalCloud, tetrahedron } from './physics'
 import type { Vector3 } from './physics'

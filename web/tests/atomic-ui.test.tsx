@@ -130,6 +130,26 @@ test("real controls preserve valid transitions and update calculated wavelength,
   await input(selects[0], "2");
   assert.equal(host.querySelectorAll("select")[1].value, "1");
   assert.ok(host.textContent!.includes("121.5"));
+  assert.equal(host.querySelectorAll("[data-wavelength]").length, 5);
+  await input(selects[0], "6");
+  await input(selects[1], "5");
+  assert.equal(host.querySelectorAll("[data-wavelength]").length, 1);
+  assert.ok(
+    Number(
+      host.querySelector("[data-wavelength]")?.getAttribute("data-wavelength"),
+    ) > 7000,
+  );
+  await route("#atomic/spin");
+  await input(host.querySelector("input[type=range]")!, "0");
+  assert.equal(host.querySelectorAll("ellipse[cy='175']").length, 2);
+  assert.ok(host.textContent!.includes("±½"));
+  await input(host.querySelector("input[type=range]")!, "-1");
+  const profile = host
+    .querySelector("polyline")!
+    .getAttribute("points")!
+    .split(" ")
+    .map((p) => Number(p.split(",")[1]));
+  assert.ok(profile.every((y, i) => !i || Math.abs(y - profile[i - 1]) < 1.1));
   await route("#atomic/bohr");
   await input(host.querySelector("select")!, "2");
   assert.ok(host.textContent!.includes("-13.61"));
@@ -141,6 +161,16 @@ test("real controls preserve valid transitions and update calculated wavelength,
       .textContent!.includes("E1 allowed"),
   );
   await input(host.querySelector("select")!, "1");
+  assert.equal(
+    host.querySelector(".transition-status")!.textContent,
+    "E1 forbidden",
+  );
+  assert.equal(host.querySelectorAll("[data-transition]").length, 0);
+  await input(host.querySelector("select")!, "2");
+  await input(host.querySelector("input[type=range]")!, "10");
+  assert.equal(host.querySelectorAll("[data-transition]").length, 9);
+  await click(host.querySelector(".atomic-controls button[aria-pressed]")!);
+  assert.equal(host.querySelectorAll("[data-transition]").length, 0);
   assert.equal(
     host.querySelector(".transition-status")!.textContent,
     "E1 forbidden",

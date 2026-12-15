@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { Application } from 'pixi.js'
+import { Application } from '../graphics'
 import { gsap } from 'gsap'
 import { Drawing } from '../scenes/drawing'
 import { SceneRuntime } from '../scenes/SceneRuntime'

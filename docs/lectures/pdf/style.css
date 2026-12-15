@@ -4,6 +4,7 @@
 }
 
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+#title-block-header { display: none; }
 
 body {
   font-family: -apple-system, "Helvetica Neue", "PT Sans", "Segoe UI", Roboto, Arial, sans-serif;
@@ -101,7 +102,10 @@ pre {
 pre code { background: none; padding: 0; }
 
 .katex { font-size: 0.96em; }
-.katex-display { margin: 2mm 0; }
+.katex-display { margin: 2mm 0; break-inside: avoid; }
+table .math { white-space: normal; }
+td .katex { font-size: 0.9em; }
+td .katex .base { white-space: nowrap; }
 
 hr { border: none; border-top: 1px solid #ccc; margin: 5mm 0; }
 

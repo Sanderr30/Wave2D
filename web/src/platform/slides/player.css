@@ -29,6 +29,17 @@
 .studio-mode .slide-paper .slide-block .lesson-figure {
   height: clamp(240px, 30cqw, 430px);
 }
+.lesson-plot .plot-wrap {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+}
+.lesson-plot .plot-wrap svg {
+  height: 100%;
+}
+.lesson-plot .figure-caption p {
+  font-variant-numeric: tabular-nums;
+}
 .slide-control {
   display: flex;
   align-items: center;

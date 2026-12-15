@@ -4,6 +4,7 @@ import { memo, useId, useRef, useEffect, type ReactNode } from "react";
 import {
   defaults,
   experimentById,
+  sampleExperiment,
   type Experiment,
   type Parameters,
 } from "../models";
@@ -155,11 +156,8 @@ export const Curve = memo(function Curve({
   parameters?: Parameters;
 }) {
   const p = parameters ?? defaults(model);
-  const [x0, x1] = model.domain(p);
-  const count = model.id === "spectrum" ? 8 : 141;
-  const values = Array.from({ length: count }, (_, i) =>
-    model.value(x0 + ((x1 - x0) * i) / (count - 1), p),
-  );
+  const values = sampleExperiment(model, p).map(([, value]) => value);
+  const count = values.length;
   const min = Math.min(...values, 0),
     max = Math.max(...values, 0);
   const y = (n: number) => 65 - ((n - min) / (max - min || 1)) * 57;
@@ -175,6 +173,7 @@ export const Curve = memo(function Curve({
         fill="none"
         stroke="currentColor"
         strokeWidth="2"
+        strokeDasharray={model.id === "spectrum" ? "3 4" : undefined}
         d={values
           .map(
             (n, i) =>
@@ -185,6 +184,16 @@ export const Curve = memo(function Curve({
           )
           .join("")}
       />
+      {model.id === "spectrum" &&
+        values.map((v, i) => (
+          <circle
+            key={i}
+            cx={(i * 180) / (count - 1)}
+            cy={y(v)}
+            r={2.5}
+            fill="currentColor"
+          />
+        ))}
     </svg>
   );
 });

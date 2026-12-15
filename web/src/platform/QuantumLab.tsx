@@ -265,14 +265,15 @@ export function QuantumLab({ runId }: { runId: string | null }) {
     return () => window.removeEventListener("keydown", key);
   });
   let left = 0,
-    right = 0;
+    right = 0,
+    peak = 0;
   if (frame)
     for (let j = 0; j < config.ny; j++)
       for (let i = 0; i < config.nx; i++) {
-        const v =
-            (((frame.density[j * config.nx + i] * 12) / config.nx) * 8) /
-            config.ny,
-          x = -6 + (i * 12) / config.nx;
+        const rho = frame.density[j * config.nx + i],
+          v = rho * (config.width / config.nx) * (config.height / config.ny),
+          x = -config.width / 2 + (i * config.width) / config.nx;
+        peak = Math.max(peak, rho);
         if (x < -0.2) left += v;
         if (x > 0.2) right += v;
       }
@@ -331,6 +332,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
                   waiting.current = true;
                   worker.current?.postMessage({
                     type: "step",
+                    single: true,
                     generation: generation.current,
                   });
                 }
@@ -353,13 +355,16 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             onEnd={finish}
           />
           <p className="plot-explanation">
-            Фиолетовый — плотность вероятности ρ, охристый — область потенциала.
-            Яркость ∝ √ρ, шкала 0…1. Координаты и время в условных единицах, ℏ =
-            m = 1.
+            Фиолетовый — плотность ρ = |ψ|², охристый — потенциал. Высота
+            пропорциональна ρ, яркость растёт как √ρ до ρ = 2. Шаг сетки на
+            рисунке — 2. В условных единицах ℏ = m = 1.
           </p>
           <div className="quantum-readings">
             <span>
-              Норма <strong>{number(frame?.norm ?? 1)}</strong>
+              ∫ |ψ|² dx dy <strong>{number(frame?.norm ?? 1)}</strong>
+            </span>
+            <span>
+              Максимум ρ <strong>{frame ? number(peak) : "—"}</strong>
             </span>
             <span>
               P(x &lt; −0,2) <strong>{number(left)}</strong>
@@ -369,9 +374,11 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             </span>
           </div>
           <p className="plot-explanation">
-            Вероятности слева и справа — значения в текущий момент. Они ещё не
-            обязательно равны коэффициентам отражения и прохождения. Поглощающий
-            слой на краях уменьшает норму. Расчёт останавливается при t = 1,2.
+            Плотность может превышать единицу. Вероятность даёт её интеграл по
+            области. Вероятности слева и справа относятся к текущему моменту.
+            Они ещё не обязательно равны коэффициентам отражения и прохождения.
+            Поглощающий слой на краях уменьшает вероятность в области. Расчёт
+            останавливается при t = 1,2.
           </p>
         </div>
         <aside className="experiment-settings">
@@ -543,13 +550,17 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             <summary>Как устроен расчёт</summary>
             <p>
               Двумерное уравнение Шрёдингера, расщепление Стрэнга и FFT. Сетка
-              256 × 128, шаг времени 0,001. Без поглощения границы
-              периодические. Узкие препятствия ограничены размером ячейки. Файл
+              256 × 128 узлов в области 12 × 8, шаг времени 0,001. Без
+              поглощения границы периодические. Включённый слой ослабляет
+              уходящие волны, но не исключает слабых отражений. На границах
+              барьера и щелей потенциал усреднён по площади ячейки. Файл
               состояния содержит комплексную волновую функцию, потенциал и
               параметры, поэтому расчёт можно продолжить с сохранённого момента.
-              CSV содержит плотность, координаты, потенциал, параметры и шаги
-              сетки. Это учебная модель; для количественного исследования нужно
-              отдельно проверить сходимость по сетке.
+              Если высокий пик выходит за границы графика, на экране указан
+              множитель высоты. Числа и цветовая шкала сохраняются. В CSV длина
+              обозначена L, время T и энергия E. Для точных коэффициентов
+              прохождения нужна проверка сходимости при уменьшении шагов по
+              времени и координатам.
             </p>
           </details>
         </div>

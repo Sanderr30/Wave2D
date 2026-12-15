@@ -291,7 +291,11 @@ export function quantumContext(
       },
     ],
     readings: [
-      { label: "Норма в расчётной области", value: frame.norm, unit: "" },
+      {
+        label: "Вероятность в расчётной области ∫|ψ|² dx dy",
+        value: frame.norm,
+        unit: "",
+      },
       { label: "Время", value: frame.time, unit: "ед. времени" },
     ],
     state: {

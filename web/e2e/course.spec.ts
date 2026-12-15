@@ -365,10 +365,10 @@ test("a real Worker advances the quantum packet and keeps its time when switchin
   const clock = page.locator(".quantum-lab .model-chip");
   await expect(clock).toHaveText("t = 0");
   await page.getByRole("button", { name: "Один шаг" }).click();
-  await expect(clock).toHaveText("t = 0,006");
+  await expect(clock).toHaveText("t = 0,001");
   await page.getByRole("button", { name: "2D", exact: true }).click();
   await page.getByRole("button", { name: "Оба вида", exact: true }).click();
-  await expect(clock).toHaveText("t = 0,006");
+  await expect(clock).toHaveText("t = 0,001");
 });
 
 test("no partial tabs while an updated course and the new test metadata arrive separately", async ({

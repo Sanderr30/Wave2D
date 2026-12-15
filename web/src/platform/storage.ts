@@ -101,8 +101,8 @@ const cell = (value: string | number) =>
 export function csv(run: Run) {
   const e = experimentById(run.experiment)!;
   const headers = [
-    `${e.xLabel} (${e.xUnit})`,
-    `${e.yLabel} (${e.yUnit})`,
+    e.xLabel + (e.xUnit ? " (" + e.xUnit + ")" : ""),
+    e.yLabel + (e.yUnit ? " (" + e.yUnit + ")" : ""),
     ...e.controls.map((c) => `${c.label}${c.unit ? ` (${c.unit})` : ""}`),
   ];
   return (

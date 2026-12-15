@@ -11,6 +11,6 @@ export function PlaybackControls({ scene, running, time, onPlay, onReset }: Prop
   return <div className="playback-controls glass-surface">
     <button className="icon-button" onClick={onPlay} aria-label={playLabel} title={playLabel}><Icon name={running ? 'pause' : 'play'} /></button>
     <button className="icon-button" onClick={onReset} aria-label={resetLabel} title={resetLabel}><Icon name="reset" /></button>
-    {(scene === 3 || scene >= 5) && <span className="time-readout"><i>{en.time}</i> = {time.toFixed(2)}</span>}
+    {(scene === 3 || scene >= 5) && <span className="time-readout"><i>{en.time}</i> = {time.toFixed(scene >= 5 ? 3 : 2)}</span>}
   </div>
 }

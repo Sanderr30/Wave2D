@@ -12,7 +12,7 @@ import {
   IntensityGraph,
   NicolDiagram,
 } from "./OpticsDiagrams";
-import { fresnel, transmission } from "./physics";
+import { fresnel, transmission, pulseLength } from "./physics";
 function initialScene(): SceneIndex {
   return Math.max(
     0,
@@ -256,12 +256,15 @@ export function PolarizationLecture({
                   max={3}
                   step={0.1}
                   unit={` ${ui.ns}`}
-                  onChange={setDuration}
+                  onChange={(v) => {
+                    setDuration(v);
+                    setReset((k) => k + 1);
+                  }}
                 />
                 <div className="polar-reading">
                   <span>{c.length}</span>
                   <strong>
-                    {(duration * 0.299792458).toFixed(2)}{" "}
+                    {pulseLength(duration).toFixed(3)}{" "}
                     <small>{ui.meters}</small>
                   </strong>
                 </div>
@@ -352,7 +355,7 @@ export function PolarizationLecture({
             )}
             {scene === 5 && (
               <div className="nicol-key">
-                <span>↗ {c.ordinary}</span>
+                <span>↘ {c.ordinary}</span>
                 <span>→ {c.extraordinary}</span>
               </div>
             )}

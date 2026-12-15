@@ -1,27 +1,23 @@
 # Atomic Structure and Quantum Numbers
 
-> English translation of §5 *"Строение атома"* (pp. 13–14) and §7 *"Квантовые числа"* (pp. 21–26) from the ITMO conspect *"Physical foundations of computer and network technologies"* (lectures by A. A. Zinchik).
+> English study notes adapted from §5 *"Строение атома"* (pp. 13–14) and §7 *"Квантовые числа"* (pp. 21–26) from the ITMO conspect *"Physical foundations of computer and network technologies"* (lectures by A. A. Zinchik).
 > Source: <https://pelmesh619.github.io/itmo_conspects/conspects/physics3/physics3_superconspect.pdf>
 >
-> These two sections are the physics background for the lecture plan **"Atomic structure and hybridization (CH₄)"**. Hybridization itself is not part of the conspect and is added on top of it.
+> This edition corrects the derivation and the physical interpretation for the lecture plan **"Atomic structure and hybridization (CH₄)"**. Hybridization itself is not part of the conspect and is added on top of it.
 
 # Part I. Atomic structure (conspect §5)
 
 ## Thomson's model
 
-At the end of the 19th century the electron was discovered. The electron has a negative charge, but since the atom as a whole is neutral, the nucleus must be positive. In 1903 **Thomson's model** appeared, which assumed that electrons sit inside a positively charged atom, like raisins in a cake.
-
-According to Thomson's estimates, the size of an atom is about $10^{-10}$ m.
+By the end of the nineteenth century experiments had identified the electron. Atomic neutrality required a balancing positive charge. In **Thomson's model** this positive charge filled the atomic volume, with electrons embedded in it. The length scale of an atom is of order $10^{-10}$ m.
 
 ## Rutherford's experiment
 
-Rutherford then performed the following experiment: alpha particles were accelerated at a thin gold foil and then deflected onto a screen. Alpha particles were detected behind the foil, slightly to the side, and also opposite the foil.
+Geiger and Marsden directed alpha particles at thin metal foils. Most particles passed nearly straight through, while a small fraction scattered through very large angles. A diffuse positive charge gave too little large-angle scattering. Rutherford explained the distribution with a compact, positively charged nucleus.
 
-Thomson's model claimed that the charge of the atom was spread uniformly, so it would not be strong enough to deflect an alpha particle by a large angle. Therefore Thomson's model turned out to be wrong.
+For elastic scattering in a repulsive Coulomb field from a stationary nucleus, the angle satisfies $\theta=2\arctan(a/|b|)$, where $b$ is the impact parameter and $2a$ is the distance of closest approach in a head-on encounter. At $b=0$ the limiting angle is $180^\circ$. The animation compares the computed Coulomb paths with a qualitative illustration for a diffuse charge.
 
-Then **Rutherford's model** appeared: at the centre of the atom there is a nucleus containing all the positive charge, and electrons orbit around the nucleus.
-
-But a contradiction arises: charged electrons, while orbiting, create an alternating magnetic field and carry away energy, so the speed of the electrons must decrease — and the atom must cease to exist.
+A classical electron in a circular orbit accelerates and would radiate. The total mechanical energy would fall. For a sequence of nearly circular Coulomb orbits, $E=-kZe^2/(2r)$ and $v^2=kZe^2/(mr)$, so the orbit would shrink and the speed would increase. The spiral in the lecture illustrates instability. It supplies no collapse time.
 
 ## Bohr's postulates
 
@@ -53,13 +49,11 @@ When absorbing, the electron moves to a higher state with greater energy; when e
 
 ## Radii and energies of the orbits
 
-By Newton's second law,
+For one electron of mass $m$ and charge $-e$ orbiting a fixed nucleus of charge $Ze$, let $k=1/(4\pi\varepsilon_0)$. Combining circular force balance with Bohr's postulate gives
 
 $$
 F = ma = \frac{mv^2}{r} = \frac{kZe^2}{r^2} = \frac{\hbar^2 n^2}{m r^3}
 $$
-
-— this is the quantization of the orbits.
 
 The radius of an orbit is calculated as
 
@@ -67,12 +61,12 @@ $$
 r_n = \frac{\hbar^2 n^2}{kZme^2},
 $$
 
-where $Z$ is the atomic number.
+where $Z$ is the nuclear charge number.
 
 For hydrogen the radius of the first orbit is
 
 $$
-r_1 = \frac{\hbar^2}{ke^2m} = 0.529\ \text{Å} = 52.9\ \text{pm}
+r_1 = \frac{\hbar^2}{ke^2m} \approx 0.529\ \text{Å} = 52.9\ \text{pm}
 $$
 
 (the conspect prints "0.529 nm" — that is off by a factor of ten).
@@ -80,7 +74,7 @@ $$
 Then, knowing the radius of the first orbit, the other orbits can be found from
 
 $$
-r_n = n^2 r_1.
+r_n = n^2 r_1\quad(Z=1).
 $$
 
 The total energy of the electron in stationary orbits is the sum of kinetic and potential energy:
@@ -98,18 +92,12 @@ $$
 The **ground state** of the electron is the state with $n=1$:
 
 $$
-E = -\frac{k^2 Z^2 m e^4}{2\hbar^2} = -13.6\ \text{eV}.
+E_1 = -\frac{k^2 Z^2 m e^4}{2\hbar^2} \approx -13.6\,Z^2\ \text{eV}.
 $$
 
-All states except the ground state are called **excited**. The lifetime in them is limited and equals about $10^{-8}$ s (the conspect prints $10^8$ s, missing the minus sign).
+Bound states above the ground state are **excited**. Their lifetimes depend on the transitions available. An allowed optical transition can occur on a nanosecond scale, while a metastable state can persist much longer. See [NIST on transition probabilities and lifetimes](https://www.nist.gov/pml/atomic-spectroscopy-compendium-basic-ideas-notation-data-and-formulas/atomic-spectroscopy-atomic).
 
-At $E=0$ the atom is **ionized**: the electron leaves the atom and becomes free. Ionization requires supplying the energy
-
-$$
-E_i = 0 - E_1
-$$
-
-(for hydrogen, 13.6 eV).
+The continuum starts at $E=0$ with this choice of energy reference. The ionization energy from a bound level $n$ is $-E_n$, about 13.6 eV for the hydrogen ground state.
 
 ## Spectral series
 
@@ -119,49 +107,26 @@ $$
 \nu = \frac{k^2 Z^2 e^4 m_e}{4\pi\hbar^3}\left(\frac{1}{m^2} - \frac{1}{n^2}\right).
 $$
 
-Hence
+For a nucleus of infinite mass, the vacuum wavelength is given by the Rydberg formula
 
 $$
-Rc = \frac{m_e k^2 e^4}{4\pi\hbar^3},
-\qquad
-R = \frac{Rc}{c}
+\frac{1}{\lambda}= R_\infty Z^2\left(\frac{1}{m^2}-\frac{1}{n^2}\right),
+\qquad R_\infty=\frac{m_e k^2 e^4}{4\pi c\hbar^3}.
 $$
 
-— the **Rydberg constant**.
+In this equation $m$ labels the lower state and $m_e$ is the electron mass. Replacing $m_e$ by the reduced mass accounts for the leading finite-nuclear-mass effect. Wave2D uses the fixed-nucleus approximation and vacuum wavelengths. For example $3\to2$ gives about 656.1 nm in this approximation. See [NIST fundamental constants](https://physics.nist.gov/cuu/Constants/Table/allascii.txt).
 
-Then
-
-$$
-\frac{1}{\lambda} = RZ^2\left(\frac{1}{m^2} - \frac{1}{n^2}\right)
-$$
-
-— the **Rydberg formula**.
-
-The emission of photons from the first series, the **Lyman series**, was discovered in 1906. The frequencies of this series belong to the ultraviolet region.
-
-The **Balmer series** was discovered in 1885; the emission of such photons belongs to the visible region of the spectrum. The **Paschen series** was discovered in 1908; the emission of such photons belongs to the infrared region of the spectrum.
+For hydrogen, transitions ending at $m=1$ form the ultraviolet **Lyman series**. The first few **Balmer** lines ($m=2$) are visible. The series converges near 365 nm in the ultraviolet. **Paschen** lines ($m=3$) are in the infrared.
 
 ## The Franck–Hertz experiment
 
-Proof of the existence of discrete energy levels in atoms was provided by the **Franck–Hertz experiment**.
+In a mercury vapour tube electrons accelerate toward a grid. A small retarding potential between the grid and the collector selects electrons with sufficient remaining energy. Inelastic collisions that excite mercury atoms can remove about 4.9 eV at a time. If the last such collision occurs close to the grid, fewer electrons can reach the collector.
 
-In this experiment, electrons travelled from the cathode to the anode through a bulb containing mercury vapour. Mercury is a heavy atom, but its vapour can be obtained at room temperature. According to classical ideas, the current–voltage characteristic should have been linear, but in reality local maxima were found on the curve.
-
-The reason is that at a certain voltage between the anode and the cathode, electrons colliding with mercury transferred exactly enough energy to make the electrons in mercury atoms transition from one state to another, emitting ultraviolet light.
+Current maxima and minima recur at intervals of roughly 4.9 V. Contact potentials and the details of the tube affect the absolute positions and shapes. Wave2D illustrates the spacing with a simplified current curve. See the [Franck–Hertz lab at SUNY Cortland](https://facultyweb.cortland.edu/douglas.armstead/S19/intermediate/Lab10FranckHertz.pdf).
 
 ## Achievements and limitations of Bohr's theory
 
-Bohr's theory:
-
-- built a quantitative theory of the spectrum of the hydrogen atom;
-- brought theoretically calculated frequencies into agreement with experimental values;
-- made it possible to draw qualitative conclusions about hydrogen-like atoms.
-
-However, Bohr's theory has shortcomings:
-
-- it did not succeed in creating a quantitative theory of hydrogen-like atoms;
-- it is not a consistently classical theory (the electron is a classical particle, but its energy is quantized);
-- it is not a consistently quantum theory (the electron moves along circular orbits, but the concept of a trajectory is not applicable to a quantum particle).
+The model gives quantitative gross energies for hydrogen and other one-electron ions. Its circular orbits and postulated quantization do not supply a theory of multi-electron spectra, line intensities, spin or fine structure. Schrödinger's equation recovers the nonrelativistic Coulomb energies with different angular momentum states.
 
 # Part II. Quantum numbers (conspect §7)
 
@@ -191,7 +156,7 @@ $$
 Then
 
 $$
-\hat L_x = -i\hbar\left(\sin\varphi\frac{\partial}{\partial\theta} + \cot\theta\cos\varphi\frac{\partial}{\partial\varphi}\right),
+\hat L_x = i\hbar\left(\sin\varphi\frac{\partial}{\partial\theta} + \cot\theta\cos\varphi\frac{\partial}{\partial\varphi}\right),
 $$
 
 $$
@@ -214,19 +179,13 @@ $$
 
 ## The Schrödinger equation in spherical coordinates
 
-Now let us write the stationary Schrödinger equation:
+For hydrogen with fixed proton, the attractive electrostatic potential energy is $U(r)=-e^2/(4\pi\varepsilon_0 r)$. The stationary Schrödinger equation reads
 
 $$
--\frac{\hbar^2}{2m}\nabla^2\psi(r) - \frac{e^2}{4\pi\varepsilon_0 r}\psi(r) = E\psi(r).
+-\frac{\hbar^2}{2m_e}\nabla^2\psi(\mathbf r)-\frac{e^2}{4\pi\varepsilon_0 r}\psi(\mathbf r)=E\psi(\mathbf r).
 $$
 
-The nucleus has central symmetry, so the potential is
-
-$$
-U(r) = \frac{e^2}{4\pi\varepsilon_0 r},
-$$
-
-and the wave function may depend only on $r$.
+Spherical symmetry permits separation of variables. Individual states can still depend on both angles.
 
 The Laplace operator in spherical coordinates is
 
@@ -243,123 +202,52 @@ $$
 \psi(r,\theta,\varphi) = R(r)\,Y(\theta,\varphi).
 $$
 
-Substituting this into the equation gives
+Separation gives two equations. The angular equation is
 
 $$
--\frac{\hbar^2}{2m}\left[
-\frac{1}{r^2}\frac{\partial}{\partial r}\left(r^2\frac{\partial}{\partial r}\right)
-+ \frac{1}{r^2\sin\theta}\frac{\partial}{\partial\theta}\left(\sin\theta\frac{\partial}{\partial\theta}\right)
-+ \frac{1}{r^2\sin^2\theta}\frac{\partial^2}{\partial\varphi^2}
-\right]\psi
-- \frac{e^2}{4\pi\varepsilon_0 r}\psi = E\psi.
+\frac{1}{\sin\theta}\frac{\partial}{\partial\theta}
+\left(\sin\theta\frac{\partial Y}{\partial\theta}\right)
++\frac{1}{\sin^2\theta}\frac{\partial^2 Y}{\partial\varphi^2}
+=-l(l+1)Y.
 $$
 
-After substituting $\psi=RY$ and dividing, the equation splits into two parts: one depending on the radius, the other on the angles:
+Equivalently, $\hat L^2 Y=\hbar^2 l(l+1)Y$. The radial equation for $u(r)=rR(r)$ is
 
 $$
-\left(\frac{r}{R}\frac{\partial^2}{\partial r^2}(rR) + \frac{2mr^2}{\hbar^2}\left(E + \frac{e^2}{4\pi\varepsilon_0 r}\right)\right)
-+ \frac{1}{Y}\left(\frac{1}{\sin\theta}\frac{\partial}{\partial\theta}\left(\sin\theta\frac{\partial Y}{\partial\theta}\right) + \frac{1}{\sin^2\theta}\frac{\partial^2 Y}{\partial\varphi^2}\right) = 0.
+-\frac{\hbar^2}{2m_e}\frac{d^2u}{dr^2}
++\left[U(r)+\frac{\hbar^2 l(l+1)}{2m_e r^2}\right]u=Eu.
 $$
 
-From this we obtain the relation between the radial and angular parts.
-
-Let
+Writing $Y(\theta,\varphi)=\Theta(\theta)\Phi(\varphi)$ and multiplying the angular equation by $\sin^2\theta/Y$ gives
 
 $$
-\frac{1}{\sin\theta}\frac{\partial}{\partial\theta}\left(\sin\theta\frac{\partial Y}{\partial\theta}\right)
-+ \frac{1}{\sin^2\theta}\frac{\partial^2 Y}{\partial\varphi^2} = -l(l+1)Y
+\frac{\sin\theta}{\Theta}\frac{d}{d\theta}
+\left(\sin\theta\frac{d\Theta}{d\theta}\right)+
+l(l+1)\sin^2\theta=-\frac{\Phi''}{\Phi}=m^2.
 $$
 
-(the expression $l(l+1)$ appears as a consequence of Legendre's equation). Then
+Single-valued eigenfunctions of $\hat L_z$ are proportional to $e^{im\varphi}$ with integer $m$. Regularity at the poles gives $l=0,1,\ldots$ and $|m|\le l$. The orbital angular momentum magnitude and the projection on the chosen axis are
 
 $$
-\hat L^2 Y = \hbar^2 l(l+1)Y.
+L=\hbar\sqrt{l(l+1)},\qquad L_z=\hbar m.
 $$
 
-The operator $\hat L^2$ is linear, so $\hbar^2l(l+1)$ are the eigenvalues of the operator's matrix for the eigenfunctions $Y$, that is,
+The operators $\hat L^2$ and $\hat L_z$ commute. Different components generally do not, for example $[\hat L_x,\hat L_y]=i\hbar\hat L_z$. One cannot in general assign three simultaneous definite projections. See [JILA on angular momentum](https://jila.colorado.edu/~ajsh/courses/astr5110_20/notes/angmom.pdf).
+
+## Hydrogenic states
+
+For a nucleus of charge $Ze$ and mass $M$, use $U(r)=-kZe^2/r$ and the reduced mass $\mu=m_eM/(m_e+M)$ in the relative-coordinate equation. For regular, normalizable bound states,
 
 $$
-L = \hbar\sqrt{l(l+1)}
+E_n=-\frac{k^2Z^2e^4\mu}{2\hbar^2n^2},
+\qquad n=1,2,\ldots,\quad l=0,\ldots,n-1.
 $$
 
-— the angular momentum of the electron is quantized, with $l = 0, 1, 2, \ldots$
+For a fixed nucleus $\mu\to m_e$. The integers $n$, $l$ and $m$ label a basis of spatial orbitals. Different complex orbitals can have the same density. In particular $Y_l^{+m}$ and $Y_l^{-m}$ have the same squared magnitude. Real $p_x,p_y$ orbitals are combinations of the $m=\pm1$ states. See the [University of Virginia hydrogen atom notes](https://galileo.phys.virginia.edu/classes/751.mf1i.fall02/HydrogenAtom.htm).
 
-Now let $Y(\theta,\varphi) = \Theta(\theta)\Phi(\varphi)$. Then
+Probability in a volume element is $|\psi|^2\,d^3r$. After integrating over solid angle the radial probability is $r^2|R(r)|^2\,dr$. The factor $r^2$ matters when sampling the orbital cloud. For hydrogen $1s$, the point density peaks at the origin while the radial density peaks at the Bohr radius in the fixed-nucleus approximation.
 
-$$
-\frac{1}{\Theta\sin\theta}\frac{d}{d\theta}\left(\sin\theta\frac{d\Theta}{d\theta}\right)
-+ l(l+1)\sin^2\theta = -\frac{1}{\Phi}\frac{\partial^2\Phi}{\partial\varphi^2}.
-$$
-
-Let
-
-$$
--\frac{1}{\Phi}\frac{\partial^2\Phi}{\partial\varphi^2} = m^2,
-\qquad\text{or}\qquad
-\frac{\partial^2\Phi}{\partial\varphi^2} = -m^2\Phi.
-$$
-
-The operator $-\dfrac{\hat L_z^2}{\hbar^2} = \dfrac{\partial^2}{\partial\varphi^2}$ is linear, so
-
-$$
-\hat L_z^2\Phi = \hbar^2 m^2\Phi,
-$$
-
-that is, $m^2$ are the eigenvalues and
-
-$$
-L_z = m\hbar,\qquad m\in\mathbb{Z}.
-$$
-
-Thus,
-
-$$
-L = \hbar\sqrt{l(l+1)},\qquad L_z = \hbar m.
-$$
-
-The numbers $l$ and $m$, together with $n$, are called **quantum numbers**.
-
-Moreover, the operator $\hat L^2$ and the operator of the square of any projection commute. This means that, knowing two projections of the angular momentum and its magnitude, one can find the third projection.
-
-## What this mathematics has to do with physics
-
-For the hydrogen atom,
-
-$$
-U = -\frac{kZe^2}{r},
-$$
-
-where $Z=1$ is the nuclear charge and $k=9\cdot10^9$ is the electric constant.
-
-The potential function describes a potential well. For it the Schrödinger equation is
-
-$$
-\Delta\psi + \frac{2m}{\hbar^2}\left(E + \frac{kZe^2}{r}\right)\psi = 0.
-$$
-
-Solving the Schrödinger equation in spherical coordinates shows that the eigenvalues of the electron's total energy $E$ and the eigenfunctions $\psi$ depend on integers.
-
-The number $n$ is called the **principal quantum number**, $l$ the **orbital quantum number**, and $m$ the **magnetic quantum number**.
-
-The energy is derived as
-
-$$
-E = -\frac{k^2 Z^2 e^4 m'}{2\hbar^2 n^2},
-\qquad
-m' = \frac{m_p m_e}{m_p + m_e},
-$$
-
-where $m'$ is the reduced mass.
-
-- If $E=0$ for the electron, the electron has been torn away from the atom.
-- If $E>0$, the electron is free: it flies past the nucleus and moves away.
-- If $E<0$, the electron is bound to the nucleus.
-
-If there are two electrons, each of them has its own $\psi$-function. For a molecule we get two nuclei and six potential functions — one for each interaction between the two nuclei and the two electrons.
-
-Since $n$, $l$ and $m$ determine the wave function $\psi$ of the electron, they determine the probabilistic space of the electron in the atom.
-
-Hence, for different $l$ and $m$ we obtain different shapes of **orbitals** — the probabilistic regions where the electrons are located.
+A multi-electron atom has a joint state that includes spin and is antisymmetric under exchange of two electrons. Individual orbitals are useful components of approximate descriptions of that state.
 
 ## Orbitals and their labels
 
@@ -374,127 +262,68 @@ Each group of lines was given a letter designation:
 
 These terms described the character of the spectral lines, not the orbitals themselves. The orbitals themselves are denoted by a combination of the principal quantum number and the letter, for example $3s$ — the orbital for $n=3$ and $l=0$.
 
-As a result, the Schrödinger equation for hydrogen confirmed Bohr's model, with a correction for the reduced mass.
-
 ## Magnetic moment
 
-Since the electron moves around the nucleus, it creates a current, and therefore a magnetic field. Consequently, the atom has a magnetic moment
+For a particle of charge $q$ and mass $m_e$, the orbital magnetic moment is $\boldsymbol{\mu}_L=(q/2m_e)\mathbf L$. For an electron $q=-e$. Using $e>0$ defines a positive Bohr magneton
 
 $$
-P_m = \frac{qvr}{2}.
+\mu_B=\frac{e\hbar}{2m_e}\approx9.274\times10^{-24}\ \mathrm{J/T},
+\qquad \mu_{L,z}=-m\mu_B .
 $$
 
-Then the relation
+In a field $B$ along $+z$ the orbital contribution to the energy is $-\mu_{L,z}B=+m\mu_B B$. The sign of the magnetic moment is opposite to the sign of the energy shift for $B>0$. See [OpenStax on the electron's orbital magnetic moment](https://openstax.org/books/university-physics-volume-3/pages/8-2-orbital-magnetic-dipole-moment-of-the-electron).
+
+## The Stern–Gerlach experiment
+
+In 1922 Stern and Gerlach observed splitting of a beam of neutral silver atoms in an inhomogeneous magnetic field. In the geometry used in the lecture,
 
 $$
-\vec P_m = \frac{q}{2m}\vec L
+F_z\simeq\mu_z\frac{\partial B_z}{\partial z}.
 $$
 
-appears. For an electron,
+In the modern description, ground-state silver has a single valence electron in an $s$ orbital. In the approximation that neglects nuclear effects, the two branches correspond to the spin projections of this electron. Its spin quantum number is fixed at $s=1/2$. The two **projection** quantum numbers are $m_s=\pm1/2$.
 
 $$
-\mu_B = \frac{e\hbar}{2m_e} = 9.27\cdot10^{-24}\ \text{J/T}
+|\mathbf S|=\hbar\sqrt{s(s+1)},\qquad S_z=m_s\hbar,
+\qquad \boldsymbol{\mu}_S=-g_s\mu_B\,\mathbf S/\hbar,\quad g_s\approx2 .
 $$
 
-— the **Bohr magneton** (the conspect gives $9.23\cdot10^{-24}$).
-
-Then, if $L_z = m\hbar$, we get
-
-$$
-P_{mz} = m\mu_B.
-$$
-
-The physical meaning of the magnetic quantum number manifests itself only when the atom is placed in a magnetic field.
-
-## Experimental confirmation: the Stern–Gerlach experiment
-
-The existence of the orbital and magnetic quantum numbers gives an even greater splitting of the energy levels.
-
-In 1921 the **Stern–Gerlach experiments** were performed.
-
-They showed that a beam of silver atoms passed through a non-uniform magnetic field appears on the screen as two symmetric spots. The reason is that the atom has an intrinsic magnetic moment which influenced the side on which it landed:
-
-$$
-\vec F = p_{mz}\frac{d\vec B}{dz}.
-$$
-
-Therefore, for a particle one introduces **spin** — a characteristic describing the intrinsic angular momentum of the particle, unrelated to its motion in space. Spin takes quantized values and can be oriented in a magnetic field only in certain ways.
-
-For an electron the spin can be equal to $+\tfrac12$ or $-\tfrac12$.
-
-Particles whose spin is half-integer ($\tfrac12, \tfrac32, \ldots$) are called **fermions**, and those whose spin is integer ($0, 1, 2, \ldots$) are called **bosons**.
-
-The intrinsic mechanical angular momentum of the electron is
-
-$$
-L_s = \hbar\sqrt{s(s+1)} = \frac{\sqrt3}{2}\hbar,
-$$
-
-and its intrinsic magnetic moment is
-
-$$
-p_{ms} = \sqrt3\,\mu_B.
-$$
+For a positive field gradient the $m_s=+1/2$ branch deflects toward negative $z$. In the simulation, a constant gradient in the magnet gives transverse acceleration, followed by drift at constant velocity. The deflection scale is relative. See the [University of Wisconsin laboratory notes](https://www.physics.wisc.edu/courses/home/spring2018/407/experiments/stern-gerlach/stern_html.html).
 
 ## The Pauli exclusion principle
 
-In one molecule, only atoms with electrons having different spins combine. This is because two electrons occupying the same atomic orbital cannot have identical quantum numbers — this rule is called the **Pauli exclusion principle**.
+Electrons are fermions. Two electrons cannot occupy the same complete one-electron state. One spatial orbital can therefore accommodate two electrons, with opposite projections on the same spin axis. In the ground-state filling model, Hund's rule favours single occupation of degenerate orbitals in a subshell with parallel spins before pairing.
 
-An external magnetic field singles out a direction in space, and the electron's spin can have only two projections onto the field direction.
+Each subshell with angular momentum $l$ contains $2l+1$ spatial orbitals and can accommodate $2(2l+1)$ electrons. Summing over the shell gives
 
-This means that for each set of quantum numbers $n$, $l$ and $m$, at most two electrons can occupy a given orbital, and they must have opposite spins.
+$$
+2\sum_{l=0}^{n-1}(2l+1)=2n^2.
+$$
 
-Therefore the noble gases (He, Ne, Ar, etc.) have completely filled electron shells: every orbital carries two electrons with opposite spins.
-
-Such states are energetically stable, there are no lone electrons, and the atom cannot form a chemical bond, since it has nothing to exchange — there are no electrons that could enter into interaction.
-
-In chemistry, the spin of an electron in a particular shell is denoted by an arrow. For example, helium has two electrons in the first s orbital, so its electron configuration is written as $1s^2$. For iron the electron configuration is written as $1s^2\,2s^2\,2p^6\,3s^2\,3p^6\,4s^2\,3d^6$.
+This counts capacity. In multi-electron atoms the subshells generally have different energies, including within a single shell. Helium has configuration $1s^2$. The lecture presets show just the $2p$ subshell for carbon ($2p^2$) and neon ($2p^6$). Closed valence shells often lead to low chemical reactivity. See [OpenStax on exclusion and the periodic table](https://openstax.org/books/university-physics-volume-3/pages/8-4-the-exclusion-principle-and-the-periodic-table).
 
 ## Total angular momentum and magnetism
 
-The total angular momentum of the electron is the sum of the orbital angular momentum $\vec L$ and the spin angular momentum $\vec S$, and is called the **total angular momentum**:
+For one electron the total electronic angular momentum is $\mathbf J=\mathbf L+\mathbf S$. Its possible magnitudes are
 
 $$
-\vec J = \vec L + \vec S.
+|\mathbf J|=\hbar\sqrt{j(j+1)},\qquad j=|l-s|, |l-s|+1,\ldots,l+s.
 $$
 
-Its magnitude is
-
-$$
-J = \hbar\sqrt{j(j+1)},
-\qquad j = |l-s|,\ldots,l+s.
-$$
-
-When an inner shell is not filled while the outer one is being filled, the electrons have unbalanced spins and orbital angular momenta. This leads to the formation of the so-called magnetic moments, which add up to the macroscopic magnetic properties of a substance. It is precisely such elements as iron, cobalt and nickel that become strong magnets.
-
-The number of quantum-accessible states at one energy level is determined by the formula
-
-$$
-2n^2,
-$$
-
-where $n$ is the principal quantum number. This accounts for all possible values of $l$, $m$, and the spin $s=\tfrac12$ for an electron.
+Unpaired electrons can contribute magnetic moments. Macroscopic ferromagnetism also depends on interactions between electrons and on temperature.
 
 ## Level splitting and selection rules
 
-Energy levels in an atom can split because of the interaction between spin and orbital angular momentum (**spin–orbit interaction**) or because of an external magnetic field, as in the **Zeeman experiment**. Zeeman placed a flame in which sodium salts were sprayed between the poles of a very strong magnet. He then observed the emission spectrum through a spectroscope. It was expected that the spectrum would not change — after all, classical physics at that time did not predict any influence of magnetism on the frequencies of light.
+Spin–orbit interaction can split levels at zero applied field. For the simplified **orbital Zeeman effect** the lecture neglects spin-dependent energies. A level with angular momentum $l$ then has $2l+1$ orbital sublevels with shifts $m\mu_B B$. An $s$ level has only $m=0$ and has no orbital splitting.
 
-But Zeeman noticed that the spectral lines began to broaden, and as the field was increased the line split into several components. This became the first direct proof that atoms have a magnetic moment and that energy levels split in a magnetic field.
+For a one-electron electric dipole (E1) transition in this basis the angular selection rules are
 
-Some transitions between energy levels are forbidden by the laws of quantum mechanics. For example:
+$$
+\Delta l=\pm1,\qquad \Delta m=0,\pm1,\qquad \Delta m_s=0.
+$$
 
-- transitions that do not satisfy the selection rule $\Delta l = \pm1$ (for the orbital quantum number);
-- transitions that do not satisfy the change of the magnetic quantum number $\Delta m = 0, \pm1$;
-- transitions in which the electron's spin changes (spin-forbidden transitions).
+The nine allowed sublevel pairs for $3d\to2p$ give only three distinct photon energies in this model, because the shift of the energy difference depends on $m_i-m_f$. Equal energies need not give equal intensities. An E1-forbidden transition can still proceed by other mechanisms. For example $2s\to1s$ in isolated hydrogen can emit two photons. See [JILA on selection rules](https://jila.colorado.edu/~ajsh/courses/astr5110_20/notes/selec.pdf).
 
-Such prohibitions determine the spectral lines of atoms, their intensity, and the possibility of using them in lasers, spectroscopy and quantum electronics.
+## From atomic orbitals to methane
 
----
-
-*Translator's notes:*
-
-- *The conspect gives the first Bohr radius as $0.529$ nm; the correct value is $0.529$ Å $=52.9$ pm, and the text above uses the correct one.*
-- *The excited-state lifetime is printed as $10^8$ s in the conspect; the correct order is $10^{-8}$ s.*
-- *The Bohr magneton is given as $9.23\cdot10^{-24}$; the accepted value is $9.274\cdot10^{-24}$ J/T.*
-- *The Stern–Gerlach experiment is dated 1921 in the conspect; it was performed in 1922 (published 1922).*
-- *Section headings, the split into Part I / Part II, and the bullet formatting were added for readability. The wording otherwise follows the source.*
+A useful local bond model for methane uses four combinations $(s\pm p_x\pm p_y\pm p_z)/2$ with an even number of minus signs. If the four atomic orbitals are orthonormal, the four combinations are also orthonormal. Their large lobes point along directions proportional to $(1,1,1)$, $(1,-1,-1)$, $(-1,1,-1)$ and $(-1,-1,1)$. Any two corresponding unit vectors have dot product $-1/3$. The ideal tetrahedral angle is therefore $\arccos(-1/3)\approx109.47^\circ$. The animation visualizes a change of basis and a model of the equilibrium geometry. Its time parameter has no chemical or dynamical meaning.

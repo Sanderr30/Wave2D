@@ -3,6 +3,8 @@ import type { Layers, VisualState } from '../types'
 import { colors, mapX } from './primitives'
 
 export function drawMeasuredPosition(layers: Layers, w: number, h: number, state: VisualState, history = false) {
+  // The reset value x=0 is not a measurement.
+  if (!state.measurementCount) return
   const base = h * 0.56
   const px = mapX(state.measurementPosition, w)
   const age = state.measurementAge

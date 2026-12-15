@@ -164,7 +164,7 @@ export function Model({
             <span>{number(point[1])}</span> {e.yUnit}
           </output>
         </div>
-        <MiniScene experiment={e} parameters={p} point={point} />
+        <MiniScene data={data} experiment={e} parameters={p} point={point} />
         <Plot
           experiment={e}
           data={data}

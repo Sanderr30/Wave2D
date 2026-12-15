@@ -2,7 +2,10 @@ import { AudienceTask } from "../Classroom";
 import { lazy, Suspense } from "react";
 import { visuals } from "./templates";
 import { MotionScene } from "../MotionScene";
-import { LessonFigure, visualFor } from "../LessonFigure";
+import { LessonFigure } from "../LessonFigure";
+import { Plot, number } from "../Plot";
+import { experimentById, sampleExperiment, type Point } from "../models";
+import type { TeachingPlot } from "../teaching";
 import { WorkshopScene } from "../WorkshopScene";
 import type { SceneIndex } from "../../content/en";
 const Quantum = lazy(() =>
@@ -21,6 +24,33 @@ const Polar = lazy(() =>
   })),
 );
 
+function LessonPlot({ experiment, parameters, at }: TeachingPlot) {
+  const e = experimentById(experiment)!;
+  const point: Point | null =
+    at === undefined ? null : [at, e.value(at, parameters)];
+  return (
+    <div className="lesson-figure figure-compact lesson-plot">
+      <Plot
+        experiment={e}
+        parameters={parameters}
+        data={sampleExperiment(e, parameters)}
+        highlight={point}
+      />
+      <div className="figure-caption">
+        <p>
+          {e.title}
+          {point && (
+            <>
+              {" "}
+              · {number(point[0])} {e.xUnit} → {number(point[1])} {e.yUnit}
+            </>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function StepVisual({
   visual,
   editing,
@@ -32,10 +62,14 @@ export function StepVisual({
 }) {
   const entry = visuals.get(visual);
   if (!entry) return null;
-  const { step: data, lesson } = entry;
+  const { step: data } = entry;
   switch (data.kind) {
     case "text":
-      return <LessonFigure kind={data.visual ?? visualFor(lesson)} compact />;
+      return data.visual === "plot" ? (
+        <LessonPlot {...data.plot} />
+      ) : (
+        <LessonFigure kind={data.visual} compact />
+      );
     case "motion":
       return <MotionScene kind={data.motion} />;
     case "audience":

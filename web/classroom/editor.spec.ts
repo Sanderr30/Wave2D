@@ -97,7 +97,7 @@ test("the complete physics library is editable and usable from a published JSON 
         const time = model.controls.find((c) => c.key === "time");
         if (time) {
           const slider = reader.getByRole("slider", { name: time.label });
-          const ticks = graph.locator('text[x="52"]');
+          const ticks = graph.locator('text[text-anchor="end"]');
           const labels = await ticks.allTextContents();
           expect(labels).toHaveLength(5);
           const curve = graph.locator('path[fill="none"]');

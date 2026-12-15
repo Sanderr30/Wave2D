@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Application, Graphics } from 'pixi.js'
-import { field, radians } from './physics'
+import { Application, Graphics } from '../graphics'
+import { field, radians, pulseField, throughAnalyzer } from './physics'
 import { usePolarization, useCopy } from '../content/i18n'
 
 export interface WaveSettings { scene: number; running: boolean; reset: number; angle: number; phase: number; ratio: number; duration: number }
@@ -44,15 +44,11 @@ export function WaveStage(props: WaveSettings) {
           const component = (z: number): [number, number] => {
             const ph = time * 2.3 - z * Math.PI * 9
             if (p.scene === 0) {
-              const center = ((time * .15 + .65) % 1.6) - .3
-              const envelope = Math.exp(-(((z - center) / (p.duration * .11)) ** 2))
-              return [0, Math.cos(ph) * envelope]
+              return [0, pulseField(z, time, p.duration).value]
             }
             if (p.scene === 2) {
-              const value = Math.cos(ph)
-              if (z < .52) return [0, value]
-              const a = radians(p.angle)
-              return [value * Math.cos(a) * Math.sin(a), value * Math.cos(a) ** 2]
+              if (z < .52) return [Math.cos(ph), 0]
+              return throughAnalyzer(ph, p.angle)
             }
             return field(ph, p.scene === 1 ? p.angle : 0, p.scene === 4 ? p.ratio : 0, p.phase)
           }
@@ -68,9 +64,17 @@ export function WaveStage(props: WaveSettings) {
           }
           g.stroke({ color: p.scene === 2 ? 0x70dfc9 : 0xb3a2ff, width: 2.5 })
           if (p.scene === 2) {
-            const c = project(.52, 0, 0), a = radians(p.angle)
-            g.ellipse(c[0], c[1], amplitude * .5, amplitude * 1.3).fill({ color: 0xb3a2ff, alpha: .045 }).stroke({ color: 0xb3a2ff, alpha: .35, width: 1 })
-            line(project(.52, -Math.sin(a) * 1.2, -Math.cos(a) * 1.2), project(.52, Math.sin(a) * 1.2, Math.cos(a) * 1.2), 0xc0ced6, .8, 2)
+            // The oblique projection shears the circle. Use the same plane
+            // for the rim, transmission axis and transverse electric field.
+            const a = radians(p.angle)
+            for (let i = 0; i < 96; i++) {
+              const theta = i * Math.PI / 48
+              const rim = project(.52, 1.3 * Math.cos(theta), 1.3 * Math.sin(theta))
+              if (i === 0) g.moveTo(...rim)
+              else g.lineTo(...rim)
+            }
+            g.closePath().fill({ color: 0xb3a2ff, alpha: .045 }).stroke({ color: 0xb3a2ff, alpha: .35, width: 1 })
+            line(project(.52, -Math.cos(a) * 1.2, -Math.sin(a) * 1.2), project(.52, Math.cos(a) * 1.2, Math.sin(a) * 1.2), 0xc0ced6, .8, 2)
           }
           if (p.scene !== 0) {
             const cx = w * .87, ey = h * .49, r = Math.min(amplitude, w * .085)
@@ -78,7 +82,7 @@ export function WaveStage(props: WaveSettings) {
             line([cx - r * 1.3, ey], [cx + r * 1.3, ey], 0xa29bbd, .2)
             line([cx, ey - r * 1.3], [cx, ey + r * 1.3], 0xa29bbd, .2)
             const endField = (ph: number): [number, number] => {
-              if (p.scene === 2) { const a = radians(p.angle); return [Math.cos(ph) * Math.cos(a) * Math.sin(a), Math.cos(ph) * Math.cos(a) ** 2] }
+              if (p.scene === 2) return throughAnalyzer(ph, p.angle)
               return field(ph, p.scene === 1 ? p.angle : 0, p.scene === 4 ? p.ratio : 0, p.phase)
             }
             for (let i = 0; i <= 128; i++) {
@@ -87,7 +91,7 @@ export function WaveStage(props: WaveSettings) {
               else g.lineTo(cx + x * r, ey - y * r)
             }
             g.stroke({ color: 0x70dfc9, alpha: .55, width: 1.5 })
-            const [x, y] = endField(time * 2.3)
+            const [x, y] = component(1)
             line([cx, ey], [cx + x * r, ey - y * r], 0x70dfc9, 1, 2)
             g.circle(cx + x * r, ey - y * r, 4).fill(0xa6f5e1)
           }

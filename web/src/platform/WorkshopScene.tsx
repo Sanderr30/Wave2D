@@ -192,6 +192,9 @@ export function WorkshopScene({
                 </output>
               </span>
               <input
+                disabled={
+                  id === "polarizers" && !inserted && c.key === "middle"
+                }
                 aria-label={c.label}
                 type="range"
                 min={c.min}
@@ -225,7 +228,7 @@ export function WorkshopScene({
               {id === "rl"
                 ? "Время показано в замедлении 20:1. При переключении источника ток сохраняется; изменение R или L начинает опыт из нулевого тока."
                 : id === "superposition"
-                  ? "Время модели течёт в 0,12 раза медленнее времени анимации."
+                  ? "За секунду показа проходит 0,12 единицы времени модели."
                   : id === "induction"
                     ? "На математически резкой границе производная потока меняется скачком. После прохода показ повторяется."
                     : id === "selector"

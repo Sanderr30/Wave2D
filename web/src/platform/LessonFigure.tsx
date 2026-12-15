@@ -1,16 +1,16 @@
 import { PhysicsDrawing, type DrawingKind } from "./PhysicsDrawing";
 import { useSceneClock } from "./useSceneClock";
 export const sectionVisuals: Record<number, DrawingKind[]> = {
-  1: ["selector", "magnetic", "selector", "magnetic", "selector"],
-  2: ["flux", "gauss", "magnetic", "flux", "gauss"],
+  1: ["selector", "magnetic", "cyclotron", "cyclotron", "cyclotron"],
+  2: ["flux", "gauss", "solenoid", "flux", "gauss"],
   3: ["ampere", "flux", "induction", "ampere", "induction"],
   4: ["rl", "rl", "magnetization", "rl", "magnetization"],
   5: ["spring", "spring", "spring", "spring", "spring"],
-  6: ["phasors", "resonance", "resonance", "resonance", "resonance"],
-  7: ["wave", "wave", "wave", "wave", "wave", "wave"],
-  8: ["wave", "standing", "packet", "wave", "standing"],
+  6: ["phasors", "damping", "resonance", "resonance", "resonance"],
+  7: ["wave", "wave", "wave", "refraction", "wave", "refraction"],
+  8: ["mechanical", "standing", "packet", "mechanical", "standing"],
   9: ["coherence", "coherence", "coherence", "coherence", "coherence"],
-  10: ["coherence", "coherence", "rings", "coherence", "rings"],
+  10: ["coherence", "film", "rings", "coherence", "rings"],
   11: [
     "diffraction",
     "diffraction",
@@ -18,14 +18,14 @@ export const sectionVisuals: Record<number, DrawingKind[]> = {
     "diffraction",
     "diffraction",
   ],
-  12: ["diffraction", "polarizers", "polarizers", "diffraction", "polarizers"],
-  13: ["scattering", "levels", "levels", "levels", "levels"],
+  12: ["grating", "polarizers", "polarizers", "grating", "polarizers"],
+  13: ["scattering", "levels", "franck", "levels", "levels"],
   14: [
     "density",
-    "packet",
+    "uncertainty",
     "superposition",
     "density",
-    "superposition",
+    "phase-shift",
     "superposition",
   ],
   15: [
@@ -37,21 +37,37 @@ export const sectionVisuals: Record<number, DrawingKind[]> = {
     "diffraction",
     "quantum-oscillator",
   ],
-  16: ["orbital", "orbital", "levels", "orbital", "levels", "hybrid"],
+  16: ["orbital", "shells", "zeeman", "orbital", "shells", "hybrid"],
 };
 for (const [id, kinds] of Object.entries({
   7: ["wave"],
   8: ["packet"],
-  12: ["polarizers"],
-  13: ["levels"],
+  12: ["quarter-wave"],
+  13: ["franck"],
   14: ["superposition", "density"],
   15: ["tunnel"],
-  16: ["orbital"],
+  16: ["radial"],
 }))
   sectionVisuals[Number(id)].push(...(kinds as DrawingKind[]));
 export const visualFor = (lesson: number, section = 0): DrawingKind =>
   sectionVisuals[lesson]?.[section] ?? sectionVisuals[lesson]?.[0] ?? "wave";
 export const figureCaptions: Record<DrawingKind, string> = {
+  cyclotron:
+    "Вид вдоль оси поля. Магнитная сила направлена к центру окружности. Вдоль поля скорость постоянна.",
+  damping:
+    "Свободное движение из одного положения без начальной скорости. При критическом затухании возврат без колебаний самый быстрый.",
+  mechanical:
+    "Отмеченная точка струны колеблется поперёк направления бега волны.",
+  "quarter-wave":
+    "Пластинка компенсирует сдвиг фаз на π/2. Линейно поляризованный свет теперь можно полностью погасить анализатором.",
+  franck:
+    "Схема для паров ртути. После возбуждения атома у электрона может не хватить энергии для преодоления задерживающего поля.",
+  shells:
+    "Полностью заполненная оболочка n = 2. В каждой ячейке два электрона с противоположными проекциями спина.",
+  zeeman:
+    "Орбитальное расщепление в магнитном поле без учёта спина. Сдвиги показаны в увеличенном масштабе.",
+  radial:
+    "Состояние 1s водорода. Для сравнения формы каждую кривую разделили на её собственный максимум.",
   gauss:
     "Входящий и выходящий потоки компенсируются. Нулевой поток через замкнутую поверхность не означает отсутствие поля.",
   phasors:
@@ -74,7 +90,23 @@ export const figureCaptions: Record<DrawingKind, string> = {
     "Внешняя сила и смещение могут не совпадать по фазе. Первые колебания отличаются от установившихся.",
   wave: "Поля поперечны распространению. Амплитуды E и B показаны в разных масштабах.",
   standing: "В узлах встречные волны взаимно компенсируются в каждый момент.",
-  packet: "Локализованный импульс содержит набор пространственных частот.",
+  packet:
+    "Пунктир показывает огибающую. Сверху пакет переносится целиком. Снизу он расширяется, гребни смещаются относительно огибающей.",
+  uncertainty:
+    "Начальные гауссовы состояния без квадратичной фазы. Чем уже распределение координаты, тем шире распределение импульса.",
+  "phase-shift":
+    "При t = 0 плотности совпадают. Фазовый множитель exp(2ix) добавляет второму пакету импульс 2 при ℏ = m = 1.",
+  grating:
+    "Шесть щелей. Пунктир показывает огибающую одной щели. При d = 3a порядки ±3 попадают в её первые минимумы.",
+  doppler:
+    "При удалении со скоростью 0,6c наблюдатель регистрирует половину исходной частоты. Длина волны удваивается.",
+  solenoid:
+    "Поле на оси конечной катушки. Пунктир показывает приближение для очень длинного соленоида с тем же числом витков на метр.",
+  toroid:
+    "Между радиусами a и b линии поля замкнуты. Каждый круговой контур внутри обмотки охватывает один и тот же ток NI.",
+  refraction:
+    "Плоская волна идёт из воздуха в стекло. Расстояние между соседними фронтами измеряют вдоль луча.",
+  film: "Показаны два первых отражения от плёнки в воздухе. При отражении от верхней границы электрическое поле меняет знак.",
   coherence:
     "Полосы — распределение средней интенсивности. Дуги показывают распространение волн схематически.",
   rings: "В отражённом свете при контакте линзы и пластинки центр тёмный.",
@@ -92,7 +124,8 @@ export const figureCaptions: Record<DrawingKind, string> = {
     "Плотности собственных состояний стационарны; интерференция разных энергий зависит от времени.",
   selector:
     "При E = vB электрическая и магнитная силы компенсируются для обоих знаков заряда.",
-  threshold:"При E = V₀ волновая функция внутри барьера линейна по координате. Стрелки показывают направления потоков.",
+  threshold:
+    "При E = V₀ волновая функция внутри барьера линейна по координате. Стрелки показывают направления потоков.",
   tunnel:
     "Высота прямоугольника — потенциальная энергия. Стрелки обозначают потоки, их длины условны.",
   orbital:
@@ -101,6 +134,18 @@ export const figureCaptions: Record<DrawingKind, string> = {
     "Четыре направления показаны в проекции. Схема объясняет геометрию, а не процесс химической реакции.",
 };
 const staticKinds: DrawingKind[] = [
+  "doppler",
+  "solenoid",
+  "toroid",
+  "grating",
+  "refraction",
+  "film",
+  "damping",
+  "quarter-wave",
+  "franck",
+  "zeeman",
+  "shells",
+  "radial",
   "gauss",
   "quantum-oscillator",
   "rings",

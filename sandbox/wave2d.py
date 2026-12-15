@@ -2,7 +2,7 @@
 
 The units are dimensionless (hbar = mass = 1).  The simulation is intended as
 an educational visualisation: a Gaussian matter-wave packet travels from left
-to right and diffracts through two apertures in an effectively infinite wall.
+to right and diffracts through two apertures in a finite potential barrier.
 """
 
 from __future__ import annotations
@@ -38,8 +38,14 @@ class SimulationConfig:
     barrier_height: float = 800.0
     slit_separation: float = 1.35
     slit_width: float = 0.52
-    absorber_width: float = 0.85
-    absorber_strength: float = 18.0
+    absorber_width: float = 0.7
+    absorber_strength: float = 240.0
+
+
+def _coverage(offset: np.ndarray, width: float, spacing: float) -> np.ndarray:
+    """Fraction of each finite grid cell inside a centred interval."""
+    half_sum = (width + spacing) / 2
+    return np.clip((half_sum - np.abs(offset)) / spacing, 0, min(1, width / spacing))
 
 
 class DoubleSlitSimulation:
@@ -48,6 +54,14 @@ class DoubleSlitSimulation:
     def __init__(self, config: SimulationConfig | None = None) -> None:
         self.config = config or SimulationConfig()
         c = self.config
+        if not (
+            c.nx >= 2 and c.ny >= 2
+            and c.dt > 0 and c.x_max > c.x_min and c.y_max > c.y_min
+            and c.packet_width_x > 0 and c.packet_width_y > 0
+            and c.absorber_width > 0 and c.absorber_strength >= 0
+            and c.barrier_width >= 0 and 0 <= c.slit_width <= c.slit_separation
+        ):
+            raise ValueError("Invalid grid, packet or barrier geometry")
         self.x = np.linspace(c.x_min, c.x_max, c.nx, endpoint=False)
         self.y = np.linspace(c.y_min, c.y_max, c.ny, endpoint=False)
         self.dx = (c.x_max - c.x_min) / c.nx
@@ -60,16 +74,15 @@ class DoubleSlitSimulation:
         # exp(-i T dt), where T = -(1/2) laplacian and hbar = mass = 1.
         self.kinetic_step = np.exp(-0.5j * (kxx**2 + kyy**2) * c.dt)
 
-        in_barrier = np.abs(self.xx - c.barrier_x) <= c.barrier_width / 2
-        upper_slit = np.abs(self.yy - c.slit_separation / 2) <= c.slit_width / 2
-        lower_slit = np.abs(self.yy + c.slit_separation / 2) <= c.slit_width / 2
-        self.wall_mask = in_barrier & ~(upper_slit | lower_slit)
-
-        # A high, finite real potential reflects the blocked part of the wave.
-        # The apertures have V=0. This preserves the reflected probability,
-        # unlike simply deleting samples that overlap the wall.
-        potential = np.zeros_like(self.xx)
-        potential[self.wall_mask] = c.barrier_height
+        # Average V over each cell so that the requested geometry is preserved
+        # on grid refinement. A zero-width slit must be closed even on a node.
+        wall = _coverage(self.xx - c.barrier_x, c.barrier_width, self.dx)
+        opening = sum(
+            _coverage(self.yy - centre, c.slit_width, self.dy)
+            for centre in (-c.slit_separation / 2, c.slit_separation / 2)
+        )
+        self.potential = c.barrier_height * wall * np.clip(1 - opening, 0, 1)
+        self.wall_mask = self.potential > 0.5 * c.barrier_height
 
         # A smooth complex absorbing potential suppresses FFT wrap-around at
         # the outer boundary. It contributes real attenuation to this factor.
@@ -83,7 +96,7 @@ class DoubleSlitSimulation:
         ) / c.absorber_width
         absorbing_rate = c.absorber_strength * (edge_x**3 + edge_y**3)
         self.potential_half_step = np.exp(
-            (-0.5 * absorbing_rate - 0.5j * potential) * c.dt
+            (-0.5 * absorbing_rate - 0.5j * self.potential) * c.dt
         )
 
         self.initial_state = self._make_initial_state()
@@ -126,9 +139,8 @@ def phase_density_rgb(
 ) -> np.ndarray:
     """Map complex phase to hue and probability density to luminance."""
     density = np.abs(psi) ** 2
-    # A high percentile prevents a single bright point from washing out fringes.
-    scale = max(float(np.percentile(density, 99.7)), 1e-15)
-    value = np.clip(density / scale, 0.0, 1.0) ** 0.36
+    # A fixed scale keeps an almost absorbed packet from appearing bright again.
+    value = np.clip(density, 0.0, 1.0) ** 0.36
 
     if probability_only:
         # Inferno-like black -> red -> gold palette without an extra dependency.
@@ -190,10 +202,10 @@ class SimulationViewer:
             fontsize=10,
             bbox={"facecolor": "#071019", "alpha": 0.72, "edgecolor": "none"},
         )
-        self.ax.text(
+        self.legend = self.ax.text(
             0.985,
             0.025,
-            "brightness = probability   •   color = phase",
+            "value = density^0.36 (0…1)   •   hue = phase",
             transform=self.ax.transAxes,
             ha="right",
             va="bottom",
@@ -239,6 +251,12 @@ class SimulationViewer:
         self.probability_only = not self.probability_only
         self.palette_button.label.set_text("Phase color" if self.probability_only else "Probability")
 
+        self.legend.set_text(
+            "color scale: probability density (0…1, nonlinear)"
+            if self.probability_only
+            else "value = density^0.36 (0…1)   •   hue = phase"
+        )
+
     def _set_speed(self, value: float) -> None:
         self.steps_per_frame = int(value)
 
@@ -260,7 +278,7 @@ class SimulationViewer:
         )
         state = "RUNNING" if self.running else "PAUSED"
         self.status.set_text(
-            f"{state}   t = {self.sim.time:6.3f}   total probability = {self.sim.norm:.4f}"
+            f"{state}   t = {self.sim.time:7.4f}   probability in box = {self.sim.norm:.4f}"
         )
         return self.image, self.status
 

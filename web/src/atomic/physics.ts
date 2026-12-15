@@ -7,9 +7,23 @@ export const MERCURY_EXCITATION_EV = 4.9
 export const energy = (n: number, z = 1) => -RYDBERG_EV * z * z / (n * n)
 export const radius = (n: number, z = 1) => BOHR_PM * n * n / z
 export function photon(upper: number, lower: number, z = 1) {
-  if (!Number.isInteger(upper) || !Number.isInteger(lower) || upper <= lower || lower < 1 || z < 1) throw new RangeError('Emission needs upper > lower ≥ 1 and Z ≥ 1')
+  if (!Number.isInteger(upper) || !Number.isInteger(lower) || !Number.isInteger(z) || upper <= lower || lower < 1 || z < 1) throw new RangeError('Emission needs upper > lower ≥ 1 and Z ≥ 1')
   const ev = energy(upper, z) - energy(lower, z)
   return { ev, nm: HC_EV_NM / ev }
+}
+// Plot all hydrogen series down to a common final n, within the six levels
+// selectable in the lecture. The limits include both 6→1 and 6→5.
+export const spectralCoordinate = (nm: number) => Math.log(nm / 90) / Math.log(8000 / 90)
+export const spectralSeries = (lower: number) =>
+  Array.from({ length: 6 - lower }, (_, i) => photon(lower + i + 1, lower).nm)
+
+// Uniform longitudinal motion. In the magnet the transverse acceleration is
+// constant, then the deflected atom drifts with its exit velocity. u and
+// magnetLength are fractions of the distance from the entrance to the screen.
+export function sternGerlach(u: number, magnetLength: number, gradient: number, ms: number) {
+  const rise = u <= magnetLength ? u * u / (2 * magnetLength) : u - magnetLength / 2
+  // μz ∝ −m_s for an electron. Normalized to unit peak deflection at |gradient|=1.
+  return -2 * ms * gradient * rise / (1 - magnetLength / 2)
 }
 // Repulsive Coulomb trajectory, in dimensionless units with asymptotic speed 1.
 // a is half the head-on closest approach; theta = 2 atan(a / |b|).
@@ -76,7 +90,9 @@ export function orbitalCloud(n: number, l: number, m: number, count = 2400): Vec
     ts += legendre(l, Math.abs(m), c) ** 2
     radial.push(rs); angular.push(ts)
   }
-  let seed = 137 + n * 71 + l * 17 + m * 3
+  // Complex spherical harmonics with ±m have identical densities. Use the
+  // same sample so that changing the sign does not introduce apparent motion.
+  let seed = 137 + n * 71 + l * 17 + Math.abs(m) * 3
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
   const sample = (cdf: number[], sum: number) => {
     const target = random() * sum
@@ -93,7 +109,22 @@ export function orbitalCloud(n: number, l: number, m: number, count = 2400): Vec
 export const tetrahedron: Vector3[] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(v => v.map(x => x / Math.sqrt(3)) as Vector3)
 export const tetrahedralAngle = Math.acos(-1 / 3) * 180 / Math.PI
 export const hybridCoefficients = [[1, 1, 1, 1], [1, 1, -1, -1], [1, -1, 1, -1], [1, -1, -1, 1]].map(v => v.map(x => x / 2))
-export const dipoleAllowed = (l1: number, m1: number, l2: number, m2: number, flipSpin = false) => Math.abs(l1 - l2) === 1 && Math.abs(m1 - m2) <= 1 && !flipSpin
+export const dipoleAllowed = (l1: number, m1: number, l2: number, m2: number, flipSpin = false) =>
+  validQuantumNumbers(l1 + 1, l1, m1) && validQuantumNumbers(l2 + 1, l2, m2) &&
+  Math.abs(l1 - l2) === 1 && Math.abs(m1 - m2) <= 1 && !flipSpin
+export const transitions = [
+  { upper: '2p', lower: '1s', initialL: 1, finalL: 0 },
+  { upper: '2s', lower: '1s', initialL: 0, finalL: 0 },
+  { upper: '3d', lower: '2p', initialL: 2, finalL: 1 },
+  { upper: '3d', lower: '1s', initialL: 2, finalL: 0 },
+] as const
+export const projections = (l: number) => Array.from({ length: 2 * l + 1 }, (_, i) => i - l)
+export function transitionPairs(index: number, flipSpin: boolean) {
+  const { initialL, finalL } = transitions[index]
+  return projections(initialL).flatMap(from => projections(finalL)
+    .filter(to => dipoleAllowed(initialL, from, finalL, to, flipSpin))
+    .map(to => ({ from, to })))
+}
 export function addElectron(shell: readonly (readonly number[])[], orbital: number, spin: number) {
   if (!shell[orbital] || (spin !== 1 && spin !== -1) || shell[orbital].length >= 2 || shell[orbital].includes(spin)) return null
   return shell.map((pair, i) => i === orbital ? [...pair, spin] : [...pair])

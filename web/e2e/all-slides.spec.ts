@@ -1,5 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { templates, visuals } from "../src/platform/slides/templates";
+import { atomicRu } from "../src/content/atomic-ru";
+import { polarizationRu } from "../src/content/polarization-ru";
+import { ru } from "../src/content/ru";
+
+const scenes = {
+  atomic: atomicRu.scenes,
+  polarization: polarizationRu.scenes,
+  quantum: ru.scenes,
+};
 
 for (const width of [1366, 390, 320, 1920]) {
   test(
@@ -54,8 +63,14 @@ for (const width of [1366, 390, 320, 1920]) {
             await expect(
               page.getByRole("button", { name: "Показать QR" }),
             ).toBeVisible();
-          if (visual?.kind === "scene")
+          if (visual?.kind === "scene") {
             await expect(page.locator(".embedded-scene")).toBeVisible();
+            // A slide can keep its own title even when the previous embedded
+            // scene remains mounted. Check the actual lecture inside it.
+            await expect(
+              page.locator(".embedded-scene .scene-annotations h1"),
+            ).toHaveText(scenes[visual.family][visual.index].title);
+          }
           if (step.experiment)
             await expect(page.locator(".slide-model")).toBeVisible();
           if (step.reveal) {

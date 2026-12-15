@@ -140,16 +140,13 @@ export function usePresentation(controlledScene?: SceneIndex) {
     setRunning(false);
     setComplete(true);
   }, []);
-  const chooseDensity = (value: boolean) => {
-    setDensity(value);
-    if (!value) setSamples([]);
-  };
-  const sample = () =>
-    setSamples(
-      Array.from({ length: 48 }, () =>
-        samplePosition(Math.random, measurementSigma),
-      ),
+  const chooseDensity = setDensity;
+  const sample = () => {
+    const batch = Array.from({ length: 48 }, () =>
+      samplePosition(Math.random, measurementSigma),
     );
+    setSamples((previous) => [...previous, ...batch].slice(-480));
+  };
   const changeSlitWidth = (value: number) => {
     setSlitWidth(normalizeSlitWidth(value));
     setTime(0);

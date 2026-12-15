@@ -3,20 +3,25 @@ import { visualFor } from "./LessonFigure";
 import type { DrawingKind } from "./PhysicsDrawing";
 import { workshops, type WorkshopId } from "./workshops";
 import { course, relatedExperiments, controlExamples } from "./course";
-import { experimentById } from "./models";
+import { defaults, experimentById, type Parameters } from "./models";
 import { ru } from "../content/ru";
 import { atomicRu } from "../content/atomic-ru";
 import { polarizationRu } from "../content/polarization-ru";
 
 export type SceneFamily = "quantum" | "atomic" | "polarization";
+export type TeachingPlot = {
+  experiment: string;
+  parameters: Parameters;
+  at?: number;
+};
 export type TeachingStep = {
   id: string;
   title: string;
   text?: string;
   formula?: string;
-  visual?: DrawingKind;
 } & (
-  | { kind: "text" }
+  | { kind: "text"; visual: DrawingKind }
+  | { kind: "text"; visual: "plot"; plot: TeachingPlot }
   | { kind: "workshop"; workshop: WorkshopId }
   | { kind: "audience"; workshop: WorkshopId; question: string }
   | { kind: "scene"; family: SceneFamily; index: number }
@@ -33,6 +38,9 @@ const assigned: Record<number, [SceneFamily, number[]][]> = {
   16: [["atomic", [5, 6, 7, 8, 9, 10]]],
 };
 export function splitExplanation(text: string, limit = 260): string[] {
+  // Authored line breaks keep a change of topic on a separate slide.
+  if (text.includes("\n"))
+    return text.split("\n").flatMap((part) => splitExplanation(part, limit));
   const chunks: string[] = [];
   for (const sentence of text.trim().split(/(?<=[.!?])\s+/u)) {
     if (sentence.length <= limit) {
@@ -83,27 +91,64 @@ export const sceneFormula: Record<SceneFamily, string[]> = {
     String.raw`I=I_0\cos^2\varphi`,
     String.raw`P_L=\frac{I_{\max}-I_{\min}}{I_{\max}+I_{\min}}`,
     String.raw`E_x=A\cos(\omega t-kz);\quad E_y=B\cos(\omega t-kz+\delta)`,
-    String.raw`n_o=1.66;\quad n_e\approx1.51;\quad n_c\approx1.55`,
+    String.raw`n_o\approx1.658;\quad n_e\approx1.486;\quad n_c\approx1.55`,
     String.raw`\tan\theta_B=\frac{n_2}{n_1}`,
   ],
 };
-const exampleVisual: Record<number, DrawingKind> = {
-  1: "magnetic",
-  2: "flux",
-  3: "ampere",
-  4: "induction",
-  5: "spring",
-  6: "resonance",
-  7: "wave",
-  8: "standing",
-  9: "coherence",
-  10: "rings",
-  11: "diffraction",
-  12: "polarizers",
-  13: "levels",
-  14: "density",
-  15: "threshold",
-  16: "orbital",
+// Freeze the experiment used in a worked example. Its parameters and the
+// point under discussion should not change when a lab's start preset changes.
+const examples: Record<number, TeachingPlot> = {
+  1: { experiment: "magnetic", parameters: { current: 5 }, at: 5 },
+  2: { experiment: "flux", parameters: { field: 0.5, area: 100 }, at: 90 },
+  3: {
+    experiment: "ampere",
+    parameters: { field: 0.5, current: 5, length: 0.4 },
+    at: 90,
+  },
+  4: {
+    experiment: "induction",
+    parameters: { field: 0.5, area: 100, turns: 30, frequency: 0.5 },
+    at: 0.5,
+  },
+  5: {
+    experiment: "oscillator",
+    parameters: { mass: 1, stiffness: 4, damping: 0, amplitude: 1 },
+    at: Math.PI,
+  },
+  6: {
+    experiment: "resonance",
+    parameters: { mass: 1, stiffness: 4, damping: 0.2, force: 1 },
+    at: 2,
+  },
+  7: {
+    experiment: "em-wave",
+    parameters: { frequency: 100, amplitude: 10, time: 0 },
+    at: 299792458 / 1e8,
+  },
+  8: {
+    experiment: "standing",
+    parameters: { length: 2, speed: 2, mode: 3, amplitude: 0.01, time: 0 },
+    at: 2 / 3,
+  },
+  9: {
+    experiment: "interference",
+    parameters: { wavelength: 550, distance: 2, separation: 0.2, phase: 180 },
+    at: 0,
+  },
+  10: {
+    experiment: "rings",
+    parameters: { wavelength: 550, radius: 1 },
+    at: Math.sqrt(0.55),
+  },
+  11: {
+    experiment: "diffraction",
+    parameters: { wavelength: 550, width: 8, spacing: 25, slits: 1 },
+    at: (Math.asin(0.55 / 8) * 180) / Math.PI,
+  },
+  12: { experiment: "malus", parameters: { degree: 1 }, at: 60 },
+  13: { experiment: "spectrum", parameters: { charge: 1 }, at: 2 },
+  14: { experiment: "box", parameters: { state: 1, width: 1 }, at: 0.5 },
+  15: { experiment: "tunnel", parameters: { height: 3, width: 1 }, at: 3 },
 };
 const motion: Record<number, "lorentz" | "flux" | "wave" | "beats"> = {
   1: "lorentz",
@@ -141,10 +186,21 @@ export const teachingSteps: Record<number, TeachingStep[]> = Object.fromEntries(
         steps.push({
           kind: "text",
           id: `section-${i}-${j}`,
-          title: section.title,
+          title:
+            j === 1 && section.continuation
+              ? section.continuation.title
+              : section.title,
           text,
-          formula: j === 0 ? section.formula : undefined,
-          visual: visualFor(lesson.id, i),
+          formula:
+            j === 0
+              ? section.formula
+              : j === 1
+                ? section.continuation?.formula
+                : undefined,
+          visual:
+            j === 1 && section.continuation
+              ? section.continuation.visual
+              : visualFor(lesson.id, i),
         }),
       );
       const scene = scenes.shift();
@@ -177,7 +233,8 @@ export const teachingSteps: Record<number, TeachingStep[]> = Object.fromEntries(
           id: `experiment/${id}/limits-${j}`,
           title: "Условия модели",
           text,
-          visual: visualFor(lesson.id),
+          visual: "plot",
+          plot: { experiment: id, parameters: defaults(e) },
         }),
       );
     }
@@ -200,7 +257,9 @@ export const teachingSteps: Record<number, TeachingStep[]> = Object.fromEntries(
         id: `example-${j}`,
         title: "Проверяем на числах",
         text,
-        visual: exampleVisual[lesson.id] ?? visualFor(lesson.id),
+        ...(lesson.id === 16
+          ? { visual: "shells" as const }
+          : { visual: "plot" as const, plot: examples[lesson.id] }),
       }),
     );
     splitExplanation(lesson.exercise).forEach((text, j) =>

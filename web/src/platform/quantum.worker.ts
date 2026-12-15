@@ -1,4 +1,5 @@
 import { DoubleSlit } from "../physics/doubleSlit";
+import { stepsToLimit } from "../physics/simulationLimit";
 import type { WaveSettings, WaveRun } from "./quantumFiles";
 let simulation: DoubleSlit | undefined,
   generation = 0;
@@ -11,7 +12,7 @@ type Message =
       settings: WaveSettings;
       run?: WaveRun;
     }
-  | { type: "step"; generation: number }
+  | { type: "step"; generation: number; single?: boolean }
   | { type: "capture"; generation: number };
 function sendFrame() {
   if (!simulation) return;
@@ -45,9 +46,7 @@ scope.onmessage = (event: MessageEvent<Message>) => {
       sendFrame();
     } else if (simulation && m.generation === generation) {
       if (m.type === "step") {
-        simulation.step(
-          Math.min(6, Math.max(0, Math.round((1.2 - simulation.time) / 0.001))),
-        );
+        simulation.step(stepsToLimit(simulation.time, 1.2, m.single ? 1 : 6));
         sendFrame();
       } else
         scope.postMessage({

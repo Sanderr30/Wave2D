@@ -16,7 +16,9 @@ function basis(w: number, h: number, expansion: number, camera: Camera) {
   const horizontal = w * 0.8 / 12, shear = w * 0.017 * expansion
   const vertical = h * 0.19 / 4 * expansion * Math.sin(camera.elevation) / Math.sin(defaultCamera.elevation)
   let a = horizontal * c + shear * s, b = -horizontal * s + shear * c
-  let d = vertical * s, e = vertical * c
+  // Canvas rows increase downwards. At yaw=0 positive y recedes upwards,
+  // matching both the plan view and the coordinates in the density CSV.
+  let d = -vertical * s, e = -vertical * c
   // Keep the whole floor on screen while orbiting, including portrait viewports.
   const fit = Math.min(1, w * 0.47 / (6 * Math.abs(a) + 4 * Math.abs(b)), h * 0.27 / (6 * Math.abs(d) + 4 * Math.abs(e)))
   a *= fit; b *= fit; d *= fit; e *= fit

@@ -1,8 +1,24 @@
 import { useId } from "react";
+import { DopplerFigure, SolenoidFigure, ToroidFigure } from "./FieldFigures";
+import { curve, gold, ink, linePath, purple, teal } from "./figureGeometry";
+import {
+  DispersionFigure,
+  FilmFigure,
+  GratingFigure,
+  MomentumShiftFigure,
+  RefractionFigure,
+  UncertaintyFigure,
+} from "./WaveFigures";
 import { springState } from "./models";
-import { rutherfordPath } from "../atomic/physics";
+import {
+  rutherfordPath,
+  franckCurrent,
+  MERCURY_EXCITATION_EV,
+  orbitalDensity,
+} from "../atomic/physics";
 import {
   inductionAt,
+  loopPosition,
   rlAt,
   oscillatorAt,
   coherenceAt,
@@ -14,6 +30,17 @@ import {
 } from "./workshops";
 export type DrawingKind =
   | WorkshopId
+  | "cyclotron"
+  | "doppler"
+  | "solenoid"
+  | "toroid"
+  | "damping"
+  | "mechanical"
+  | "quarter-wave"
+  | "franck"
+  | "zeeman"
+  | "shells"
+  | "radial"
   | "magnetic"
   | "gauss"
   | "phasors"
@@ -25,6 +52,11 @@ export type DrawingKind =
   | "wave"
   | "standing"
   | "packet"
+  | "phase-shift"
+  | "uncertainty"
+  | "refraction"
+  | "film"
+  | "grating"
   | "rings"
   | "diffraction"
   | "levels"
@@ -34,27 +66,6 @@ export type DrawingKind =
   | "threshold"
   | "orbital"
   | "hybrid";
-const purple = "#b5a5fa",
-  teal = "#7fd7c4",
-  gold = "#e7b76b",
-  ink = "#e7eaf3";
-export const linePath = (points: number[][]) =>
-  points
-    .map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(2)},${p[1].toFixed(2)}`)
-    .join(" ");
-const curve = (
-  f: (x: number) => number,
-  x0 = 70,
-  x1 = 650,
-  y0 = 270,
-  scale = 80,
-) =>
-  linePath(
-    Array.from({ length: 181 }, (_, i) => {
-      const u = i / 180;
-      return [x0 + (x1 - x0) * u, y0 - scale * f(u)];
-    }),
-  );
 export function PhysicsDrawing({
   kind,
   t = 0,
@@ -80,30 +91,28 @@ export function PhysicsDrawing({
     dy: number,
     color = teal,
     text?: string,
-  ) => (
-    <g>
-      <path
-        d={`M${x} ${y}l${dx} ${dy}`}
-        stroke={color}
-        strokeWidth="3"
-        markerEnd={`url(#${id}-arrow)`}
-      />
-      {text && (
-        <text x={x + dx + 8} y={y + dy - 7} fill={color}>
-          {text}
-        </text>
-      )}
-    </g>
-  );
+  ) =>
+    Math.hypot(dx, dy) < 1e-6 ? null : (
+      <g>
+        <path
+          d={`M${x} ${y}l${dx} ${dy}`}
+          stroke={color}
+          strokeWidth="3"
+          markerEnd={`url(#${id}-arrow)`}
+        />
+        {text && (
+          <text x={x + dx + 8} y={y + dy - 7} fill={color}>
+            {text}
+          </text>
+        )}
+      </g>
+    );
   const axis = <path d="M60 270H660M70 280V45" className="science-axis" />;
   let art;
   if (kind === "induction") {
     const b = p.b ?? 0.5,
       v = (p.speed ?? 0.5) * (p.direction ?? 1),
-      x =
-        v > 0
-          ? -1.2 + ((t * Math.abs(v)) % 3.5)
-          : 2.2 - ((t * Math.abs(v)) % 3.5),
+      x = loopPosition(t, v),
       s = inductionAt(x, v, b),
       px = 260 + x * 120;
     art = (
@@ -139,14 +148,14 @@ export function PhysicsDrawing({
           B к наблюдателю
         </text>
         <path
-          d={`M${px} 100h120v110h-120Z`}
+          d={`M${px} 125h120v60h-120Z`}
           fill={gold}
           fillOpacity=".07"
           stroke={gold}
           strokeWidth="5"
         />
         {arrow(px + 60, 85, v * 60, 0, gold, "v")}
-        {s.emf !== 0 && arrow(px + 60, 100, s.emf > 0 ? -35 : 35, 0, purple)}
+        {s.emf !== 0 && arrow(px + 60, 125, s.emf > 0 ? -35 : 35, 0, purple)}
         <text x="55" y="290">
           NΦ: {s.flux.toFixed(2)} Вб
         </text>
@@ -167,7 +176,9 @@ export function PhysicsDrawing({
   } else if (kind === "rl") {
     const s = rlAt(initial, source, p.r ?? 20, p.l ?? 1, t * 0.05),
       bright = Math.min(1, s.current / 0.25),
-      dot = (t * 100 * (0.2 + bright)) % 1200;
+      // Distance along the schematic circuit must increase with ∫ I dt,
+      // not t I(t), which can run backwards during discharge.
+      dot = (s.charge * 10000) % 1200;
     art = (
       <>
         <path
@@ -202,8 +213,8 @@ export function PhysicsDrawing({
           L
         </text>
         <path
-          d="M114 175H166M125 190H155"
-          stroke={source ? teal : "#626979"}
+          d={source ? "M114 175H166M125 190H155" : "M140 175V190"}
+          stroke={source ? teal : "#9099b0"}
           strokeWidth="4"
         />
         <text x="40" y="160">
@@ -232,7 +243,7 @@ export function PhysicsDrawing({
           fill={teal}
           opacity={bright}
         />
-        {arrow(250, 250, -60, 0, teal, "I")}
+        {s.current > 1e-6 && arrow(250, 250, -60, 0, teal, "I")}
         <text x="70" y="310">
           I = {s.current.toFixed(3)} А
         </text>
@@ -379,7 +390,11 @@ export function PhysicsDrawing({
           Видность: {gamma.toFixed(2)}
         </text>
         <text x="380" y="320">
-          Период: {(coherenceAt(0, wave, d, gamma).period * 1000).toFixed(2)} мм
+          {gamma === 0
+            ? "Полос нет"
+            : "Период: " +
+              (coherenceAt(0, wave, d, gamma).period * 1000).toFixed(2) +
+              " мм"}
         </text>
       </>
     );
@@ -388,6 +403,7 @@ export function PhysicsDrawing({
       b = p.analyzer ?? 90,
       s = polarizerAt(a, b, inserted),
       angles = [0, a, b],
+      field = [1, s.middleField, s.exitField],
       levels = [0.5, s.afterMiddle, s.intensity];
     art = (
       <>
@@ -404,7 +420,7 @@ export function PhysicsDrawing({
                 d={`M${x} 160h${i === 2 ? 80 : 190}`}
                 stroke={gold}
                 strokeWidth={3 + levels[i] * 14}
-                opacity={Math.max(0.015, levels[i])}
+                opacity={levels[i]}
               />
               <ellipse
                 cx={x}
@@ -426,8 +442,8 @@ export function PhysicsDrawing({
                 arrow(
                   x,
                   160,
-                  Math.sin(r) * 22 * Math.cos(t * 4),
-                  -Math.cos(r) * 52 * Math.cos(t * 4),
+                  Math.sin(r) * 22 * Math.cos(t * 4) * field[i],
+                  -Math.cos(r) * 52 * Math.cos(t * 4) * field[i],
                   ink,
                 )}
               <text x={x} y="265" textAnchor="middle">
@@ -498,8 +514,21 @@ export function PhysicsDrawing({
       q = p.charge ?? 1,
       clock = t % 4,
       point = selectorAt(clock, e, b, v, q),
-      x = 70 + point.x * 110,
-      y = 170 - point.y * 50;
+      // Use one length scale for both axes so pure magnetic motion stays
+      // circular. Fit the full four-unit flight rather than clipping the path.
+      flight = Array.from({ length: 161 }, (_, i) =>
+        selectorAt(i / 40, e, b, v, q),
+      ),
+      fromX = Math.min(...flight.map((f) => f.x)),
+      toX = Math.max(...flight.map((f) => f.x)),
+      fromY = Math.min(...flight.map((f) => f.y)),
+      toY = Math.max(...flight.map((f) => f.y)),
+      scale = Math.min(120, 500 / (toX - fromX || 1), 156 / (toY - fromY || 1)),
+      screenX = (u: number) => 360 + scale * (u - (toX + fromX) / 2),
+      screenY = (u: number) => 170 - scale * (u - (toY + fromY) / 2),
+      x = screenX(point.x),
+      y = screenY(point.y),
+      vectorScale = 30 / Math.max(1, Math.hypot(point.vx, point.vy));
     art = (
       <>
         <defs>
@@ -527,7 +556,7 @@ export function PhysicsDrawing({
             d={linePath(
               Array.from({ length: 160 }, (_, i) => {
                 const s = selectorAt((clock * i) / 159, e, b, v, q);
-                return [70 + s.x * 110, 170 - s.y * 50];
+                return [screenX(s.x), screenY(s.y)];
               }),
             )}
             fill="none"
@@ -535,7 +564,14 @@ export function PhysicsDrawing({
             strokeWidth="3"
           />
           <circle cx={x} cy={y} r="7" fill={ink} />
-          {arrow(x, y, point.vx * 24, (-point.vy * 24 * 50) / 110, purple, "v")}
+          {arrow(
+            x,
+            y,
+            point.vx * vectorScale,
+            -point.vy * vectorScale,
+            purple,
+            "v",
+          )}
         </g>
         <text x="70" y="320">
           q = {q > 0 ? "+1" : "−1"}
@@ -546,6 +582,32 @@ export function PhysicsDrawing({
             : Math.abs(e - v * b) < 1e-8
               ? "Силы компенсируются"
               : `Начальная Fᵧ = ${(q * (e - v * b)).toFixed(2)}`}
+        </text>
+      </>
+    );
+  } else if (kind === "cyclotron") {
+    // B points out of the screen. A positive charge then turns clockwise.
+    const c = Math.cos(t),
+      s = Math.sin(t),
+      x = 225 + 95 * c,
+      y = 175 + 95 * s;
+    art = (
+      <>
+        <circle cx="225" cy="175" r="95" className="science-axis" />
+        {arrow(x, y, -65 * s, 65 * c, teal)}
+        {arrow(x, y, -76 * c, -76 * s, gold)}
+        <circle cx={x} cy={y} r="7" fill={purple} />
+        <text x="430" y="95">
+          B ⊙ · к наблюдателю
+        </text>
+        <text x="430" y="140" fill={purple}>
+          q &gt; 0 · E = 0
+        </text>
+        <text x="430" y="205" fill={teal}>
+          v⊥ · по касательной
+        </text>
+        <text x="430" y="250" fill={gold}>
+          F · по радиусу внутрь
         </text>
       </>
     );
@@ -566,7 +628,7 @@ export function PhysicsDrawing({
         ))}
         <circle cx="360" cy="165" r="15" fill={gold} />
         <circle cx="360" cy="165" r="4" fill="#171b27" />
-        <text x="390" y="172">
+        <text x="500" y="172">
           I к наблюдателю
         </text>
         <text x="90" y="320">
@@ -702,7 +764,7 @@ export function PhysicsDrawing({
       </>
     );
   } else if (kind === "flux" || kind === "ampere") {
-    const a = t * 0.5,
+    const a = kind === "ampere" ? (Math.PI / 2) * (1 - Math.exp(-t)) : t * 0.5,
       c = Math.cos(a),
       s = Math.sin(a);
     art = (
@@ -719,15 +781,15 @@ export function PhysicsDrawing({
           stroke={purple}
           strokeWidth="3"
         />
-        {arrow(360, 165, s * 100, c * 70, gold, "n")}
+        {arrow(360, 165, s * 100, c * 28, gold, "n")}
         <text x="90" y="315">
           {kind === "flux"
             ? `Φ / BS = ${s.toFixed(2)}`
-            : "Момент силы поворачивает рамку к полю"}
+            : "Момент сил стремится совместить μ с B"}
         </text>
         {kind === "ampere" && (
           <text x="90" y="40">
-            Рамка с током · вращение схематично
+            Рамка с током · μ направлен по n
           </text>
         )}
       </>
@@ -759,14 +821,104 @@ export function PhysicsDrawing({
         </text>
       </>
     );
-  } else if (kind === "wave" || kind === "standing" || kind === "packet") {
+  } else if (kind === "wave") {
+    const field = (x: number) => Math.sin(4 * Math.PI * x - 2 * t);
+    art = (
+      <>
+        <text x="65" y="34">
+          Плоская волна в вакууме · распространение вдоль +x
+        </text>
+        {[110, 244].map((y, i) => (
+          <g key={y}>
+            <path d={"M90 " + y + "H650"} className="science-axis" />
+            <path
+              d={curve(field, 90, 650, y, 45)}
+              stroke={i ? teal : purple}
+              strokeWidth="3"
+              fill="none"
+            />
+            <path
+              d={"M370 " + y + "v" + -45 * field(0.5)}
+              stroke={gold}
+              strokeWidth="2"
+            />
+            <circle cx="370" cy={y - 45 * field(0.5)} r="5" fill={gold} />
+            <text x="24" y={y + 6} fill={i ? teal : purple}>
+              {i ? "Bz/B₀" : "Eᵧ/E₀"}
+            </text>
+            <text x="662" y={y + 6}>
+              x
+            </text>
+          </g>
+        ))}
+        <text x="90" y="330">
+          Поля синфазны и взаимно перпендикулярны · B₀ = E₀/c
+        </text>
+      </>
+    );
+  } else if (kind === "damping") {
+    art = (
+      <>
+        <path d="M70 45V305M60 186H655" className="science-axis" />
+        <text x="38" y="60">
+          x
+        </text>
+        <text x="662" y="195">
+          t
+        </text>
+        {[0.25, 1, 2].map((damping, i) => {
+          const color = [purple, teal, gold][i];
+          return (
+            <g key={damping}>
+              <path
+                d={curve(
+                  (u) =>
+                    springState(12 * u, {
+                      mass: 1,
+                      stiffness: 1,
+                      amplitude: 1,
+                      damping,
+                    }).x,
+                  70,
+                  650,
+                  186,
+                  118,
+                )}
+                stroke={color}
+                fill="none"
+                strokeWidth="3"
+              />
+              <text x={75 + 196 * i} y="329" fill={color}>
+                {["β = 0,25 ω₀", "β = ω₀", "β = 2 ω₀"][i]}
+              </text>
+            </g>
+          );
+        })}
+      </>
+    );
+  } else if (kind === "doppler") {
+    art = <DopplerFigure />;
+  } else if (kind === "solenoid") {
+    art = <SolenoidFigure />;
+  } else if (kind === "toroid") {
+    art = <ToroidFigure id={id} />;
+  } else if (kind === "packet") {
+    art = <DispersionFigure time={t} />;
+  } else if (kind === "uncertainty") {
+    art = <UncertaintyFigure time={t} />;
+  } else if (kind === "phase-shift") {
+    art = <MomentumShiftFigure time={t} />;
+  } else if (kind === "refraction") {
+    art = <RefractionFigure id={id} />;
+  } else if (kind === "film") {
+    art = <FilmFigure id={id} />;
+  } else if (kind === "grating") {
+    art = <GratingFigure />;
+  } else if (kind === "standing" || kind === "mechanical") {
     const wave = (x: number) =>
       kind === "standing"
         ? Math.sin(4 * Math.PI * x) * Math.cos(t * 2)
-        : kind === "packet"
-          ? Math.exp(-(((x - (0.2 + ((t * 0.07) % 0.6))) / 0.16) ** 2)) *
-            Math.cos(24 * x - t * 3)
-          : Math.sin(4 * Math.PI * x - t * 2);
+        : Math.cos(4 * Math.PI * x - 2 * t);
     art = (
       <>
         <path d="M60 175H670" className="science-axis" />
@@ -776,21 +928,6 @@ export function PhysicsDrawing({
           strokeWidth="3"
           fill="none"
         />
-        {kind === "wave" && (
-          <path
-            d={curve(
-              (x) => Math.sin(4 * Math.PI * x - t * 2),
-              70,
-              650,
-              175,
-              35,
-            )}
-            transform="skewY(8) translate(0,-45)"
-            stroke={teal}
-            strokeWidth="2"
-            fill="none"
-          />
-        )}
         {Array.from({ length: 21 }, (_, i) => {
           const x = i / 20;
           return (
@@ -806,16 +943,12 @@ export function PhysicsDrawing({
         <text x="70" y="35">
           {kind === "standing"
             ? "Узлы неподвижны"
-            : kind === "packet"
-              ? "Несущая и огибающая"
-              : "E и B: поперечные поля"}
+            : "Направление распространения →"}
         </text>
         <text x="70" y="315">
-          {kind === "packet"
-            ? "Схематический локализованный импульс"
-            : kind === "standing"
-              ? "Сумма двух встречных волн одной частоты"
-              : "Кривая показывает поле, а не путь частицы"}
+          {kind === "mechanical"
+            ? "Поперечная бегущая волна"
+            : "Сумма двух встречных волн одной частоты"}
         </text>
       </>
     );
@@ -832,7 +965,7 @@ export function PhysicsDrawing({
             fill="none"
             stroke={purple}
             strokeWidth="2"
-            opacity={Math.sin((i / 69) ** 2 * 22) ** 2}
+            opacity={Math.sin(((i + 1) / 70) ** 2 * 7 * Math.PI) ** 2}
           />
         ))}
         <circle cx="330" cy="165" r="4" fill="#10121a" />
@@ -849,17 +982,27 @@ export function PhysicsDrawing({
     art = (
       <>
         <path d="M170 55V143M170 197V280" stroke={ink} strokeWidth="6" />
-        {Array.from({ length: 6 }, (_, j) =>
-          Array.from({ length: 6 }, (_, i) => (
-            <path
-              key={`${i}-${j}`}
-              d={`M185 ${150 + j * 8}q${80 + i * 30} ${-120 - i * 15} ${110 + i * 55} ${-45 + j * 4}`}
-              fill="none"
-              stroke={purple}
-              opacity=".13"
-            />
-          )),
-        )}
+        <defs>
+          <clipPath id={id + "-diffraction"}>
+            <rect x="176" y="55" width="305" height="230" />
+          </clipPath>
+        </defs>
+        <g clipPath={"url(#" + id + "-diffraction)"}>
+          {[150, 160, 170, 180, 190].flatMap((y) =>
+            Array.from({ length: 8 }, (_, i) => (
+              <circle
+                key={y + "-" + i}
+                cx="170"
+                cy={y}
+                r={20 + i * 43}
+                fill="none"
+                stroke={purple}
+                opacity=".22"
+                strokeWidth="1.5"
+              />
+            )),
+          )}
+        </g>
         <text x="110" y="32">
           Щель
         </text>
@@ -890,6 +1033,210 @@ export function PhysicsDrawing({
         </text>
         <text x="70" y="315">
           Первый минимум: a sin θ = λ
+        </text>
+      </>
+    );
+  } else if (kind === "quarter-wave") {
+    art = (
+      <g textAnchor="middle">
+        <circle
+          cx="111"
+          cy="163"
+          r="54"
+          stroke={purple}
+          strokeWidth="4"
+          fill="none"
+        />
+        <text x="111" y="278">
+          Круговая
+        </text>
+        {arrow(189, 163, 58, 0)}
+        <rect
+          x="258"
+          y="78"
+          width="60"
+          height="170"
+          rx="8"
+          stroke={gold}
+          fill={gold}
+          fillOpacity=".08"
+        />
+        <text x="288" y="169">
+          λ/4
+        </text>
+        <text x="288" y="278">
+          Пластинка
+        </text>
+        {arrow(332, 163, 46, 0)}
+        <path d="M414 201l76 -76" stroke={purple} strokeWidth="4" />
+        <text x="452" y="278">
+          Линейная
+        </text>
+        {arrow(513, 163, 42, 0)}
+        <circle cx="620" cy="163" r="51" fill="none" stroke={gold} />
+        <path d="M584 127l72 72" stroke={gold} strokeWidth="3" />
+        <text x="620" y="85">
+          I = 0
+        </text>
+        <text x="620" y="278">
+          Анализатор
+        </text>
+      </g>
+    );
+  } else if (kind === "franck") {
+    art = (
+      <>
+        {axis}
+        <text x="70" y="32">
+          Ток коллектора · усл. ед.
+        </text>
+        <path
+          d={curve((u) => franckCurrent(u * 25), 70, 650, 270, 190)}
+          stroke={purple}
+          strokeWidth="3"
+          fill="none"
+        />
+        {[1, 2, 3, 4, 5].map((k) => {
+          const v = k * MERCURY_EXCITATION_EV,
+            x = 70 + (v / 25) * 580;
+          return (
+            <g key={k}>
+              <path
+                d={`M` + x + " 60V270"}
+                stroke={gold}
+                strokeDasharray="4 5"
+              />
+              <text x={x} y="296" textAnchor="middle">
+                {v.toFixed(1).replace(".", ",")}
+              </text>
+            </g>
+          );
+        })}
+        <text x="360" y="332" textAnchor="middle">
+          Ускоряющее напряжение, В
+        </text>
+      </>
+    );
+  } else if (kind === "shells") {
+    art = (
+      <g textAnchor="middle">
+        <text x="360" y="60">
+          n = 2 · четыре пространственные орбитали
+        </text>
+        {["2s", "2p", "2p", "2p"].map((name, i) => {
+          const x = 117 + i * 137 + (i ? 70 : 0);
+          return (
+            <g key={i}>
+              <text x={x} y="115">
+                {name}
+              </text>
+              <rect
+                x={x - 50}
+                y="140"
+                width="100"
+                height="85"
+                rx="8"
+                fill="none"
+                stroke={purple}
+                strokeWidth="2"
+              />
+              {arrow(x - 16, 206, 0, -47, teal)}
+              {arrow(x + 16, 159, 0, 47, gold)}
+              <text x={x} y="266">
+                m = {["0", "−1", "0", "+1"][i]}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+    );
+  } else if (kind === "zeeman") {
+    art = (
+      <>
+        {arrow(61, 273, 0, -220)}
+        <text x="54" y="40">
+          E
+        </text>
+        <text x="102" y="133">
+          2p
+        </text>
+        <text x="102" y="270">
+          1s
+        </text>
+        <path
+          d="M140 127H305M140 264H570"
+          fill="none"
+          stroke={purple}
+          strokeWidth="3"
+        />
+        {[-1, 0, 1].map((m) => {
+          const y = 127 - 50 * m;
+          return (
+            <g key={m}>
+              <path
+                d={"M305 127L445 " + y + "H570"}
+                fill="none"
+                stroke={teal}
+                strokeWidth="2.5"
+              />
+              <text x="590" y={y + 6}>
+                m = {m > 0 ? "+1" : m}
+              </text>
+            </g>
+          );
+        })}
+        <text x="590" y="270">
+          m = 0
+        </text>
+        <text x="189" y="317">
+          B = 0
+        </text>
+        <text x="477" y="317">
+          B &gt; 0
+        </text>
+      </>
+    );
+  } else if (kind === "radial") {
+    const rho = (r: number) => orbitalDensity(1, 0, 0, r, 1);
+    art = (
+      <>
+        {axis}
+        <text x="70" y="30" fill={purple}>
+          |ψ|²
+        </text>
+        <text x="260" y="30" fill={teal}>
+          4πr²|ψ|²
+        </text>
+        <path
+          d={curve((u) => rho(5 * u) / rho(0), 70, 650, 270, 185)}
+          stroke={purple}
+          strokeWidth="3"
+          fill="none"
+        />
+        <path
+          d={curve(
+            (u) => ((5 * u) ** 2 * rho(5 * u)) / rho(1),
+            70,
+            650,
+            270,
+            185,
+          )}
+          stroke={teal}
+          strokeWidth="3"
+          fill="none"
+        />
+        <path d="M186 85V270" stroke={gold} strokeDasharray="4 5" />
+        <text x="70" y="300">
+          0
+        </text>
+        <text x="186" y="300" textAnchor="middle">
+          a₀
+        </text>
+        <text x="650" y="300" textAnchor="end">
+          5a₀
+        </text>
+        <text x="682" y="276">
+          r
         </text>
       </>
     );
@@ -982,9 +1329,9 @@ export function PhysicsDrawing({
         </text>
       </>
     );
-  } else if (kind === "tunnel"||kind==="threshold") {
+  } else if (kind === "tunnel" || kind === "threshold") {
     const width = 90;
-    const level=kind==="threshold"?90:170;
+    const level = kind === "threshold" ? 90 : 170;
     art = (
       <>
         <path
@@ -994,8 +1341,8 @@ export function PhysicsDrawing({
           stroke={gold}
           strokeWidth="3"
         />
-        <path d={"M70 "+level+"H660"} stroke={teal} strokeDasharray="6 6" />
-        <text x="610" y={level-10} fill={teal}>
+        <path d={"M70 " + level + "H660"} stroke={teal} strokeDasharray="6 6" />
+        <text x="610" y={level - 10} fill={teal}>
           E
         </text>
         <text x="315" y="75" fill={gold}>
@@ -1014,7 +1361,9 @@ export function PhysicsDrawing({
           Прошедший
         </text>
         <text x="70" y="35">
-          {kind==="threshold"?"Энергия на уровне вершины барьера · E = V₀":"Энергия ниже вершины барьера · E < V₀"}
+          {kind === "threshold"
+            ? "Энергия на уровне вершины барьера · E = V₀"
+            : "Энергия ниже вершины барьера · E < V₀"}
         </text>
       </>
     );

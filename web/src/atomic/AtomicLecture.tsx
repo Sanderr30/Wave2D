@@ -8,7 +8,8 @@ import { AtomicDiagrams } from "./AtomicDiagrams";
 import { AtomicCanvas } from "./AtomicCanvas";
 import {
   addElectron,
-  dipoleAllowed,
+  transitionPairs,
+  transitions,
   energy,
   MU_B_EV_T,
   photon,
@@ -144,13 +145,10 @@ function Controls({ state: s }: { state: AtomicState }) {
   const c = useAtomic();
   const integers = (count: number, start = 0) =>
     Array.from({ length: count }, (_, i) => i + start);
-  const transitionLabels = ["2p → 1s", "2s → 1s", "3d → 2p", "3d → 1s"];
-  const allowed = [
-    dipoleAllowed(1, 0, 0, 0, s.flip),
-    dipoleAllowed(0, 0, 0, 0, s.flip),
-    dipoleAllowed(2, 0, 1, 0, s.flip),
-    dipoleAllowed(2, 0, 0, 0, s.flip),
-  ][s.transition];
+  const transitionLabels = transitions.map(
+    ({ upper, lower }) => upper + " → " + lower,
+  );
+  const allowed = transitionPairs(s.transition, s.flip).length > 0;
   return (
     <div className="atomic-controls">
       {s.scene === 0 && (
@@ -347,7 +345,9 @@ function Controls({ state: s }: { state: AtomicState }) {
             {c.spinFlip}
           </button>
           <Reading label={c.splitting}>
-            {(MU_B_EV_T * s.field * 1000).toFixed(3)} meV
+            {transitions[s.transition].initialL === 0
+              ? "—"
+              : (MU_B_EV_T * s.field * 1000).toFixed(3) + " meV"}
           </Reading>
           <span
             className={`transition-status ${allowed ? "allowed" : ""}`}

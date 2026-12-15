@@ -33,6 +33,7 @@ export function Plot({
   experiment: e,
   parameters: p,
   cursor = 0,
+  highlight,
   onSelect,
 }: {
   data: Point[];
@@ -40,11 +41,16 @@ export function Plot({
   experiment: Experiment;
   parameters: Parameters;
   cursor?: number;
+  // Static worked examples may specify an exact abscissa between two
+  // samples. null hides the cursor for a plot without a selected point.
+  highlight?: Point | null;
   onSelect?: (cursor: number) => void;
 }) {
   const id = useId();
   const [small, setSmall] = useState(
-    () => window.matchMedia?.("(max-width: 650px)").matches ?? false,
+    () =>
+      typeof window !== "undefined" &&
+      !!window.matchMedia?.("(max-width: 650px)").matches,
   );
   useEffect(() => {
     const media = window.matchMedia?.("(max-width: 650px)");
@@ -54,7 +60,11 @@ export function Plot({
     return () => media.removeEventListener("change", change);
   }, []);
   const width = small ? 360 : 700;
-  const xTicks = small ? 3 : 5;
+  // Leave room for signed energies (−122,451) and scientific notation in
+  // the larger slide font. Pointer hit-testing uses the same plot area.
+  const left = 88,
+    right = width - 40;
+  const xTicks = e.id === "spectrum" ? 7 : small ? 3 : 5;
   const [minYBound, maxYBound] = timeBounds(e, p);
   const { minX, maxX, low, high, x, y, curve, savedCurve } = useMemo(() => {
     const all = [...data, ...(comparison ?? [])],
@@ -66,13 +76,13 @@ export function Plot({
       top = Math.max(maxYBound, ...ys),
       // Sampling a symmetric wave can miss one peak by a fraction of a tick.
       symmetric = Math.abs(bottom + top) < (top - bottom) * 1e-4,
-      low = symmetric ? -Math.max(-bottom, top) : bottom,
-      high = symmetric ? -low : top,
+      low = bottom === top ? -1 : symmetric ? -Math.max(-bottom, top) : bottom,
+      high = bottom === top ? 1 : symmetric ? -low : top,
       span = high - low || 1;
     const minY = low - span * 0.07,
       maxY = high + span * 0.12;
     const x = (v: number) =>
-        65 + ((v - minX) / (maxX - minX || 1)) * (width - 110),
+        left + ((v - minX) / (maxX - minX || 1)) * (right - left),
       y = (v: number) => 280 - ((v - minY) / (maxY - minY)) * 245;
     const path = (points: Point[]) =>
       points
@@ -92,7 +102,7 @@ export function Plot({
       curve: path(data),
       savedCurve: comparison ? path(comparison) : "",
     };
-  }, [data, comparison, width, minYBound, maxYBound]);
+  }, [data, comparison, left, right, minYBound, maxYBound]);
   const markers =
     e.id === "quantum-oscillator"
       ? [-1, 1].map((sign) => sign * Math.sqrt((2 * p.state + 1) / p.omega))
@@ -100,7 +110,9 @@ export function Plot({
         ? [coherentState(p).x]
         : [];
   const selected =
-    data[Math.min(data.length - 1, Math.round(cursor * (data.length - 1)))];
+    highlight === undefined
+      ? data[Math.min(data.length - 1, Math.round(cursor * (data.length - 1)))]
+      : highlight;
   return (
     <div className={`plot-wrap ${small ? "plot-compact" : ""}`}>
       <svg
@@ -117,7 +129,7 @@ export function Plot({
                 const local = p.matrixTransform(matrix.inverse());
                 const selectedX =
                   minX +
-                  Math.max(0, Math.min(1, (local.x - 65) / (width - 110))) *
+                  Math.max(0, Math.min(1, (local.x - left) / (right - left))) *
                     (maxX - minX);
                 let closest = 0;
                 for (let i = 1; i < data.length; i++)
@@ -145,13 +157,13 @@ export function Plot({
           return (
             <g key={i}>
               <line
-                x1="65"
-                x2={width - 45}
+                x1={left}
+                x2={right}
                 y1={y(v)}
                 y2={y(v)}
                 className="plot-gridline"
               />
-              <text x="52" y={y(v) + 4} textAnchor="end">
+              <text x={left - 9} y={y(v) + 4} textAnchor="end">
                 {number(v)}
               </text>
             </g>
@@ -174,7 +186,7 @@ export function Plot({
             </g>
           );
         })}
-        <text x={small ? 10 : 65} y="18" className="axis-label">
+        <text x={small ? 10 : left} y="18" className="axis-label">
           {e.yLabel}
           {e.yUnit && ", " + e.yUnit}
         </text>
@@ -231,23 +243,27 @@ export function Plot({
             strokeDasharray="5 5"
           />
         )}
-        <line
-          x1={x(selected[0])}
-          x2={x(selected[0])}
-          y1="35"
-          y2="280"
-          stroke="#b4afcc"
-          opacity=".4"
-          strokeDasharray="3 4"
-        />
-        <circle
-          cx={x(selected[0])}
-          cy={y(selected[1])}
-          r="5"
-          fill="#e6e2ff"
-          stroke="#8f7cf8"
-          strokeWidth="3"
-        />
+        {selected && (
+          <g>
+            <line
+              x1={x(selected[0])}
+              x2={x(selected[0])}
+              y1="35"
+              y2="280"
+              stroke="#b4afcc"
+              opacity=".4"
+              strokeDasharray="3 4"
+            />
+            <circle
+              cx={x(selected[0])}
+              cy={y(selected[1])}
+              r="5"
+              fill="#e6e2ff"
+              stroke="#8f7cf8"
+              strokeWidth="3"
+            />
+          </g>
+        )}
       </svg>
     </div>
   );
@@ -256,10 +272,12 @@ export function MiniScene({
   experiment: e,
   parameters: p,
   point,
+  data,
 }: {
   experiment: Experiment;
   parameters: Parameters;
   point: Point;
+  data: Point[];
 }) {
   if (e.id === "qubit") {
     // Orthographic projection. The vector is r=(sin θ cos φ, sin θ sin φ, cos θ).
@@ -327,7 +345,7 @@ export function MiniScene({
         viewBox="0 0 500 170"
         className="mini-scene"
         role="img"
-        aria-label="Оси поляризатора и анализатора"
+        aria-label="Входная поляризация и ось анализатора"
       >
         <line
           x1="45"
@@ -373,9 +391,14 @@ export function MiniScene({
             opacity={(1 - p.degree) * 0.6}
           />
         ))}
-        <g transform={`translate(350 85) rotate(${point[0]})`}>
-          <line y1="-52" y2="52" stroke="#69ceb1" strokeWidth="3" />
-        </g>
+        <line
+          x1={350 - 24 * Math.sin((point[0] * Math.PI) / 180)}
+          y1={85 + 52 * Math.cos((point[0] * Math.PI) / 180)}
+          x2={350 + 24 * Math.sin((point[0] * Math.PI) / 180)}
+          y2={85 - 52 * Math.cos((point[0] * Math.PI) / 180)}
+          stroke="#69ceb1"
+          strokeWidth="3"
+        />
         <path d="M183 85 H315" stroke="#b5aaff" strokeWidth="6" />
         <path
           d="M385 85 H460"
@@ -431,30 +454,52 @@ export function MiniScene({
     );
   }
   if (["interference", "diffraction", "rings", "film"].includes(e.id))
-    return (
-      <svg
-        viewBox="0 0 500 75"
-        className="mini-scene"
-        role="img"
-        aria-label="Распределение интенсивности на экране"
-      >
-        {Array.from({ length: 300 }, (_, i) => {
-          const [a, b] = e.domain(p),
-            xx = a + ((b - a) * i) / 299,
-            intensity = Math.max(0, e.value(xx, p));
-          return (
-            <rect
-              key={i}
-              x={(i * 500) / 300}
-              y="0"
-              width="2"
-              height="65"
-              fill="#aaa0ff"
-              opacity={Math.sqrt(intensity)}
-            />
-          );
-        })}
-      </svg>
-    );
+    return <OpticalStrip data={data} label={e.xLabel} />;
   return null;
+}
+
+// A finite display cannot resolve all fine fringes. Preserve each column's
+// peak from the same dense samples as the plot; never decimate by a stride.
+export function peakProfile(data: Point[], columns = 501) {
+  const size = Math.min(columns, data.length);
+  const peaks = new Float64Array(size);
+  for (let i = 0; i < data.length; ++i) {
+    const end = data.length - 1;
+    const distance = Math.round(
+      (Math.min(i, end - i) * (size - 1)) / (end || 1),
+    );
+    const k = i <= end / 2 ? distance : size - 1 - distance;
+    peaks[k] = Math.max(peaks[k], data[i][1]);
+  }
+  return peaks;
+}
+
+function OpticalStrip({ data, label }: { data: Point[]; label: string }) {
+  const id = useId();
+  const peaks = useMemo(() => peakProfile(data), [data]);
+  return (
+    <svg
+      viewBox="0 0 500 75"
+      className="mini-scene"
+      role="img"
+      aria-label={
+        label +
+        ". Яркость полосы показывает корень из максимума относительной интенсивности в каждом столбце."
+      }
+    >
+      <defs>
+        <linearGradient id={id}>
+          {Array.from(peaks, (v, i) => (
+            <stop
+              key={i}
+              offset={i / (peaks.length - 1)}
+              stopColor="#aaa0ff"
+              stopOpacity={Math.sqrt(v)}
+            />
+          ))}
+        </linearGradient>
+      </defs>
+      <rect width="500" height="65" fill={"url(#" + id + ")"} />
+    </svg>
+  );
 }

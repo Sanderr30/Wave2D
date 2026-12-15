@@ -1,26 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { config } from "../physics/doubleSlit";
+import { defaultCamera, rotateCamera, type Camera } from "../scenes/projection";
 import {
-  defaultCamera,
-  floorPosition,
-  planeProjection,
-  rotateCamera,
-  type Camera,
-} from "../scenes/projection";
-export function surfaceGridPoint(
-  px: number,
-  py: number,
-  w: number,
-  h: number,
-  camera: Camera,
-  flat: boolean,
-) {
-  const [x, y] = flat
-    ? [-6 + (px / w) * 12, 4 - (py / h) * 8]
-    : floorPosition(px, py, w, h, camera);
-  if (x < -6 || x >= 6 || y < -4 || y >= 4) return null;
-  return { x: ((x + 6) / 12) * config.nx, y: ((y + 4) / 8) * config.ny };
-}
+  densityBrightness,
+  densitySurface,
+  surfaceGridPoint,
+  surfaceProjection,
+} from "../scenes/quantumProjection";
+export { surfaceGridPoint } from "../scenes/quantumProjection";
+
 type Props = {
   density?: Float32Array;
   potential: Float32Array;
@@ -66,162 +54,139 @@ function Surface({
     ctx.scale(dpr, dpr);
     ctx.fillStyle = "#11141c";
     ctx.fillRect(0, 0, w, h);
-    const color = (rho: number, wall: number) => {
-      const v = Math.min(1, Math.sqrt(Math.max(0, rho)));
-      return `rgb(${18 + v * 143 + wall * 55} ${20 + v * 116 + wall * 42} ${28 + v * 215})`;
-    };
-    if (flat) {
-      const image = document.createElement("canvas");
-      image.width = config.nx;
-      image.height = config.ny;
-      const c = image.getContext("2d")!,
-        data = c.createImageData(config.nx, config.ny);
-      for (let y = 0; y < config.ny; y++)
-        for (let x = 0; x < config.nx; x++) {
-          const index = y * config.nx + x,
-            target = ((config.ny - 1 - y) * config.nx + x) * 4,
-            v = Math.min(1, Math.sqrt(Math.max(0, p.density?.[index] ?? 0))),
-            wall = p.potential[index] / 600;
-          data.data.set(
-            [
-              18 + v * 143 + wall * 55,
-              20 + v * 116 + wall * 42,
-              28 + v * 215,
-              255,
-            ],
-            target,
-          );
+    if (!w || !h) return;
+    const { nx, ny } = config;
+    const { project, sample, transform } = surfaceProjection(
+      w,
+      h,
+      camera,
+      flat,
+    );
+    const image = document.createElement("canvas");
+    image.width = nx;
+    image.height = ny;
+    const brush = image.getContext("2d")!,
+      data = brush.createImageData(nx, ny);
+    for (let k = 0; k < nx * ny; k++) {
+      const v = densityBrightness(p.density?.[k] ?? 0);
+      const wall = p.potential[k] / config.barrierHeight;
+      data.data[k * 4] = 18 + v * 143 + wall * 118;
+      data.data[k * 4 + 1] = 20 + v * 116 + wall * 78;
+      data.data[k * 4 + 2] = 28 + v * 215 + wall * 12;
+      data.data[k * 4 + 3] = 255;
+    }
+    brush.putImageData(data, 0, 0);
+    ctx.save();
+    ctx.transform(...transform);
+    ctx.drawImage(image, 0, 0);
+    ctx.restore();
+
+    // The reference grid has a pitch of two in physical coordinates.
+    ctx.beginPath();
+    for (let x = -6; x <= 6; x += 2) {
+      ctx.moveTo(...project(x, -4));
+      ctx.lineTo(...project(x, 4));
+    }
+    for (let y = -4; y <= 4; y += 2) {
+      ctx.moveTo(...project(-6, y));
+      ctx.lineTo(...project(6, y));
+    }
+    ctx.strokeStyle = "#bfb4f32b";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // Trace finite barriers on both views, including low potentials.
+    ctx.strokeStyle = "#e7bb72";
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const k = j * nx + i;
+        if (!p.potential[k]) continue;
+        const a = i - 0.5,
+          b = j - 0.5;
+        if (i === 0 || !p.potential[k - 1]) {
+          ctx.moveTo(...sample(a, b));
+          ctx.lineTo(...sample(a, b + 1));
         }
-      c.putImageData(data, 0, 0);
-      ctx.drawImage(image, 0, 0, w, h);
-      // A low barrier is hard to distinguish from the background on the
-      // shared 0…600 colour scale. Trace the boundary of its actual cells.
-      const { nx, ny } = config;
-      const dx = w / nx,
-        dy = h / ny;
-      ctx.strokeStyle = "#e7bb72";
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      for (let j = 0; j < ny; j++) {
-        for (let i = 0; i < nx; i++) {
-          const index = j * nx + i;
-          if (!p.potential[index]) continue;
-          const x = i * dx,
-            y = (ny - j - 1) * dy;
-          if (i === 0 || !p.potential[index - 1]) {
-            ctx.moveTo(x, y);
-            ctx.lineTo(x, y + dy);
-          }
-          if (i === nx - 1 || !p.potential[index + 1]) {
-            ctx.moveTo(x + dx, y);
-            ctx.lineTo(x + dx, y + dy);
-          }
-          if (j === 0 || !p.potential[index - nx]) {
-            ctx.moveTo(x, y + dy);
-            ctx.lineTo(x + dx, y + dy);
-          }
-          if (j === ny - 1 || !p.potential[index + nx]) {
-            ctx.moveTo(x, y);
-            ctx.lineTo(x + dx, y);
-          }
+        if (i === nx - 1 || !p.potential[k + 1]) {
+          ctx.moveTo(...sample(a + 1, b));
+          ctx.lineTo(...sample(a + 1, b + 1));
+        }
+        if (j === 0 || !p.potential[k - nx]) {
+          ctx.moveTo(...sample(a, b));
+          ctx.lineTo(...sample(a + 1, b));
+        }
+        if (j === ny - 1 || !p.potential[k + nx]) {
+          ctx.moveTo(...sample(a, b + 1));
+          ctx.lineTo(...sample(a + 1, b + 1));
         }
       }
-      ctx.stroke();
-    } else {
-      const project = planeProjection(w, h, 1, camera),
-        cells: {
-          points: [number, number][];
-          depth: number;
-          rho: number;
-          wall: number;
-        }[] = [];
-      const poly = (points: [number, number][]) => {
-        ctx.beginPath();
-        points.forEach(([x, y], i) =>
-          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y),
+    ctx.stroke();
+
+    if (!flat && p.density) {
+      const { x, y, scale } = densitySurface(w, h, camera, p.density);
+      const rho = p.density;
+      const palette = Array.from({ length: 256 }, (_, i) => {
+        const v = i / 255;
+        return (
+          "rgb(" +
+          Math.round(45 + v * 116) +
+          " " +
+          Math.round(42 + v * 94) +
+          " " +
+          Math.round(70 + v * 173) +
+          ")"
         );
-        ctx.closePath();
-      };
-      for (let j = 0; j < config.ny; j += 2)
-        for (let i = 0; i < config.nx; i += 4) {
-          const x = -6 + (i / config.nx) * 12,
-            y = -4 + (j / config.ny) * 8,
-            dx = (4 / config.nx) * 12,
-            dy = (2 / config.ny) * 8,
-            index = j * config.nx + i,
-            rho = p.density?.[index] ?? 0;
-          let wall = 0;
-          for (let b = 0; b < 2; b++)
-            for (let a = 0; a < 4; a++)
-              wall = Math.max(
-                wall,
-                p.potential[(j + b) * config.nx + i + a] / 600,
-              );
-          cells.push({
-            points: [
-              project(x, y),
-              project(x + dx, y),
-              project(x + dx, y + dy),
-              project(x, y + dy),
-            ],
-            depth: project(x + dx / 2, y + dy / 2)[1],
-            rho,
-            wall,
-          });
+      });
+      // Traverse from the back to the front of the projected grid.
+      const forwardX = transform[1] >= 0,
+        forwardY = transform[3] >= 0;
+      ctx.strokeStyle = "#c4b6ff44";
+      ctx.lineWidth = 0.55;
+      for (let row = 0; row < ny - 1; row++) {
+        const j = forwardY ? row : ny - 2 - row;
+        for (let col = 0; col < nx - 1; col++) {
+          const i = forwardX ? col : nx - 2 - col;
+          const a = j * nx + i,
+            b = a + 1,
+            c = b + nx,
+            d = a + nx;
+          if (Math.max(rho[a], rho[b], rho[c], rho[d]) < 0.0002) continue;
+          const v = densityBrightness((rho[a] + rho[b] + rho[c] + rho[d]) / 4);
+          ctx.beginPath();
+          ctx.moveTo(x[a], y[a]);
+          ctx.lineTo(x[b], y[b]);
+          ctx.lineTo(x[c], y[c]);
+          ctx.lineTo(x[d], y[d]);
+          ctx.closePath();
+          ctx.fillStyle = palette[Math.round(255 * v)];
+          ctx.fill();
+          if (i % 4 === 0 || j % 2 === 0) ctx.stroke();
         }
-      for (const cell of cells) {
-        poly(cell.points);
-        ctx.fillStyle = color(cell.rho, cell.wall);
-        ctx.fill();
       }
-      // Density height is linear and uses a fixed scale, independent of frame maxima.
-      const mesh = [];
-      for (let j = 0; j < config.ny - 2; j += 2)
-        for (let i = 0; i < config.nx - 4; i += 4) {
-          const points: [number, number][] = [];
-          for (const [a, b] of [
-            [0, 0],
-            [4, 0],
-            [4, 2],
-            [0, 2],
-          ]) {
-            const rho = p.density?.[(j + b) * config.nx + i + a] ?? 0;
-            points.push(
-              project(
-                -6 + ((i + a) / config.nx) * 12,
-                -4 + ((j + b) / config.ny) * 8,
-                rho * h * 0.85,
-              ),
-            );
-          }
-          mesh.push({
-            points,
-            depth: project(
-              -6 + (i / config.nx) * 12,
-              -4 + (j / config.ny) * 8,
-            )[1],
-            rho: p.density?.[j * config.nx + i] ?? 0,
-          });
-        }
-      mesh.sort((a, b) => a.depth - b.depth);
-      for (const cell of mesh) {
-        if (cell.rho < 0.0002) continue;
-        poly(cell.points);
-        ctx.fillStyle = color(cell.rho, 0);
-        ctx.fill();
-        ctx.strokeStyle = "#c4b6ff55";
-        ctx.lineWidth = 0.5;
-        ctx.stroke();
+      if (scale < 1) {
+        ctx.fillStyle = "#e1daff";
+        ctx.font = "13px sans-serif";
+        ctx.fillText(
+          "Высота × " + scale.toPrecision(2).replace(".", ","),
+          12,
+          h - 12,
+        );
       }
-      ctx.fillStyle = "#bec3d0";
-      ctx.font = "13px sans-serif";
-      for (const [label, x, y] of [
-        ["x", 5.8, -4],
-        ["y", -6, 3.7],
-      ] as const) {
-        const pt = project(x, y);
-        ctx.fillText(label, pt[0] + 8, pt[1] + 12);
-      }
+    }
+    ctx.fillStyle = "#bec3d0";
+    ctx.font = "13px sans-serif";
+    for (const [label, x, y] of [
+      ["x", 5.8, 0],
+      ["y", 0, 3.7],
+    ] as const) {
+      const pt = project(x, y);
+      ctx.fillText(
+        label,
+        Math.min(w - 12, pt[0] + (label === "x" ? 5 : 10)),
+        Math.max(14, pt[1]),
+      );
     }
   }, [p.density, p.potential, p.revision, size, camera, flat]);
   const point = (e: React.PointerEvent<HTMLCanvasElement>) => {

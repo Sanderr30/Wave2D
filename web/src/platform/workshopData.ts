@@ -1,5 +1,6 @@
 import {
   inductionAt,
+  loopPosition,
   rlAt,
   oscillatorAt,
   coherenceAt,
@@ -19,10 +20,7 @@ export function workshopReading(
 ): [string, number, string][] {
   if (id === "induction") {
     const v = p.speed * p.direction,
-      x =
-        v > 0
-          ? -1.2 + ((t * Math.abs(v)) % 3.5)
-          : 2.2 - ((t * Math.abs(v)) % 3.5),
+      x = loopPosition(t, v),
       s = inductionAt(x, v, p.b);
     return [
       ["Положение", x, "м"],
@@ -46,7 +44,12 @@ export function workshopReading(
       ["Установившаяся амплитуда", s.amplitude, "м"],
     ];
   }
-  if (id === "coherence")
+  if (id === "coherence") {
+    if (p.coherence === 0)
+      return [
+        ["Видность", 0, ""],
+        ["I / (4Iₛ)", 0.5, ""],
+      ];
     return [
       ["Видность", p.coherence, ""],
       [
@@ -55,7 +58,13 @@ export function workshopReading(
         "мм",
       ],
     ];
-  if (id === "polarizers")
+  }
+  if (id === "polarizers") {
+    if (!inserted)
+      return [
+        ["После первого", 0.5, "I₀"],
+        ["Выход", polarizerAt(p.middle, p.analyzer, false).intensity, "I₀"],
+      ];
     return [
       ["После первого", 0.5, "I₀"],
       [
@@ -65,6 +74,7 @@ export function workshopReading(
       ],
       ["Выход", polarizerAt(p.middle, p.analyzer, inserted).intensity, "I₀"],
     ];
+  }
   if (id === "superposition") {
     const s = superpositionAt(0.5, p.weight, p.phase, t * 0.12);
     return [

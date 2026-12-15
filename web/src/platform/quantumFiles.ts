@@ -1,6 +1,6 @@
 import { profileKey } from "./host";
 import { uniqueId } from "./id";
-import { config } from "../physics/doubleSlit";
+import { barrierField, config } from "../physics/doubleSlit";
 export interface WaveSettings {
   k: number;
   sigmaX: number;
@@ -20,29 +20,17 @@ export interface WaveRun {
   time: number;
 }
 export const initialWave: WaveSettings = {
-  k: 10,
-  sigmaX: 0.5,
-  sigmaY: 1.1,
+  k: config.k,
+  sigmaX: config.sigmaX,
+  sigmaY: config.sigmaY,
   absorb: true,
 };
 export const WAVE_KEY = "wave2d.quantum.v1";
 const count = config.nx * config.ny;
-export function wavePotential(preset: string, height = 600) {
-  const field = new Float32Array(count);
-  for (let j = 0; j < config.ny; j++)
-    for (let i = 0; i < config.nx; i++) {
-      const x = -6 + (i * 12) / config.nx,
-        y = -4 + (j * 8) / config.ny;
-      if (preset === "barrier" && Math.abs(x) <= 0.08)
-        field[j * config.nx + i] = height;
-      if (
-        preset === "slits" &&
-        Math.abs(x) <= 0.08 &&
-        Math.abs(Math.abs(y) - 0.75) > 0.325
-      )
-        field[j * config.nx + i] = height;
-    }
-  return field;
+export function wavePotential(preset: string, height = config.barrierHeight) {
+  if (preset === "barrier") return barrierField(0, height);
+  if (preset === "slits") return barrierField(config.slitWidth, height);
+  return new Float32Array(count);
 }
 export function parseWave(text: string): WaveRun {
   if (text.length > 8_000_000) throw new Error("Файл больше 8 МБ.");
@@ -149,15 +137,15 @@ export function waveCSV(
   settings: WaveSettings,
 ) {
   const rows = [
-    "x [a.u.],y [a.u.],density [a.u.^-2],V [a.u.],time [a.u.],k [a.u.],sigma_x [a.u.],sigma_y [a.u.],absorber,hbar,m,dx [a.u.],dy [a.u.],dt [a.u.]",
+    "x [L],y [L],density [L^-2],V [E],time [T],k [L^-1],sigma_x [L],sigma_y [L],absorber,hbar,m,dx [L],dy [L],dt [T]",
   ];
   for (let j = 0; j < config.ny; j++)
     for (let i = 0; i < config.nx; i++) {
       const k = j * config.nx + i;
       rows.push(
         [
-          -6 + (i * 12) / config.nx,
-          -4 + (j * 8) / config.ny,
+          -config.width / 2 + (i * config.width) / config.nx,
+          -config.height / 2 + (j * config.height) / config.ny,
           density[k],
           potential[k],
           time,
@@ -167,8 +155,8 @@ export function waveCSV(
           +settings.absorb,
           1,
           1,
-          12 / config.nx,
-          8 / config.ny,
+          config.width / config.nx,
+          config.height / config.ny,
           config.dt,
         ]
           .map((v) => Number(v.toPrecision(10)))

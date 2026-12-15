@@ -1,3 +1,4 @@
+import { cosPi } from "../physics/angles";
 import type { Experiment, Control, Parameters } from "./models";
 
 // CODATA units used by the controls below. The exponential in Planck's law
@@ -131,7 +132,7 @@ export const atomicExperiments: Experiment[] = [
     yUnit: "",
     controls: [control("angle", "Первая ось α", "°", 0, 360, 1, 45)],
     domain: () => [0, 360],
-    value: (beta, p) => Math.cos(rad(p.angle - beta) / 2) ** 2,
+    value: (beta, p) => cosPi((p.angle - beta) / 360) ** 2,
     presets: [
       { title: "Ось Z", values: { angle: 0 } },
       { title: "Ось X", values: { angle: 90 } },

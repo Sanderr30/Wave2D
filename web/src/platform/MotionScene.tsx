@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MathBlock } from "./MathBlock";
 export function MotionScene({
   kind,
@@ -12,6 +12,7 @@ export function MotionScene({
   const [parameter, setParameter] = useState(kind === "beats" ? 1.1 : 1),
     [angle, setAngle] = useState(0.5),
     [view, setView] = useState<"3d" | "2d">("3d");
+  const arrowId = useId();
   const drag = useRef<number | null>(null);
   useEffect(() => {
     if (!running) return;
@@ -46,10 +47,10 @@ export function MotionScene({
   }, []);
   const project = (x: number, y: number, z: number): [number, number] =>
     view === "2d"
-      ? [360 + x * 80, 190 - y * 80]
+      ? [360 + x * 64, 196 - y * 64]
       : [
-          360 + (x * Math.cos(angle) - z * Math.sin(angle)) * 70,
-          205 - y * 70 + (x * Math.sin(angle) + z * Math.cos(angle)) * 25,
+          360 + (x * Math.cos(angle) - z * Math.sin(angle)) * 60,
+          194 - y * 55 + (x * Math.sin(angle) + z * Math.cos(angle)) * 20,
         ];
   const path = (points: number[][]) =>
     points
@@ -58,13 +59,60 @@ export function MotionScene({
   const vector = (a: number[], b: number[], color: string, label?: string) => {
     const p = project(...(a as [number, number, number])),
       q = project(...(b as [number, number, number]));
+    if (Math.hypot(...b.map((v, i) => v - a[i])) < 1e-8) return null;
+    // In the xy view a z component projects to a point. Use a dot or
+    // cross instead of a zero-length arrow that appears to lie along x.
+    if (view === "2d" && Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01) {
+      const dz = b[2] - a[2];
+      if (Math.abs(dz) < 0.025) return null;
+      const r = Math.min(7, 7 * Math.sqrt(Math.abs(dz)));
+      return (
+        <g
+          transform={"translate(" + p[0] + " " + p[1] + ")"}
+          stroke={color}
+          strokeWidth="1.7"
+          fill="none"
+        >
+          <circle r={r} />
+          {dz > 0 ? (
+            <circle r={r * 0.28} stroke="none" fill={color} />
+          ) : (
+            <path
+              d={
+                "M" +
+                -r * 0.7 +
+                " " +
+                -r * 0.7 +
+                "l" +
+                r * 1.4 +
+                " " +
+                r * 1.4 +
+                " M" +
+                -r * 0.7 +
+                " " +
+                r * 0.7 +
+                "l" +
+                r * 1.4 +
+                " " +
+                -r * 1.4
+              }
+            />
+          )}
+          {label && (
+            <text x="12" y="-10" stroke="none" fill={color}>
+              {label}
+            </text>
+          )}
+        </g>
+      );
+    }
     return (
       <g>
         <path
           d={`M${p} L${q}`}
           stroke={color}
           strokeWidth="3"
-          markerEnd="url(#motion-arrow)"
+          markerEnd={"url(#" + arrowId + ")"}
         />
         {label && (
           <text x={q[0] + 8} y={q[1] - 7} fill={color}>
@@ -158,6 +206,7 @@ export function MotionScene({
         role="img"
         aria-label={caption}
         onPointerDown={(e) => {
+          if (view === "2d" || kind === "beats") return;
           drag.current = e.clientX;
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
@@ -176,7 +225,7 @@ export function MotionScene({
       >
         <defs>
           <marker
-            id="motion-arrow"
+            id={arrowId}
             viewBox="0 0 10 10"
             refX="9"
             refY="5"
@@ -266,18 +315,20 @@ export function MotionScene({
           <>
             {[0, 1].map((axis) => (
               <g key={axis}>
-                <path
-                  d={path(
-                    Array.from({ length: 151 }, (_, i) => {
-                      const x = -3 + i / 25,
-                        a = Math.cos(x * 3 - time * 2);
-                      return axis === 0 ? [x, a, 0] : [x, 0, a];
-                    }),
-                  )}
-                  fill="none"
-                  stroke={axis === 0 ? "#eb929d" : "#78cdd5"}
-                  strokeWidth="3"
-                />
+                {(axis === 0 || view === "3d") && (
+                  <path
+                    d={path(
+                      Array.from({ length: 151 }, (_, i) => {
+                        const x = -3 + i / 25,
+                          a = Math.cos(x * 3 - time * 2);
+                        return axis === 0 ? [x, a, 0] : [x, 0, a];
+                      }),
+                    )}
+                    fill="none"
+                    stroke={axis === 0 ? "#eb929d" : "#78cdd5"}
+                    strokeWidth="3"
+                  />
+                )}
                 {Array.from({ length: 25 }, (_, i) => {
                   const x = -3 + i / 4,
                     a = Math.cos(x * 3 - time * 2);
@@ -300,7 +351,7 @@ export function MotionScene({
               Bz
             </text>
             <text x="150" y="365" fill="#aaa">
-              Перетащите для поворота
+              {view === "2d" ? "⊙ к нам · ⊗ от нас" : "Перетащите для поворота"}
             </text>
           </>
         )}
@@ -347,7 +398,12 @@ export function MotionScene({
           }[kind]
         }
       />
-      <p className="motion-caption">{caption}</p>
+      <p className="motion-caption">
+        {caption}
+        {view === "2d" && (kind === "lorentz" || kind === "flux")
+          ? " Вид вдоль оси z. Точка в круге направлена к нам, крест — от нас."
+          : ""}
+      </p>
     </div>
   );
 }
