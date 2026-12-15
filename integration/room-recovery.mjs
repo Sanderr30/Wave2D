@@ -98,6 +98,9 @@ async function send(
 }
 try {
   await start();
+  const health = await fetch(upstream + "health");
+  assert.equal(health.status, 200);
+  assert.equal((await health.text()).trim(), "ok");
   const create = {
     title: "Период",
     slideId: "mass",
