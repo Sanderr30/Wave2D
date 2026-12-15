@@ -156,7 +156,25 @@ def phase_density_rgb(
     return rgb
 
 
+def draw_field(ax, sim: DoubleSlitSimulation):
+    """Keep the pixel centres on the FFT nodes in both views."""
+    # imshow expects outer edges. The right end of each FFT interval is
+    # excluded, so using (x_min, x_max) directly shifts every pixel by dx/2.
+    return ax.imshow(
+        phase_density_rgb(sim.psi, sim.wall_mask),
+        origin="lower",
+        extent=(
+            sim.x[0] - sim.dx / 2, sim.x[-1] + sim.dx / 2,
+            sim.y[0] - sim.dy / 2, sim.y[-1] + sim.dy / 2,
+        ),
+        interpolation="bilinear",
+        aspect="equal",
+    )
+
+
 class SimulationViewer:
+    PHASE_LEGEND = r"HSV value $=\min(|\psi|^2, 1)^{0.36}$   •   hue = phase"
+
     """Matplotlib animation and controls for a DoubleSlitSimulation."""
 
     def __init__(self, simulation: DoubleSlitSimulation, steps_per_frame: int = 8):
@@ -168,18 +186,7 @@ class SimulationViewer:
         self.fig, self.ax = plt.subplots(figsize=(13, 7.8), facecolor="#071019")
         self.fig.subplots_adjust(left=0.055, right=0.985, top=0.90, bottom=0.15)
         self.ax.set_facecolor("#020509")
-        self.image = self.ax.imshow(
-            phase_density_rgb(self.sim.psi, self.sim.wall_mask),
-            origin="lower",
-            extent=(
-                self.sim.config.x_min,
-                self.sim.config.x_max,
-                self.sim.config.y_min,
-                self.sim.config.y_max,
-            ),
-            interpolation="bilinear",
-            aspect="equal",
-        )
+        self.image = draw_field(self.ax, self.sim)
         self.ax.set_xlabel("x", color="#b8c7d9")
         self.ax.set_ylabel("y", color="#b8c7d9")
         self.ax.tick_params(colors="#8495a8")
@@ -205,7 +212,7 @@ class SimulationViewer:
         self.legend = self.ax.text(
             0.985,
             0.025,
-            "value = density^0.36 (0…1)   •   hue = phase",
+            self.PHASE_LEGEND,
             transform=self.ax.transAxes,
             ha="right",
             va="bottom",
@@ -221,7 +228,7 @@ class SimulationViewer:
         self.pause_button = Button(pause_ax, "Pause", color="#172534", hovercolor="#29435d")
         self.reset_button = Button(reset_ax, "Reset", color="#172534", hovercolor="#29435d")
         self.palette_button = Button(
-            palette_ax, "Probability", color="#172534", hovercolor="#29435d"
+            palette_ax, "Density", color="#172534", hovercolor="#29435d"
         )
         self.speed_slider = Slider(
             speed_ax, "speed", 1, 18, valinit=steps_per_frame, valstep=1, color="#41b6e6"
@@ -237,25 +244,38 @@ class SimulationViewer:
         self.fig.canvas.mpl_connect("key_press_event", self._on_key)
 
         self.animation = FuncAnimation(
-            self.fig, self._update, interval=32, blit=False, cache_frame_data=False
+            self.fig, self._update, init_func=self._draw, interval=32,
+            blit=False, cache_frame_data=False
         )
 
     def _toggle_pause(self, _event=None) -> None:
         self.running = not self.running
+        if self.running:
+            self.animation.resume()
+        else:
+            self.animation.pause()
         self.pause_button.label.set_text("Pause" if self.running else "Resume")
+        self._refresh()
 
     def _reset(self, _event=None) -> None:
         self.sim.reset()
+        self._refresh()
 
     def _toggle_palette(self, _event=None) -> None:
         self.probability_only = not self.probability_only
-        self.palette_button.label.set_text("Phase color" if self.probability_only else "Probability")
+        self.palette_button.label.set_text("Phase color" if self.probability_only else "Density")
 
         self.legend.set_text(
-            "color scale: probability density (0…1, nonlinear)"
+            "Probability density (0…1, nonlinear color scale)"
             if self.probability_only
-            else "value = density^0.36 (0…1)   •   hue = phase"
+            else self.PHASE_LEGEND
         )
+        self._refresh()
+
+    def _refresh(self) -> None:
+        # A stopped animation has no timer to repaint after a keyboard shortcut.
+        self._draw()
+        self.fig.canvas.draw_idle()
 
     def _set_speed(self, value: float) -> None:
         self.steps_per_frame = int(value)
@@ -271,6 +291,10 @@ class SimulationViewer:
     def _update(self, _frame):
         if self.running:
             self.sim.step(self.steps_per_frame)
+            return self._draw()
+        return self.image, self.status
+
+    def _draw(self):
         self.image.set_data(
             phase_density_rgb(
                 self.sim.psi, self.sim.wall_mask, self.probability_only
@@ -290,18 +314,12 @@ def save_snapshot(sim: DoubleSlitSimulation, path: Path, steps: int) -> None:
     """Evolve headlessly and save the top-down field to a PNG."""
     sim.step(steps)
     fig, ax = plt.subplots(figsize=(12, 8), facecolor="#071019")
-    ax.imshow(
-        phase_density_rgb(sim.psi, sim.wall_mask),
-        origin="lower",
-        extent=(
-            sim.config.x_min,
-            sim.config.x_max,
-            sim.config.y_min,
-            sim.config.y_max,
-        ),
-        interpolation="bilinear",
+    draw_field(ax, sim)
+    ax.set_title(f"Double-slit quantum wave — t = {sim.time:.4f}", color="white")
+    ax.text(
+        0.015, 0.025, SimulationViewer.PHASE_LEGEND, transform=ax.transAxes,
+        color="#dce9f7", bbox={"facecolor": "#071019", "alpha": 0.68, "edgecolor": "none"},
     )
-    ax.set_title(f"Double-slit quantum wave — t = {sim.time:.3f}", color="white")
     ax.set_xlabel("x", color="#b8c7d9")
     ax.set_ylabel("y", color="#b8c7d9")
     ax.tick_params(colors="#8495a8")
@@ -329,7 +347,7 @@ def main() -> None:
     sim = DoubleSlitSimulation()
     if args.snapshot:
         save_snapshot(sim, args.snapshot, args.steps)
-        print(f"Saved {args.snapshot} (t={sim.time:.3f}, probability={sim.norm:.5f})")
+        print(f"Saved {args.snapshot} (t={sim.time:.4f}, probability={sim.norm:.5f})")
     else:
         SimulationViewer(sim, steps_per_frame=args.steps_per_frame).show()
 

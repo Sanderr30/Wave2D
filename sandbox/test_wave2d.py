@@ -1,7 +1,8 @@
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from wave2d import DoubleSlitSimulation, SimulationConfig, phase_density_rgb
+from wave2d import DoubleSlitSimulation, SimulationConfig, SimulationViewer, phase_density_rgb
 
 
 def small_simulation() -> DoubleSlitSimulation:
@@ -83,3 +84,39 @@ def test_phase_palette_does_not_amplify_the_residual_packet():
     rgb = phase_density_rgb(psi, mask)
     faded = phase_density_rgb(0.01 * psi, mask)
     np.testing.assert_allclose(faded, rgb * (0.01 ** 2) ** 0.36)
+
+
+def test_plot_centres_and_controls_follow_the_current_complex_field():
+    sim = small_simulation()
+    viewer = SimulationViewer(sim)
+    try:
+        viewer.fig.canvas.draw()
+        assert sim.time == 0
+        x0, x1, y0, y1 = viewer.image.get_extent()
+        np.testing.assert_allclose(
+            x0 + (np.arange(sim.config.nx) + 0.5) * (x1 - x0) / sim.config.nx, sim.x
+        )
+        np.testing.assert_allclose(
+            y0 + (np.arange(sim.config.ny) + 0.5) * (y1 - y0) / sim.config.ny, sim.y
+        )
+        assert viewer.image.origin == "lower"
+        viewer.speed_slider.set_val(3)
+        viewer._update(0)
+        viewer._toggle_pause()
+        viewer._update(1)
+        assert sim.time == pytest.approx(3 * sim.config.dt)
+        assert "PAUSED" in viewer.status.get_text()
+        viewer._toggle_palette()
+        np.testing.assert_allclose(
+            viewer.image.get_array(), phase_density_rgb(sim.psi, sim.wall_mask, True)
+        )
+        viewer._reset()
+        assert sim.time == 0
+        np.testing.assert_allclose(
+            viewer.image.get_array(), phase_density_rgb(sim.initial_state, sim.wall_mask, True)
+        )
+        viewer._toggle_pause()
+        viewer._update(2)
+        assert sim.time == pytest.approx(3 * sim.config.dt)
+    finally:
+        plt.close(viewer.fig)

@@ -118,7 +118,39 @@ try {
       )
       .toBeTruthy();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    console.log("WebGL OK:", route);
+    // On software WebGL each unnecessary frame of a stationary surface
+    // can block input. Watch the real context, independently of Pixi's ticker.
+    const renders = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+      const gl = (el.getContext("webgl2") || el.getContext("webgl"))!;
+      await document.fonts.ready;
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      const clear = gl.clear;
+      let n = 0;
+      gl.clear = (mask) => {
+        n++;
+        clear.call(gl, mask);
+      };
+      try {
+        for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+        return n;
+      } finally {
+        gl.clear = clear;
+      }
+    });
+    // One late worker response may replace the initial field.
+    assert.ok(renders <= 1, route + " keeps rendering while paused");
+    const original = await canvas.screenshot();
+    if (route === "atomic/orbitals")
+      await page.locator(".atomic-select select").first().selectOption("1");
+    else if (route === "polarization/pulse")
+      await page.locator(".polar-slider input").first().press("End");
+    else await page.locator("#slit-width").fill("0");
+    await expect
+      .poll(async () => !(await canvas.screenshot()).equals(original), {
+        timeout: 10000,
+      })
+      .toBeTruthy();
+    console.log("WebGL pause and updated display OK:", route);
   }
   await page.goto(base + "#sandbox/quantum");
   await page.getByRole("button", { name: "Один шаг" }).click();

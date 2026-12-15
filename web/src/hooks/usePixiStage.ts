@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { Application } from '../graphics'
+import { Application, startScene } from '../graphics'
 import { gsap } from 'gsap'
 import { Drawing } from '../scenes/drawing'
 import { SceneRuntime } from '../scenes/SceneRuntime'
@@ -16,7 +16,8 @@ export function usePixiStage(host: RefObject<HTMLDivElement | null>, props: Stag
   const [status, setStatus] = useState<'loading' | 'ready' | 'error' | 'simulation-error'>('loading')
 
   useEffect(() => {
-    let disposed = false, ready = false
+    let disposed = false
+    let stop: (() => void) | undefined
     let drawing: Drawing | null = null
     const app = new Application()
     const runtime = new SceneRuntime({
@@ -30,39 +31,31 @@ export function usePixiStage(host: RefObject<HTMLDivElement | null>, props: Stag
     let lastSamples: number[] | null = null
     let lastObservations: number[] | null = null
     let lastField: Float32Array | null = null
-    const resize = new ResizeObserver(() => {
-      if (ready && host.current) app.renderer.resize(host.current.clientWidth, host.current.clientHeight)
-    })
-
     async function init() {
       try {
-        await app.init({ backgroundAlpha: 0, antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true, preference: 'webgl' })
+        await app.init({ backgroundAlpha: 0, antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true, preference: 'webgl', autoStart: false })
         if (disposed) { app.destroy(true); return }
         drawing = new Drawing()
         app.stage.addChild(drawing.container)
-        host.current!.appendChild(app.canvas)
-        app.canvas.setAttribute('aria-hidden', 'true')
-        app.renderer.resize(host.current!.clientWidth, host.current!.clientHeight)
-        app.ticker.maxFPS = 60
-        resize.observe(host.current!)
-        ready = true; setStatus('ready')
+        setStatus('ready')
         if (current.current.potential) runtime.setPotential(current.current.potential, current.current.editing)
         if (current.current.camera) runtime.setCamera(current.current.camera)
         if (current.current.endTime !== undefined) runtime.setEndTime(current.current.endTime)
         runtime.setSlitWidth(current.current.slitWidth)
         runtime.setScene(current.current.scene)
         runtime.toggleDensity(current.current.density)
-        app.ticker.add(ticker => {
-          if (disposed) return
+        stop = startScene(app, host.current!, (ticker, invalidated) => {
           const options = current.current
           runtime.tick(Math.min(ticker.deltaMS / 1000, 0.05), performance.now(), options.running && runtime.scene === options.scene, options.samples)
           const { width, height } = app.screen
           const state = runtime.state
           const signature = `${getLanguage()},${runtime.scene},${runtime.revision},${width},${height},${state.time},${state.progress},${state.densityMix},${state.simulationMix},${state.measurementAge}`
-          if (lastDraw !== signature || lastSamples !== state.samples || lastObservations !== state.observations || lastField !== state.field) {
+          if (invalidated || lastDraw !== signature || lastSamples !== state.samples || lastObservations !== state.observations || lastField !== state.field) {
             drawing?.draw(runtime.scene, width, height, state)
             lastDraw = signature; lastSamples = state.samples; lastObservations = state.observations; lastField = state.field
+            return true
           }
+          return false
         })
       } catch (error) {
         console.error(error)
@@ -73,8 +66,8 @@ export function usePixiStage(host: RefObject<HTMLDivElement | null>, props: Stag
     return () => {
       disposed = true; runtimeRef.current = null
       sceneTransition.current?.kill()
-      resize.disconnect(); runtime.destroy()
-      if (ready) { app.ticker.stop(); drawing?.destroy(); app.destroy(true) }
+      stop?.(); runtime.destroy()
+      if (drawing) { drawing.destroy(); app.destroy(true) }
     }
   }, [host])
 

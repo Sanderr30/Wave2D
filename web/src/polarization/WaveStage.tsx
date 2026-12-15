@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Application, Graphics } from '../graphics'
+import { Application, startScene, Graphics } from '../graphics'
 import { field, radians, pulseField, throughAnalyzer } from './physics'
 import { usePolarization, useCopy } from '../content/i18n'
 
@@ -12,25 +12,22 @@ export function WaveStage(props: WaveSettings) {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     const app = new Application()
-    let disposed = false, ready = false, time = 0, reset = -1
-    const resize = new ResizeObserver(() => { if (ready && host.current) app.renderer.resize(host.current.clientWidth, host.current.clientHeight) })
+    let stop: (() => void) | undefined
+    let disposed = false, lastDraw = '', time = 0, reset = -1
     async function start() {
       try {
-        await app.init({ backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio, 2) })
+        await app.init({ autoStart: false, backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio, 2) })
         if (disposed) { app.destroy(true); return }
         const g = new Graphics()
         app.stage.addChild(g)
-        host.current!.appendChild(app.canvas)
-        app.canvas.setAttribute('aria-hidden', 'true')
-        app.renderer.resize(host.current!.clientWidth, host.current!.clientHeight)
-        ready = true
-        resize.observe(host.current!)
-        app.ticker.maxFPS = 60
-        app.ticker.add(ticker => {
+        stop = startScene(app, host.current!, (ticker, invalidated) => {
           const p = current.current
           if (p.reset !== reset) { time = 0; reset = p.reset }
           if (p.running) time += Math.min(ticker.deltaMS / 1000, .05)
           const w = app.screen.width, h = app.screen.height
+          const signature = [time, p.scene, p.duration, p.angle, p.phase, p.ratio].join(',')
+          if (!invalidated && signature === lastDraw) return false
+          lastDraw = signature
           const scale = Math.min(w / 1050, h / 390)
           const length = w * .65, startX = w * .06, cy = h * .53, amplitude = 82 * scale
           const project = (z: number, x: number, y: number): [number, number] => [startX + z * length + x * amplitude * .5, cy - z * 35 * scale - y * amplitude + x * amplitude * .28]
@@ -95,11 +92,12 @@ export function WaveStage(props: WaveSettings) {
             line([cx, ey], [cx + x * r, ey - y * r], 0x70dfc9, 1, 2)
             g.circle(cx + x * r, ey - y * r, 4).fill(0xa6f5e1)
           }
+          return true
         })
       } catch (error) { console.error(error); if (!disposed) setFailed(true) }
     }
     void start()
-    return () => { disposed = true; resize.disconnect(); if (ready) { app.ticker.stop(); app.destroy(true, { children: true }) } }
+    return () => { disposed = true; if (stop) { stop(); app.destroy(true, { children: true }) } }
   }, [])
   return <div className="polar-wave" ref={host} role="img" aria-label={copy.scenes[props.scene].accessible}>{failed && <p role="alert">{en.error}</p>}<span className="wave-axis-label">{copy.propagation}</span>{props.scene !== 0 && <span className="wave-end-label">{copy.endOn}</span>}</div>
 }

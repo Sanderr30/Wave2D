@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Application, Graphics, Text } from '../graphics'
+import { Application, startScene, Graphics, Text } from '../graphics'
 import { useAtomic, useCopy } from '../content/i18n'
 import { orbitalCloud, tetrahedron } from './physics'
 import type { Vector3 } from './physics'
@@ -16,23 +16,20 @@ export function AtomicCanvas({ state }: { state: AtomicState }) {
   useEffect(() => { camera.current = { yaw: .5, elevation: .3 } }, [state.reset])
   useEffect(() => {
     const app = new Application()
-    let disposed = false, ready = false, lastDraw = ''
-    const resize = new ResizeObserver(() => { if (ready && host.current) app.renderer.resize(host.current.clientWidth, host.current.clientHeight) })
+    let stop: (() => void) | undefined
+    let disposed = false, lastDraw = ''
     async function start() {
       try {
-        await app.init({ backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio, 2) })
+        await app.init({ autoStart: false, backgroundAlpha: 0, antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio, 2) })
         if (disposed) { app.destroy(true); return }
         const g = new Graphics()
         const labels = Array.from({ length: 5 }, (_, i) => new Text({ text: i === 0 ? 'C' : 'H', style: { fontFamily: 'IBM Plex Sans Variable, sans-serif', fontSize: 15, fill: 0xf4f4f4 } }))
         app.stage.addChild(g, ...labels)
-        host.current!.appendChild(app.canvas); app.canvas.setAttribute('aria-hidden', 'true')
-        app.renderer.resize(host.current!.clientWidth, host.current!.clientHeight)
-        resize.observe(host.current!); ready = true; app.ticker.maxFPS = 60
-        app.ticker.add(() => {
+        stop = startScene(app, host.current!, (_ticker, invalidated) => {
           const s = current.current, w = app.screen.width, h = app.screen.height
           const { yaw, elevation } = camera.current
           const signature = `${w},${h},${s.scene},${s.time},${s.qn.n},${s.qn.l},${s.qn.m},${yaw},${elevation},${s.lobes}`
-          if (signature === lastDraw) return
+          if (!invalidated && signature === lastDraw) return false
           lastDraw = signature
           const scale = s.scene === 5 ? Math.min(w * .35, h * .43) / (s.qn.n ** 2 * 3.5) : Math.min(w * .36, h * .43) / (s.scene === 9 ? 3.4 : 2.4)
           const project = ([x, y, z]: Vector3): [number, number] => {
@@ -46,7 +43,7 @@ export function AtomicCanvas({ state }: { state: AtomicState }) {
             for (const v of [[extent, 0, 0], [0, extent, 0], [0, 0, extent]] as Vector3[]) line(v.map(x => -x) as Vector3, v, 0xa8a8a8, .12)
             for (const point of points.current) g.circle(...project(point), Math.min(1.65, Math.max(.9, w / 750))).fill({ color: 0x93b5d0, alpha: .32 })
             g.circle(w / 2, h / 2, 2).fill(0xc4b18b)
-            return
+            return true
           }
           const lobe = (axis: Vector3, origin: Vector3, size: number, color: number, alpha: number) => {
             if (alpha <= .001) return
@@ -97,11 +94,12 @@ export function AtomicCanvas({ state }: { state: AtomicState }) {
             g.circle(w / 2, h / 2, 17).fill(0x262626).stroke({ color: 0xc4b18b, width: 1.5 })
             labels[0].visible = true; labels[0].position.set(w / 2 - 5, h / 2 - 10)
           }
+          return true
         })
       } catch (error) { console.error(error); if (!disposed) setFailed(true) }
     }
     void start()
-    return () => { disposed = true; resize.disconnect(); if (ready) { app.ticker.stop(); app.destroy(true, { children: true }) } }
+    return () => { disposed = true; if (stop) { stop(); app.destroy(true, { children: true }) } }
   }, [])
   const end = (element: HTMLDivElement, pointerId: number) => { drag.current = null; if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId) }
   return <div className="atomic-canvas" ref={host} role="img" aria-label={copy.scenes[state.scene].accessible} onPointerDown={event => { if (event.button !== 0) return; drag.current = [event.clientX, event.clientY]; event.currentTarget.setPointerCapture(event.pointerId) }} onPointerMove={event => { if (!drag.current) return; camera.current.yaw += (event.clientX - drag.current[0]) * .008; camera.current.elevation = Math.max(-1.2, Math.min(1.2, camera.current.elevation + (event.clientY - drag.current[1]) * .008)); drag.current = [event.clientX, event.clientY] }} onPointerUp={event => end(event.currentTarget, event.pointerId)} onPointerCancel={event => end(event.currentTarget, event.pointerId)} onLostPointerCapture={() => { drag.current = null }}>

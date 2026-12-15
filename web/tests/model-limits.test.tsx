@@ -10,6 +10,7 @@ import {
   readings,
   sanitizeParameters,
   transmission,
+  type Control,
   type Parameters,
 } from "../src/platform/models";
 import { peakProfile } from "../src/platform/Plot";
@@ -25,7 +26,42 @@ function near(actual: number, reference: number, tolerance = 1e-10) {
 }
 const model = (id: string) => experimentById(id)!;
 
-test("all combinations of control endpoints give ordered finite samples, units and readings within physical bounds", () => {
+// Include all corners, every tick on each slider, and reproducible interior
+// combinations. Construct values the way a range input exposes decimal steps.
+function* controlSettings() {
+  let seed = 20261215;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const ticks = (c: Control) => Math.round((c.max - c.min) / c.step);
+  const at = (c: Control, i: number) =>
+    Number((c.min + i * c.step).toFixed(10));
+  for (const e of experiments) {
+    for (let mask = 0; mask < 2 ** e.controls.length; mask++)
+      yield [
+        e,
+        Object.fromEntries(
+          e.controls.map((c, i) => [c.key, (mask >> i) & 1 ? c.max : c.min]),
+        ),
+      ] as const;
+    for (const c of e.controls)
+      for (let i = 0; i <= ticks(c); i++)
+        yield [e, { ...defaults(e), [c.key]: at(c, i) }] as const;
+    for (let run = 0; run < 100; run++)
+      yield [
+        e,
+        Object.fromEntries(
+          e.controls.map((c) => [
+            c.key,
+            at(c, Math.round(random() * ticks(c))),
+          ]),
+        ),
+      ] as const;
+  }
+}
+
+test("control sweeps give finite, ordered curves with physical bounds and normalizations", () => {
   const probabilities = new Set([
     "qubit",
     "bell",
@@ -51,14 +87,9 @@ test("all combinations of control endpoints give ordered finite samples, units a
     "solenoid",
     "compton",
   ]);
-  for (const e of experiments) {
-    for (let mask = 0; mask < 2 ** e.controls.length; mask++) {
-      const p = sanitizeParameters(
-        e,
-        Object.fromEntries(
-          e.controls.map((c, i) => [c.key, (mask >> i) & 1 ? c.max : c.min]),
-        ),
-      );
+  for (const [e, settings] of controlSettings()) {
+    try {
+      const p = sanitizeParameters(e, settings);
       const data = sampleExperiment(e, p);
       const [a, b] = e.domain(p);
       near(data[0][0], a);
@@ -88,6 +119,33 @@ test("all combinations of control endpoints give ordered finite samples, units a
         assert.ok(data.every(([n, E]) => Number.isInteger(n) && E < 0));
       if (e.id === "diffraction" || e.id === "interference")
         near(data[(data.length - 1) / 2][0], 0);
+      if (e.id === "diffraction") near(data[(data.length - 1) / 2][1], 1);
+      if (e.id === "standing") {
+        near(data[0][1], 0);
+        near(data.at(-1)![1], 0);
+      }
+      if (["wave", "em-wave", "oscillator"].includes(e.id))
+        assert.ok(data.every(([, y]) => Math.abs(y) <= p.amplitude + 1e-12));
+      if (
+        [
+          "coherent-oscillator",
+          "quantum-oscillator",
+          "box",
+          "gaussian",
+        ].includes(e.id)
+      ) {
+        let area = 0;
+        for (let i = 1; i < data.length; i++) {
+          const [x0, y0] = data[i - 1],
+            [x, y] = data[i];
+          area += ((x - x0) * (y0 + y)) / 2;
+        }
+        // A fast or broad free packet can lie partly outside the fixed frame.
+        if (e.id === "gaussian") assert.ok(area > 0 && area <= 1 + 1e-12);
+        else near(area, 1, 1e-7);
+      }
+    } catch (cause) {
+      throw new Error(e.id + " " + JSON.stringify(settings), { cause });
     }
   }
 });
