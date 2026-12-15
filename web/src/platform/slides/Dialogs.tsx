@@ -1,5 +1,7 @@
+import { AccountContext } from "../HostTools";
+import { Feedback } from "../Notices";
 import { InlineMath } from "../MarkdownWithMath";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
 import { Canvas } from "./Canvas";
 import { matchTerms } from "../course";
 import { experiments } from "../models";
@@ -107,15 +109,22 @@ export function Library({
 
 export function Templates({
   select,
+  test,
   close,
-}: Close & { select: (kind: Slide["kind"]) => void }) {
+}: Close & { test?: boolean; select: (kind: Slide["kind"]) => void }) {
   return (
     <Modal title="Новый слайд" close={close}>
       <div className="template-picker">
         {(Object.keys(templateName) as Slide["kind"][]).map((k) => (
           <button key={k} onClick={() => select(k)}>
             <Thumb slide={{ ...blankSlide(k), title: "" }} />
-            <span>{k === "question" ? "Вопрос с QR" : templateName[k]}</span>
+            <span>
+              {k === "question"
+                ? test
+                  ? "Вопрос"
+                  : "Вопрос с QR"
+                : templateName[k]}
+            </span>
           </button>
         ))}
       </div>
@@ -152,26 +161,21 @@ export function Stamp({
 
 export function Collections({
   currentId,
-  credential,
   close,
   open,
   remote,
   example,
   create,
   exportDeck,
-  connect,
-  logout,
 }: Close & {
   currentId: string;
-  credential: string;
   open: (d: Draft) => void;
   remote: (m: Meta) => Promise<void>;
   example: () => void;
   create: (type: "lecture" | "test") => void;
   exportDeck: () => void;
-  connect: () => void;
-  logout: () => void;
 }) {
+  const { serverEnabled, legacyArchive } = useContext(AccountContext);
   const [data, reload] = useState(localList);
   const [deleting, confirmDelete] = useState<Draft>();
   const [message, setMessage] = useState("");
@@ -202,9 +206,9 @@ export function Collections({
   }
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!credential) return;
+    if (!serverEnabled) return;
     let live = true;
-    slidesAPI<Meta[]>("editor", credential)
+    slidesAPI<Meta[]>("editor")
       .then((list) => {
         if (live) setMenu(list);
       })
@@ -214,7 +218,7 @@ export function Collections({
     return () => {
       live = false;
     };
-  }, [credential]);
+  }, [serverEnabled]);
   const [legacy] = useState(() => {
     try {
       return sessionStorage.getItem("wave2d.teacher.draft.v1");
@@ -276,6 +280,18 @@ export function Collections({
         <button className="studio-link" onClick={example}>
           Открыть пример
         </button>
+        {legacyArchive && (
+          <button
+            className="studio-link"
+            onClick={() =>
+              void slidesAPI("editor-legacy")
+                .then((data) => upload(JSON.stringify(data)))
+                .catch((e) => setMessage(e.message))
+            }
+          >
+            Импортировать архив с сервера
+          </button>
+        )}
         {legacy && (
           <button className="studio-link" onClick={() => void upload(legacy)}>
             Импортировать старый черновик
@@ -291,7 +307,7 @@ export function Collections({
         onChange={(event) => search(event.target.value)}
       />
       {(message || data.warning) && (
-        <p role="alert">{message || data.warning}</p>
+        <Feedback message={message || data.warning} />
       )}
       {deleting && (
         <Modal
@@ -363,57 +379,45 @@ export function Collections({
             <p>{query ? "Ничего не найдено" : "Черновиков пока нет"}</p>
           )}
         </section>
-        <section>
-          <div className="studio-list-header">
-            <h3>На сервере</h3>
-            {credential && (
-              <button className="studio-link" onClick={logout}>
-                Выйти с сервера
-              </button>
-            )}
-          </div>
-          {!credential ? (
-            <button className="studio-btn" onClick={connect}>
-              <Icon name="lock" />
-              Войти с ключом
-            </button>
-          ) : (
-            <>
-              {server?.map((v) => (
-                <button
-                  key={v.id}
-                  className="studio-item"
-                  disabled={v.damaged && !v.revision}
-                  onClick={() =>
-                    void remote(v).catch((e) => setMessage(e.message))
+        {serverEnabled && (
+          <section>
+            <div className="studio-list-header">
+              <h3>На сервере</h3>
+            </div>
+            {server?.map((v) => (
+              <button
+                key={v.id}
+                className="studio-item"
+                disabled={v.damaged && !v.revision}
+                onClick={() =>
+                  void remote(v).catch((e) => setMessage(e.message))
+                }
+              >
+                <Icon name="folder" />
+                <Stamp
+                  title={v.title}
+                  time={v.updated}
+                  meta={
+                    v.damaged
+                      ? v.revision
+                        ? "Ошибка чтения · Открыть копию версии " + v.revision
+                        : "Нет читаемых версий. Нужна резервная копия."
+                      : (v.kind === "test" ? "Тест · " : "Лекция · ") +
+                        (v.published === v.revision
+                          ? "Опубликовано"
+                          : v.published
+                            ? "Есть изменения"
+                            : "Черновик")
                   }
-                >
-                  <Icon name="folder" />
-                  <Stamp
-                    title={v.title}
-                    time={v.updated}
-                    meta={
-                      v.damaged
-                        ? v.revision
-                          ? "Ошибка чтения · Открыть копию версии " + v.revision
-                          : "Нет читаемых версий. Нужна резервная копия."
-                        : (v.kind === "test" ? "Тест · " : "Лекция · ") +
-                          "Версия " +
-                          v.revision +
-                          (v.published
-                            ? " · Опубликована " + v.published
-                            : " · Черновик")
-                    }
-                  />
-                </button>
-              ))}
-              {!server && !message && <p role="status">Загрузка…</p>}
-              {server && !server.length && (
-                <p>{query ? "Ничего не найдено" : "Материалов пока нет"}</p>
-              )}
-            </>
-          )}
-        </section>
+                />
+              </button>
+            ))}
+            {!server && !message && <p role="status">Загрузка…</p>}
+            {server && !server.length && (
+              <p>{query ? "Ничего не найдено" : "Материалов пока нет"}</p>
+            )}
+          </section>
+        )}
       </div>
     </Modal>
   );
@@ -421,13 +425,11 @@ export function Collections({
 
 export function RevisionDelete({
   path,
-  credential,
   head,
   revision,
   removed,
 }: {
   path: string;
-  credential: string;
   head: { revision: number; published: number };
   revision: number;
   removed: () => void;
@@ -447,12 +449,7 @@ export function RevisionDelete({
     wait(true);
     warn("");
     try {
-      await slidesAPI(
-        path + "/" + revision,
-        credential,
-        { base: head.revision },
-        "DELETE",
-      );
+      await slidesAPI(path + "/" + revision, { base: head.revision }, "DELETE");
       removed();
     } catch (e) {
       // If the server removed the file and only the reply was lost, verify
@@ -460,7 +457,6 @@ export function RevisionDelete({
       try {
         const history = await slidesAPI<{ revision: number }[]>(
           path + "/history",
-          credential,
         );
         if (!history.some((v) => v.revision === revision)) {
           removed();
@@ -483,7 +479,7 @@ export function RevisionDelete({
       {confirm && (
         <Modal title={"Удалить версию " + revision + "?"} close={close}>
           <p>Восстановить её из истории уже не получится.</p>
-          {error && <p role="alert">{error}</p>}
+          <Feedback message={error} />
           <div className="studio-doc-tools">
             <button className="studio-btn" disabled={busy} onClick={close}>
               Отмена
@@ -503,7 +499,6 @@ export function RevisionDelete({
 }
 export function History({
   id,
-  credential,
   restore,
   copy,
   close,
@@ -511,7 +506,6 @@ export function History({
 }: Close & {
   id: string;
   initial?: number;
-  credential: string;
   restore: (n: number) => Promise<void>;
   copy: (deck: Deck) => void;
 }) {
@@ -523,7 +517,7 @@ export function History({
   const [busy, wait] = useState(false);
   useEffect(() => {
     let live = true;
-    slidesAPI<Meta[]>("editor/" + id + "/history", credential)
+    slidesAPI<Meta[]>("editor/" + id + "/history")
       .then((list) => {
         if (live) {
           set(list);
@@ -537,13 +531,13 @@ export function History({
     return () => {
       live = false;
     };
-  }, [id, credential]);
+  }, [id]);
   useEffect(() => {
     if (!revision) return;
     let live = true;
     view(undefined);
     warn("");
-    slidesAPI<Version>("editor/" + id + "/" + revision, credential)
+    slidesAPI<Version>("editor/" + id + "/" + revision)
       .then((v) => {
         if (live) {
           view(v);
@@ -556,7 +550,7 @@ export function History({
     return () => {
       live = false;
     };
-  }, [id, credential, revision]);
+  }, [id, revision]);
   const active = version?.revision === revision ? version : undefined;
   const slide = active?.deck.slides[index];
   return (
@@ -575,13 +569,20 @@ export function History({
               className="studio-item"
               disabled={busy}
               aria-pressed={revision === v.revision}
+              data-revision={v.revision}
               onClick={() => pick(v.revision)}
             >
               <Stamp
                 title={
-                  "Версия " +
-                  v.revision +
-                  (v.revision === items[0].published ? " · опубликована" : "")
+                  v.revision === items[0].published
+                    ? "Опубликовано"
+                    : v.mode === "auto"
+                      ? "Автосохранение"
+                      : v.mode === "publish"
+                        ? "Ранняя публикация"
+                        : v.mode === "unpublish"
+                          ? "Снято с публикации"
+                          : "Сохранено"
                 }
                 time={v.updated}
                 meta={v.title}
@@ -667,7 +668,6 @@ export function History({
                   <RevisionDelete
                     key={active.revision}
                     path={"editor/" + id}
-                    credential={credential}
                     head={items[0]}
                     revision={active.revision}
                     removed={() => {
@@ -686,70 +686,6 @@ export function History({
           )}
         </div>
       </div>
-    </Modal>
-  );
-}
-export function Access({
-  close,
-  enter,
-}: Close & { enter: (key: string) => void }) {
-  const [value, setValue] = useState("");
-  const [error, warn] = useState("");
-  const [busy, wait] = useState(false);
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  const connect = async () => {
-    wait(true);
-    warn("");
-    const key = value.trim();
-    try {
-      await slidesAPI<Meta[]>("editor", key);
-      if (active.current) enter(key);
-    } catch (e) {
-      warn((e as Error).message);
-    } finally {
-      wait(false);
-    }
-  };
-  return (
-    <Modal title="Вход для преподавателя" close={close}>
-      <form
-        className="access-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void connect();
-        }}
-      >
-        <label>
-          Ключ преподавателя
-          <input
-            className="studio-input"
-            type="password"
-            autoComplete="off"
-            autoFocus
-            required
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </label>
-        <details>
-          <summary>Где взять ключ?</summary>
-          <p>
-            Ключ выдаёт администратор сайта. При первом запуске сервера он
-            сохраняется в файле <code>/lectures/editor.key</code> контейнера
-            classroom.
-          </p>
-        </details>
-        {error && <p role="alert">{error}</p>}
-        <button className="studio-btn primary" disabled={!value.trim() || busy}>
-          Продолжить
-        </button>
-      </form>
     </Modal>
   );
 }

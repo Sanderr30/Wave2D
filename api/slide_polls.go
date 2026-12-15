@@ -48,7 +48,7 @@ func (s *slideStore) startLocalPoll(w http.ResponseWriter, r *http.Request) (any
 	return s.openPoll(r, in.pollRequest, "", 0, deck{Title: in.Title, Slides: in.Slides})
 }
 
-func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string) (any, error) {
+func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string, published bool) (any, error) {
 	var in struct {
 		Revision int `json:"revision"`
 		pollRequest
@@ -57,10 +57,19 @@ func (s *slideStore) startPoll(w http.ResponseWriter, r *http.Request, id string
 		return nil, err
 	}
 	s.mu.RLock()
-	v, err := s.read(id, 0)
+	var v deckVersion
+	var err error
+	if published {
+		v, err = s.public(id)
+	} else {
+		v, err = s.read(id, 0)
+	}
 	s.mu.RUnlock()
 	if err != nil {
 		return nil, err
+	}
+	if v.Deck.Kind == "test" {
+		return nil, apiError{400, "Добавьте вопрос для аудитории в лекцию."}
 	}
 	if v.Revision != in.Revision {
 		return nil, apiError{409, "Лекция изменилась. Откройте свежую версию."}
@@ -101,89 +110,4 @@ func (s *slideStore) openPoll(r *http.Request, in pollRequest, id string, revisi
 	now := c.now()
 	c.expire(now)
 	return c.create(command{identity: c.identityFor(r), ModelID: "lecture", QuestionID: in.SlideID, Parameters: map[string]json.RawMessage{}, RequestID: &in.RequestID}, c.peer(r), now, p)
-}
-
-// Public practice and classroom tallies are intentionally separate.
-type studentAnswer struct {
-	SlideID string `json:"slideId"`
-	Choice  *int   `json:"choice"`
-}
-type practiceResult struct {
-	SlideID     string `json:"slideId"`
-	IsCorrect   bool   `json:"isCorrect"`
-	Answer      int    `json:"answer"`
-	Explanation string `json:"explanation"`
-}
-
-func (s *slideStore) check(w http.ResponseWriter, r *http.Request, id string) (any, error) {
-	var in struct {
-		Revision int `json:"revision"`
-		studentAnswer
-	}
-	if err := slideBody(w, r, &in); err != nil {
-		return nil, err
-	}
-	out, err := s.grade(id, in.Revision, []studentAnswer{in.studentAnswer}, false)
-	if err != nil {
-		return nil, err
-	}
-	return out[0], nil
-}
-func (s *slideStore) attempt(w http.ResponseWriter, r *http.Request, id string) (any, error) {
-	var in struct {
-		Revision int             `json:"revision"`
-		Answers  []studentAnswer `json:"answers"`
-	}
-	if err := slideBody(w, r, &in); err != nil {
-		return nil, err
-	}
-	return s.grade(id, in.Revision, in.Answers, true)
-}
-func (s *slideStore) grade(id string, rev int, answers []studentAnswer, all bool) ([]practiceResult, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	v, err := s.public(id)
-	if err != nil {
-		return nil, err
-	}
-	if rev != v.Revision {
-		return nil, apiError{409, "Лекция обновлена. Перезагрузите страницу."}
-	}
-	if !all && v.Deck.Feedback == "end" {
-		return nil, apiError{409, "Разбор откроется после завершения теста."}
-	}
-	items := map[string]slide{}
-	for _, p := range v.Deck.Slides {
-		if p.Kind == "question" {
-			items[p.ID] = p
-		}
-	}
-	if len(answers) == 0 || all && len(answers) != len(items) {
-		return nil, apiError{400, "Ответьте на все вопросы."}
-	}
-	c := s.classroom
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.expire(c.now())
-	out := make([]practiceResult, 0, len(answers))
-	for _, a := range answers {
-		p, ok := items[a.SlideID]
-		if !ok {
-			if !all {
-				return nil, apiError{404, "Вопрос не найден."}
-			}
-			return nil, apiError{400, "Проверьте список вопросов."}
-		}
-		delete(items, a.SlideID)
-		if a.Choice == nil || *a.Choice < 0 || *a.Choice >= len(p.Options) || p.Correct == nil {
-			return nil, apiError{400, "Выберите один вариант."}
-		}
-		for _, room := range c.rooms {
-			if room.poll != nil && !room.revealed && room.poll.id == id && room.questionID == p.ID {
-				return nil, apiError{409, "Идёт голосование. Дождитесь разбора."}
-			}
-		}
-		out = append(out, practiceResult{SlideID: p.ID, IsCorrect: *a.Choice == *p.Correct, Answer: *p.Correct, Explanation: p.Explanation})
-	}
-	return out, nil
 }

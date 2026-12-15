@@ -1,0 +1,5 @@
+# Optional second port for phones on a trusted network. Combine with compose.local.yaml.
+services:
+  wave2d:
+    ports:
+      - "${WAVE2D_BIND:-0.0.0.0}:${WAVE2D_LAN_PORT:-8081}:80"

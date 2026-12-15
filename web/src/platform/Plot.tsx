@@ -148,8 +148,16 @@ export function Plot({
       >
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#a59aff" stopOpacity=".23" />
-            <stop offset="1" stopColor="#a59aff" stopOpacity="0" />
+            <stop
+              offset="0"
+              stopColor="var(--plot-main, #ff729c)"
+              stopOpacity=".23"
+            />
+            <stop
+              offset="1"
+              stopColor="var(--plot-main, #ff729c)"
+              stopOpacity="0"
+            />
           </linearGradient>
         </defs>
         {[0, 1, 2, 3, 4].map((i) => {
@@ -224,21 +232,27 @@ export function Plot({
         <path
           d={curve}
           fill="none"
-          stroke="#aaa0ff"
+          stroke="var(--plot-main, #ff729c)"
           strokeWidth="2.5"
           strokeLinejoin="round"
           strokeDasharray={e.id === "spectrum" ? "4 5" : undefined}
         />
         {e.id === "spectrum" &&
           data.map(([a, b]) => (
-            <circle key={a} cx={x(a)} cy={y(b)} r="5" fill="#aaa0ff" />
+            <circle
+              key={a}
+              cx={x(a)}
+              cy={y(b)}
+              r="5"
+              fill="var(--plot-main, #ff729c)"
+            />
           ))}
         {comparison && (
           <path
             data-series="saved"
             d={savedCurve}
             fill="none"
-            stroke="#69ceb1"
+            stroke="var(--plot-comparison, #a8cd77)"
             strokeWidth="2"
             strokeDasharray="5 5"
           />
@@ -250,16 +264,25 @@ export function Plot({
               x2={x(selected[0])}
               y1="35"
               y2="280"
-              stroke="#b4afcc"
-              opacity=".4"
+              stroke="#ff6726"
+              opacity=".86"
+              strokeDasharray="3 4"
+            />
+            <line
+              x1={left}
+              x2={right}
+              y1={y(selected[1])}
+              y2={y(selected[1])}
+              stroke="#ffa443"
+              opacity=".65"
               strokeDasharray="3 4"
             />
             <circle
               cx={x(selected[0])}
               cy={y(selected[1])}
               r="5"
-              fill="#e6e2ff"
-              stroke="#8f7cf8"
+              fill="#ffeada"
+              stroke="#ff5b1d"
               strokeWidth="3"
             />
           </g>
@@ -360,23 +383,23 @@ export function MiniScene({
           cy="85"
           rx="33"
           ry="64"
-          fill="#aaa0ff0c"
-          stroke="#aaa0ff"
+          fill="#ff729c0c"
+          stroke="#ff729c"
         />
         <ellipse
           cx="350"
           cy="85"
           rx="33"
           ry="64"
-          fill="#69ceb10c"
-          stroke="#69ceb1"
+          fill="#a8cd770c"
+          stroke="#a8cd77"
         />
         <line
           x1="150"
           y1="33"
           x2="150"
           y2="137"
-          stroke="#aaa0ff"
+          stroke="#ff729c"
           strokeWidth="3"
           opacity={p.degree}
         />
@@ -396,13 +419,13 @@ export function MiniScene({
           y1={85 + 52 * Math.cos((point[0] * Math.PI) / 180)}
           x2={350 + 24 * Math.sin((point[0] * Math.PI) / 180)}
           y2={85 - 52 * Math.cos((point[0] * Math.PI) / 180)}
-          stroke="#69ceb1"
+          stroke="#a8cd77"
           strokeWidth="3"
         />
         <path d="M183 85 H315" stroke="#b5aaff" strokeWidth="6" />
         <path
           d="M385 85 H460"
-          stroke="#69ceb1"
+          stroke="#a8cd77"
           strokeWidth="6"
           opacity={point[1]}
         />
@@ -423,7 +446,7 @@ export function MiniScene({
         role="img"
         aria-label="Пружинный осциллятор"
       >
-        <path d="M260 12V92" stroke="#69ceb1" strokeDasharray="4 4" />
+        <path d="M260 12V92" stroke="#a8cd77" strokeDasharray="4 4" />
         <text x="260" y="110" textAnchor="middle">
           0
         </text>
@@ -493,7 +516,7 @@ function OpticalStrip({ data, label }: { data: Point[]; label: string }) {
             <stop
               key={i}
               offset={i / (peaks.length - 1)}
-              stopColor="#aaa0ff"
+              stopColor="var(--plot-main, #ff729c)"
               stopOpacity={Math.sqrt(v)}
             />
           ))}

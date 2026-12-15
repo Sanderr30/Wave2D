@@ -41,6 +41,8 @@ for (const [id, correct] of Object.entries(answers)) {
       Object.keys(answers).length,
     );
     await page.locator('a[href="#practice/' + id + '"]').click();
+    await expect(page.getByRole("radiogroup")).toHaveCount(0);
+    await page.getByRole("button", { name: "Начать тест" }).click();
     const groups = page.getByRole("radiogroup");
     const submit = page.getByRole("button", { name: "Проверить ответы" });
     const status = page.locator(".test-results h1");
@@ -49,7 +51,7 @@ for (const [id, correct] of Object.entries(answers)) {
     const finish = page.getByRole("button", { name: "Завершить тест" });
     await expect(
       page.getByRole("combobox", { name: "Когда показывать разбор" }),
-    ).toHaveValue("end");
+    ).toHaveCount(0);
     await expect(finish).toHaveCount(0);
     for (const [i, value] of correct.entries()) {
       if (i) await next.click();

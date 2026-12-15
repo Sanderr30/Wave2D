@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { Feedback } from "./Notices";
+import { AccountContext } from "./HostTools";
+import { useContext, type ReactNode } from "react";
 import { sourceFigures } from "./sourceRefinements";
 import { SourceFigure } from "./SourceFigure";
 import { course } from "./course";
@@ -23,11 +25,9 @@ import { slideLabel } from "./slides/SlidePicker";
 function PlanTests({
   courseId,
   lecture,
-  version,
 }: {
   courseId?: string;
   lecture: string;
-  version?: Version;
 }) {
   const { program, error } = useProgram(courseId);
   const needsDecks = program?.items
@@ -38,29 +38,18 @@ function PlanTests({
   );
   const library = new Map(catalog(decks ?? []).map((r) => [itemKey(r), r]));
   const tests = lectureTests(program, lecture, library);
-  if (version?.questions && version.deck.kind !== "test") {
-    tests.push({
-      kind: "deck",
-      id: version.id,
-      title: "Вопросы из лекции",
-      count: version.questions,
-      description: "",
-      available: true,
-    });
-  }
   const failed = (needsDecks && deckError) || (error && !program);
-  if (!tests.length && !failed) return null;
+  if (!tests.length)
+    return failed ? (
+      <Feedback message="Не удалось загрузить тесты курса." />
+    ) : null;
   return (
     <section className="plan-tests">
       <h2>{tests.length === 1 ? "Тест к лекции" : "Тесты к лекции"}</h2>
       {tests.length > 0 && (
         <MaterialList items={tests} tests from={courseId} lecture={lecture} />
       )}
-      {failed && (
-        <p className="catalog-warning" role="status">
-          Не удалось загрузить тесты курса.
-        </p>
-      )}
+      {failed && <Feedback message="Не удалось загрузить тесты курса." />}
     </section>
   );
 }
@@ -74,7 +63,6 @@ function Plan({
   actions,
   courseId,
   lecture,
-  version,
   number,
 }: {
   title: string;
@@ -85,7 +73,6 @@ function Plan({
   actions?: ReactNode;
   courseId?: string;
   lecture: string;
-  version?: Version;
   number?: number;
 }) {
   return (
@@ -123,7 +110,7 @@ function Plan({
             ))}
           </ol>
         </section>
-        <PlanTests courseId={courseId} lecture={lecture} version={version} />
+        <PlanTests courseId={courseId} lecture={lecture} />
       </div>
       {actions && <div className="plan-actions">{actions}</div>}
     </article>
@@ -143,6 +130,7 @@ export function LecturePlan({
   const lesson = course.find((s) => s.id === id);
   const key = atomic ? "atomic-" + id : String(id);
   const deck = builtInDeck(key);
+  const { canPresent } = useContext(AccountContext);
   if (!source || !lesson || !deck) return <Missing />;
   const from = fromCourse();
   const context = from ? "?course=" + from : "";
@@ -150,27 +138,17 @@ export function LecturePlan({
     <Plan
       title={deck.title}
       number={!from || from === atomicId || from === generalId ? id : undefined}
-      total={deck.slides.length}
+      total={
+        deck.slides.filter(
+          (s) => canPresent || !s.visual?.includes("/audience/"),
+        ).length
+      }
       start={"#show/" + key + "/0" + context}
       courseId={from ?? (atomic ? atomicId : generalId)}
       lecture={"lecture/" + key}
       description={atomic ? undefined : lesson.summary}
       outline={atomic ? source.outline : lesson.sections.map((s) => s.title)}
-      actions={
-        atomic ? undefined : (
-          <>
-            <a
-              href={
-                "#lecture/" + id + "?read=1" + (from ? "&course=" + from : "")
-              }
-            >
-              <Mark name="book" />
-              Конспект
-            </a>
-            {actions}
-          </>
-        )
-      }
+      actions={actions}
     />
   );
 }
@@ -183,8 +161,9 @@ function Missing() {
   );
 }
 export function PublishedPlan({ id }: { id: string }) {
+  const { canPresent } = useContext(AccountContext);
   const { data: v, error } = usePublic<Version>(
-    validId.test(id) ? "public/" + id : undefined,
+    validId.test(id) ? (canPresent ? "present/" : "public/") + id : undefined,
   );
   if (error || !validId.test(id)) return <Missing />;
   if (!v) return <p role="status">Загрузка лекции…</p>;
@@ -200,7 +179,6 @@ export function PublishedPlan({ id }: { id: string }) {
       start={"#deck/" + id + (from ? "?course=" + from : "")}
       courseId={from}
       lecture={"deck/" + id}
-      version={v}
     />
   );
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { investigations } from "../src/platform/investigations";
+import { investigations } from "../private/investigations";
 import { workshops, workshopDefaults } from "../src/platform/workshops";
 import { workshopReading } from "../src/platform/workshopData";
 

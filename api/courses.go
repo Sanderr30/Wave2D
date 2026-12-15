@@ -20,7 +20,8 @@ type courseItem struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
 	// Keys of test items in this program, in the order chosen for this lecture.
-	Tests []string `json:"tests,omitempty"`
+	Tests  []string `json:"tests,omitempty"`
+	Hidden bool     `json:"hidden,omitempty"`
 }
 
 func (item courseItem) key() string { return item.Kind + "/" + item.ID }
@@ -61,7 +62,8 @@ type courseData struct {
 	Items []courseItem `json:"items"`
 }
 type courseVersion struct {
-	ID string `json:"id"`
+	Unchanged bool   `json:"unchanged,omitempty"`
+	ID        string `json:"id"`
 	courseData
 	Revision  int    `json:"revision"`
 	Published int    `json:"published"`
@@ -106,9 +108,9 @@ func (s *slideStore) courseVersion(id string, n int) (courseVersion, error) {
 	return v, nil
 }
 
-func (s *slideStore) courseView(id string, private bool) (courseVersion, error) {
+func (s *slideStore) publishedCourse(id string) (courseVersion, error) {
 	v, err := s.courseVersion(id, 0)
-	if err != nil || private {
+	if err != nil {
 		return v, err
 	}
 	if v.Published == 0 {
@@ -123,12 +125,26 @@ func (s *slideStore) courseView(id string, private bool) (courseVersion, error) 
 			return courseVersion{}, invalidRevision
 		}
 	}
+	return v, nil
+}
+
+func (s *slideStore) courseView(id string, private bool) (courseVersion, error) {
+	if private {
+		return s.courseVersion(id, 0)
+	}
+	v, err := s.publishedCourse(id)
+	if err != nil {
+		return courseVersion{}, err
+	}
 	v.Mutation = ""
 	v.Digest = ""
 	// Revoking an individual publication must also remove it from all courses.
 	visible := make([]courseItem, 0, len(v.Items))
 	roles := make(map[string]string, len(v.Items))
 	for _, item := range v.Items {
+		if item.Hidden {
+			continue
+		}
 		var d deckVersion
 		if item.Kind == "deck" {
 			d, err = s.public(item.ID)
@@ -194,7 +210,7 @@ func (s *slideStore) saveCourse(id string, in courseChange) (courseVersion, erro
 		}
 		var d deckVersion
 		if it.Kind == "deck" {
-			if in.Mode == "publish" {
+			if in.Mode == "publish" && !it.Hidden {
 				d, err = s.public(it.ID)
 				if err != nil {
 					return current, apiError{400, "Сначала опубликуйте все материалы курса."}
@@ -211,6 +227,12 @@ func (s *slideStore) saveCourse(id string, in courseChange) (courseVersion, erro
 		if len(it.Tests) > len(in.Items) || len(it.Tests) != len(it.linkedTests(roles)) {
 			return current, apiError{400, "К лекции можно прикрепить только тесты из этого курса, каждый по одному разу."}
 		}
+	}
+	if redundantSnapshot(current.Revision, current.Published, "", in.Mode, current.courseData, in.courseData) {
+		current.Unchanged = true
+		current.Mutation = in.Mutation
+		current.Digest = ""
+		return current, nil
 	}
 	n := current.Revision + 1
 	pub := current.Published

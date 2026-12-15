@@ -1,8 +1,9 @@
+import { slidesAPI } from "./storage";
 import { atomicDeck } from "./atomicDeck";
 import { syllabus } from "../syllabus";
 import { course } from "../course";
 import { teachingSteps, type TeachingStep } from "../teaching";
-import { quizzes, type QuizSet } from "../quizData";
+import { quizzes, type QuizSet } from "../assessment";
 import { defaults, experimentById } from "../models";
 import type { Deck, Slide } from "./deck";
 
@@ -88,7 +89,7 @@ export const templates = [
     id: "practice/" + q.id,
     title: q.title,
     category: "Тесты",
-    count: q.questions.length,
-    create: () => quizDeck(q),
+    count: q.count,
+    create: () => slidesAPI<Deck>("practice/" + q.id + "/template"),
   })),
 ];

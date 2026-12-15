@@ -1,3 +1,4 @@
+import { Feedback } from "../Notices";
 import { useState } from "react";
 import { matchTerms } from "../course";
 import { questionCount } from "./CourseArt";
@@ -76,7 +77,22 @@ export function LectureTestsDialog({
                       ? "В курсе"
                       : checked
                         ? "Добавится в курс"
-                        : "Из библиотеки"}
+                        : r.kind === "practice"
+                          ? "Встроенный тест"
+                          : "Из библиотеки"}
+                    {r.kind === "deck" && r.updated && (
+                      <time dateTime={new Date(r.updated).toISOString()}>
+                        {" "}
+                        ·{" "}
+                        {new Date(r.updated).toLocaleString("ru-RU", {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          second: "2-digit",
+                        })}
+                      </time>
+                    )}
                     {!r.available && " · Черновик"}
                   </small>
                 </span>
@@ -86,9 +102,13 @@ export function LectureTestsDialog({
           {!rows.length && <p role="status">Тесты не найдены</p>}
         </div>
         {size > 100 ? (
-          <p className="slide-error" role="alert">
-            В курсе может быть до 100 материалов. Уберите ещё {size - 100}.
-          </p>
+          <Feedback
+            message={
+              "В курсе может быть до 100 материалов. Уберите ещё " +
+              (size - 100) +
+              "."
+            }
+          />
         ) : (
           detached && <p role="status">Отвязанные тесты останутся в курсе.</p>
         )}

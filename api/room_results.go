@@ -1,39 +1,10 @@
 package main
 
 import (
-	"crypto/sha256"
 	"crypto/subtle"
-	"net/http"
-	"regexp"
 )
 
 const maxRounds = 200
-
-var isuNumber = regexp.MustCompile(`^[0-9]{5,10}$`)
-
-type identity struct {
-	isu      string
-	lecturer bool
-}
-
-// Only the site's authenticated gateway may assert a role or an ISU number.
-// An untrusted poll creator must never be able to solicit verified identities.
-func (s *classroom) identityFor(r *http.Request) identity {
-	if s.identityKey == "" {
-		return identity{}
-	}
-	got := sha256.Sum256([]byte(r.Header.Get("X-Wave2D-Identity-Key")))
-	want := sha256.Sum256([]byte(s.identityKey))
-	if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
-		return identity{}
-	}
-	isu := r.Header.Get("X-Wave2D-ISU")
-	if !isuNumber.MatchString(isu) {
-		return identity{}
-	}
-	role := r.Header.Get("X-Wave2D-Role")
-	return identity{isu, role == "teacher" || role == "admin"}
-}
 
 type participant struct {
 	Token  string
@@ -50,13 +21,13 @@ func (p participant) joinKey() string {
 }
 
 func (r *room) matchesIdentity(token string, id identity) bool {
-	if r.owner == "" || token == "" {
+	if token == "" {
 		return true
 	}
 	if subtle.ConstantTimeCompare([]byte(token), []byte(r.teacherToken)) == 1 {
 		return id.lecturer && r.owner == id.isu
 	}
-	if _, ok := r.participants[token]; ok {
+	if _, ok := r.participants[token]; ok && r.owner != "" {
 		return id.isu != "" && r.joinKeys["isu:"+id.isu] == token
 	}
 	return true // Unrecognized tokens have no more privileges than an observer.

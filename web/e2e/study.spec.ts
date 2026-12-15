@@ -1,22 +1,29 @@
 import { expect, test } from "@playwright/test";
 
-test("courses expose all lectures and consistent plans, even via older bookmarks",async({page})=>{
-  for(const [program,title] of [["program","Атомная физика"],["topics","Общая физика"]]){
+test("courses expose all lectures and consistent plans, even via older bookmarks", async ({
+  page,
+}) => {
+  for (const [program, title] of [
+    ["program", "Атомная физика"],
+    ["topics", "Общая физика"],
+  ]) {
     await page.goto("/#presentations");
-    await page.locator(".course-tile").filter({hasText:title}).click();
-    await expect(page).toHaveURL(new RegExp("#"+program+"$"));
-    await expect(page.getByRole("heading",{level:1})).toHaveText(title);
-    const lectures=page.locator(".course-materials .lectures");
+    await page.locator(".course-tile").filter({ hasText: title }).click();
+    await expect(page).toHaveURL(new RegExp("#" + program + "$"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    const lectures = page.locator(".course-materials .lectures");
     await expect(lectures).toHaveCount(16);
     await expect(lectures.last()).toBeVisible();
     await lectures.nth(1).click();
-    await expect(page.getByRole("heading",{name:"План лекции"})).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "План лекции" }),
+    ).toBeVisible();
     await expect(page.locator(".lecture-plan .primary")).toHaveCount(1);
-    await page.getByRole("link",{name:"Запустить"}).click();
+    await page.getByRole("link", { name: "Запустить" }).click();
     await expect(page.locator(".slide-paper")).toBeVisible();
-    await page.getByRole("button",{name:"К плану"}).click();
-    await page.getByRole("link",{name:"К программе"}).click();
-    await expect(page).toHaveURL(new RegExp("#"+program+"$"));
+    await page.getByRole("button", { name: "К плану" }).click();
+    await page.getByRole("link", { name: "К программе" }).click();
+    await expect(page).toHaveURL(new RegExp("#" + program + "$"));
   }
 });
 
@@ -24,8 +31,14 @@ test("graph overlays a saved run and identifies overlap and parameter difference
   page,
 }) => {
   await page.goto("/#lab");
-  await expect(page.getByRole("link",{name:"Интерактивные опыты"})).toHaveAttribute("href","#sandbox?view=interactive");
-  await expect(page.getByRole("navigation",{name:"Вид опытов"}).getByRole("link",{name:"Все"})).toHaveAttribute("href","#sandbox");
+  await expect(
+    page.getByRole("link", { name: "Интерактивные опыты" }),
+  ).toHaveAttribute("href", "#sandbox?view=interactive");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Вид опытов" })
+      .getByRole("link", { name: "Все" }),
+  ).toHaveAttribute("href", "#sandbox");
   await page.goto("/#lab/malus");
   const select = page.getByRole("combobox", { name: "Сравнить с запуском" });
   await expect(select).toHaveCount(0);
@@ -51,13 +64,33 @@ test("reference opens a right drawer and Escape restores the trigger", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1240, height: 760 });
-  await page.route("**/api/study/status",route=>route.fulfill({json:{available:true,searchAvailable:true}}));
-  await page.route("**/api/study/search",route=>route.fulfill({json:{results:[{href:"#lecture/12",title:"Поляризация",label:"Тема 12",text:"Интенсивность поляризованного света"}]}}));
+  await page.route("**/api/study/status", (route) =>
+    route.fulfill({ json: { available: true, searchAvailable: true } }),
+  );
+  await page.route("**/api/study/search", (route) =>
+    route.fulfill({
+      json: {
+        results: [
+          {
+            href: "#lecture/12",
+            title: "Поляризация",
+            label: "Тема 12",
+            text: "Интенсивность поляризованного света",
+          },
+        ],
+      },
+    }),
+  );
   await page.goto("/#reference");
-  await page.getByRole("button",{name:"По смыслу с ИИ"}).click();
-  await page.getByRole("textbox",{name:"Поиск по материалам курса"}).fill("От чего зависит поляризация?");
-  await page.getByRole("button",{name:"Найти по смыслу"}).click();
-  const trigger = page.getByRole("button", { name: "Обсудить с ИИ", exact: true });
+  await page.getByRole("button", { name: "ИИ-поиск" }).click();
+  await page
+    .getByRole("textbox", { name: "Поиск по материалам курса" })
+    .fill("От чего зависит поляризация?");
+  await page.getByRole("button", { name: "Найти по смыслу" }).click();
+  const trigger = page.getByRole("button", {
+    name: "Обсудить с ИИ",
+    exact: true,
+  });
   await trigger.click();
   const drawer = page.getByRole("dialog", { name: "ИИ-помощник" });
   await expect(drawer).toBeVisible();
@@ -102,10 +135,14 @@ test("AI search opens the matching lesson section and shows lecture outlines", a
   });
   await page.goto("/");
   await page.keyboard.press("Control+k");
-  const search = page.getByRole("textbox", { name: "Поиск по материалам курса" });
+  const search = page.getByRole("textbox", {
+    name: "Поиск по материалам курса",
+  });
   await search.fill("Где частица проходит сквозь преграду?");
-  await page.getByRole("button", { name: "По смыслу с ИИ" }).click();
-  await expect(page.getByRole("button", { name: "Найти по смыслу" })).toBeEnabled();
+  await page.getByRole("button", { name: "ИИ-поиск" }).click();
+  await expect(
+    page.getByRole("button", { name: "Найти по смыслу" }),
+  ).toBeEnabled();
   await search.press("Enter");
   await expect(
     page.getByRole("link", { name: "Потенциальная яма и барьер" }),
@@ -113,10 +150,14 @@ test("AI search opens the matching lesson section and shows lecture outlines", a
   const section = page.locator(".reference-list article").filter({
     has: page.getByRole("link", { name: "Прохождение через конечный барьер" }),
   });
-  await expect(section.locator(".markdown-with-math strong")).toHaveText("Прохождение");
+  await expect(section.locator(".markdown-with-math strong")).toHaveText(
+    "Прохождение",
+  );
   await expect(section.locator(".markdown-with-math .katex")).toHaveCount(1);
   await expect(section.locator(".formula .katex")).toHaveCount(1);
-  await expect(page.getByRole("listitem").filter({ hasText: "Квантовое туннелирование" })).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Квантовое туннелирование" }),
+  ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     360,
   );
@@ -176,14 +217,14 @@ test("keyword search remains usable when AI search fails", async ({ page }) => {
     .fill("Классические точки поворота");
   const match = page.getByRole("link", { name: "Классические точки поворота" });
   await expect(match).toBeVisible();
-  await page.getByRole("button",{name:"По смыслу с ИИ"}).click();
+  await page.getByRole("button", { name: "ИИ-поиск" }).click();
   await expect(match).toHaveCount(0);
   await page.getByRole("button", { name: "Найти по смыслу" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Модель сейчас не ответила.",
   );
   await expect(match).toHaveCount(0);
-  await page.getByRole("button",{name:"По словам"}).click();
+  await page.getByRole("button", { name: "По словам" }).click();
   await expect(match).toBeVisible();
 });
 
@@ -203,7 +244,9 @@ test("quantum file actions and assistant are usable on a phone", async ({
   const download = page.waitForEvent("download");
   await toolbar.getByRole("button", { name: "Скачать плотность CSV" }).click();
   expect((await download).suggestedFilename()).toBe("wave2d-density.csv");
-  await toolbar.getByRole("button", { name: "ИИ-помощник", exact: true }).click();
+  await toolbar
+    .getByRole("button", { name: "ИИ-помощник", exact: true })
+    .click();
   await expect(page.getByRole("dialog", { name: "ИИ-помощник" })).toContainText(
     "Двумерный волновой пакет",
   );
@@ -259,15 +302,16 @@ test("generated practice grades and explains an answer and returns to the course
   await page.goto("/#practice/polarizers");
   await page.getByRole("button", { name: "Сгенерировать вариант" }).click();
   await expect(page.getByText(/ИИ-вариант/)).toBeVisible();
-  for(let i=0;i<3;i++){
-    if(i)await page.getByRole("button",{name:"Далее"}).click();
-    await page.getByRole("radio",{name:"Второй",exact:true}).check();
+  for (let i = 0; i < 3; i++) {
+    if (i) await page.getByRole("button", { name: "Далее" }).click();
+    await page.getByRole("radio", { name: "Второй", exact: true }).check();
   }
   await page.getByRole("button", { name: "Завершить тест" }).click();
   await page.getByRole("button", { name: "Проверить ответы" }).click();
   await expect(page.getByText("Верно 3 из 3")).toBeVisible();
   await expect(page.getByText("Разбор: Интенсивность")).toBeVisible();
   await page.getByRole("button", { name: "Вопросы из курса" }).click();
+  await page.getByRole("button", { name: "Начать тест" }).click();
   await expect(page.locator('input[name="predict"]').first()).toBeVisible();
 });
 
@@ -284,8 +328,10 @@ test("upstream error leaves the current practice answers available", async ({
     }),
   );
   await page.goto("/#practice/polarizers");
+  await page.getByRole("button", { name: "Начать тест" }).click();
   const choice = page.locator('input[name="predict"][value="0"]');
   await choice.check();
+  await page.getByRole("button", { name: "Действия с тестом" }).click();
   await page.getByRole("button", { name: "Сгенерировать вариант" }).click();
   await expect(page.getByRole("alert")).toHaveText(
     "Модель сейчас не ответила.",

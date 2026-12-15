@@ -1,3 +1,4 @@
+import { notify, Feedback } from "./Notices";
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import {
   searchLectures,
@@ -9,7 +10,7 @@ import { course, matchTerms, searchCourse } from "./course";
 import { syllabus } from "./syllabus";
 import { experiments, experimentById } from "./models";
 import { workshops } from "./workshops";
-import { quizzes } from "./quizData";
+import { quizzes } from "./assessment";
 import { AssistantPanel } from "./AssistantPanel";
 import { referenceContext } from "./assistantContext";
 import { MarkdownWithMath } from "./MarkdownWithMath";
@@ -123,7 +124,6 @@ function Discovery({
 function useMaterials(query: string) {
   const { data: decks } = usePublic<Meta[]>("public");
   const { data: courses } = usePublic<Course[]>("courses");
-  if (!query.trim()) return [];
   const match = matchTerms(query);
   const programs = allCourses(courses);
   const owners = new Map<string, string | undefined>();
@@ -135,69 +135,78 @@ function useMaterials(query: string) {
     }
   }
   const visibleTest = (key: string) =>
-    owners.has(key) || hostConfig().menuTests === true;
-  return [
-    ...programs.map((c) => ({
-      href: courseHref(c.id),
-      title: c.title,
-      label: "Курс",
-      icon: "book",
-    })),
-    ...syllabus.map((l) => ({
-      href: "#materials/" + l.id,
-      title: l.title,
-      label: "Атомная физика · Лекция " + l.id,
-      icon: "play",
-    })),
-    ...course.map((l) => ({
-      href: "#lecture/" + l.id,
-      title: l.title,
-      label: "Общая физика · Лекция " + l.id,
-      icon: "play",
-    })),
-    ...(decks ?? [])
-      .filter(
-        (d) => !d.damaged && (d.kind !== "test" || visibleTest("deck/" + d.id)),
-      )
-      .map((d) => ({
-        href: itemHref(
-          { kind: "deck", id: d.id, format: d.kind },
-          owners.get("deck/" + d.id),
-        ),
-        title: d.title,
-        label: d.kind === "test" ? "Тест" : "Лекция",
-        icon: d.kind === "test" ? "check" : "play",
-      })),
-    ...quizzes
-      .filter((q) => visibleTest("practice/" + q.id))
-      .map((q) => ({
-        href: itemHref(
-          { kind: "practice", id: q.id },
-          owners.get("practice/" + q.id),
-        ),
-        title: q.title,
-        label: "Тест",
-        icon: "check",
-      })),
-    ...experiments.map((e) => ({
-      href: "#lab/" + e.id,
-      title: e.title,
-      label: "Опыт · " + e.category,
-      icon: "lab",
-    })),
-    ...workshops.map((e) => ({
-      href: "#sandbox/" + e.id,
-      title: e.title,
-      label: "Опыт · " + e.category,
-      icon: "lab",
-    })),
-    {
-      href: "#sandbox/quantum",
-      title: "Волновой пакет",
-      label: "Опыт · Квантовая физика",
-      icon: "lab",
-    },
-  ].filter((item) => match(item.title + " " + item.label));
+    owners.has(key) ||
+    (key.startsWith("deck/") && hostConfig().menuTests === true);
+  const items = !query.trim()
+    ? []
+    : [
+        ...programs.map((c) => ({
+          href: courseHref(c.id),
+          title: c.title,
+          label: "Курс",
+          icon: "book",
+        })),
+        ...syllabus
+          .filter((l) => owners.has("lecture/atomic-" + l.id))
+          .map((l) => ({
+            href: "#materials/" + l.id,
+            title: l.title,
+            label: "Атомная физика · Лекция " + l.id,
+            icon: "play",
+          })),
+        ...course
+          .filter((l) => owners.has("lecture/" + l.id))
+          .map((l) => ({
+            href: "#lecture/" + l.id,
+            title: l.title,
+            label: "Общая физика · Лекция " + l.id,
+            icon: "play",
+          })),
+        ...(decks ?? [])
+          .filter(
+            (d) =>
+              !d.damaged && (d.kind !== "test" || visibleTest("deck/" + d.id)),
+          )
+          .map((d) => ({
+            href: itemHref(
+              { kind: "deck", id: d.id, format: d.kind },
+              owners.get("deck/" + d.id),
+            ),
+            title: d.title,
+            label: d.kind === "test" ? "Тест" : "Лекция",
+            icon: d.kind === "test" ? "check" : "play",
+          })),
+        ...quizzes
+          .filter((q) => visibleTest("practice/" + q.id))
+          .map((q) => ({
+            href: itemHref(
+              { kind: "practice", id: q.id },
+              owners.get("practice/" + q.id),
+            ),
+            title: q.title,
+            label: "Тест",
+            icon: "check",
+          })),
+        ...experiments.map((e) => ({
+          href: "#lab/" + e.id,
+          title: e.title,
+          label: "Опыт · " + e.category,
+          icon: "lab",
+        })),
+        ...workshops.map((e) => ({
+          href: "#sandbox/" + e.id,
+          title: e.title,
+          label: "Опыт · " + e.category,
+          icon: "lab",
+        })),
+        {
+          href: "#sandbox/quantum",
+          title: "Волновой пакет",
+          label: "Опыт · Квантовая физика",
+          icon: "lab",
+        },
+      ].filter((item) => match(item.title + " " + item.label));
+  return { items, owners };
 }
 type ReferenceSearch =
   | { status: "idle" | "pending" }
@@ -229,7 +238,7 @@ export function Reference() {
   const hostAssistant =
     !!hostConfig().assistant && !!(window.wave2dHost || hostConfig().apiBase);
   const [semantic, mode] = useState(false);
-  const materials = useMaterials(semantic ? "" : query);
+  const { items: materials, owners } = useMaterials(semantic ? "" : query);
   const remember = () => {
     const clean = query.trim();
     if (semantic || !clean) return;
@@ -244,17 +253,26 @@ export function Reference() {
   };
   const aiResults = search.status === "success";
   const results: (LectureSearchResult & { experiment?: string })[] = aiResults
-    ? search.results
+    ? search.results.filter((r) =>
+        owners.has(
+          r.href
+            .split("?")[0]
+            .replace(/^#materials\//, "lecture/atomic-")
+            .replace(/^#/, ""),
+        ),
+      )
     : semantic || !query.trim()
       ? []
-      : searchCourse(query).map(({ lesson, section, index }) => ({
-          href: `#lecture/${lesson.id}?section=${index}`,
-          title: section.title,
-          label: `${lesson.group} · ${lesson.id}. ${lesson.title}`,
-          text: section.text,
-          formula: section.formula,
-          experiment: lesson.experiment,
-        }));
+      : searchCourse(query)
+          .filter(({ lesson }) => owners.has("lecture/" + lesson.id))
+          .map(({ lesson, section, index }) => ({
+            href: `#lecture/${lesson.id}?section=${index}`,
+            title: section.title,
+            label: `${lesson.group} · ${lesson.id}. ${lesson.title}`,
+            text: section.text,
+            formula: section.formula,
+            experiment: lesson.experiment,
+          }));
 
   useEffect(() => {
     input.current?.focus();
@@ -310,30 +328,35 @@ export function Reference() {
     <div className="reference-page">
       <div className="reference-heading">
         <h1>Поиск</h1>
-        {available && (
-          <div
-            className="catalog-switch"
-            role="group"
-            aria-label="Режим поиска"
-          >
-            {[false, true].map((ai) => (
-              <button
-                type="button"
-                key={String(ai)}
-                aria-pressed={semantic === ai}
-                onClick={() => {
-                  if (semantic !== ai) {
-                    mode(ai);
-                    editQuery(query, ai);
-                  }
-                  input.current?.focus();
-                }}
-              >
-                {ai ? "По смыслу с ИИ" : "По словам"}
-              </button>
-            ))}
-          </div>
-        )}
+        <div
+          className="catalog-switch search-methods"
+          role="group"
+          aria-label="Режим поиска"
+        >
+          {[false, true].map((ai) => (
+            <button
+              type="button"
+              key={String(ai)}
+              aria-pressed={semantic === ai}
+              aria-disabled={ai && !available}
+              title={ai && !available ? "ИИ-поиск не подключён" : undefined}
+              onClick={() => {
+                if (ai && !available) {
+                  notify("ИИ-поиск не подключён", "info");
+                  return;
+                }
+                if (semantic !== ai) {
+                  mode(ai);
+                  editQuery(query, ai);
+                }
+                input.current?.focus();
+              }}
+            >
+              <Mark name={ai ? "ai" : "search"} />
+              {ai ? "ИИ-поиск" : "По словам"}
+            </button>
+          ))}
+        </div>
       </div>
       <form
         className={"reference-search-form" + (semantic ? "" : " lexical")}
@@ -377,11 +400,7 @@ export function Reference() {
           </button>
         )}
       </form>
-      {search.status === "error" && (
-        <p className="results-count assistant-error" role="alert">
-          {search.message}
-        </p>
-      )}
+      {search.status === "error" && <Feedback message={search.message} />}
       {!query.trim() && (
         <Discovery
           semantic={semantic}
@@ -404,8 +423,7 @@ export function Reference() {
             ? "Найдено материалов — " + (results.length + materials.length)
             : ""}
       </p>
-      {((semantic && assistant && aiResults) ||
-        (hostAssistant && query.trim() && !available)) && (
+      {semantic && (assistant || hostAssistant) && aiResults && (
         <AssistantPanel
           label="Обсудить с ИИ"
           getContext={(question) => referenceContext(question, query)}

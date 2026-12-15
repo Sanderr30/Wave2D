@@ -1,3 +1,4 @@
+import { exampleDeck } from "../private/example";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -6,12 +7,7 @@ import {
   lectureDeck,
   visuals,
 } from "../src/platform/slides/templates";
-import {
-  readDeck,
-  problem,
-  exampleDeck,
-  importDecks,
-} from "../src/platform/slides/deck";
+import { readDeck, problem, importDecks } from "../src/platform/slides/deck";
 import {
   arrange,
   fittedLayout,
@@ -36,13 +32,20 @@ import {
   localCourses,
   volatileCourse,
 } from "../src/platform/slides/courses";
-import { quizzes } from "../src/platform/quizData";
+import { quizzes } from "../private/quizData";
 import { course } from "../src/platform/course";
 import { teachingSteps } from "../src/platform/teaching";
 
 import { syllabus } from "../src/platform/syllabus";
 
-test("each of the 32 lecture and 8 test templates exports an independent, complete deck", () => {
+test("each of the 32 lecture and 8 test templates exports an independent, complete deck", async (ctx) => {
+  const mock = ctx.mock.method(globalThis, "fetch", async (url: string) => {
+    const q = quizzes.find((q) =>
+      url.endsWith("/practice/" + q.id + "/template"),
+    );
+    assert.ok(q);
+    return Response.json(quizDeck(q));
+  });
   assert.equal(
     templates.length,
     course.length + syllabus.length + quizzes.length,
@@ -54,7 +57,7 @@ test("each of the 32 lecture and 8 test templates exports an independent, comple
   );
   let count = 0;
   for (const t of templates) {
-    const deck = t.create();
+    const deck = await t.create();
     assert.equal(deck.slides.length, t.count);
     count += t.count;
     const raw = JSON.stringify({ version: 1, deck });
@@ -66,9 +69,10 @@ test("each of the 32 lecture and 8 test templates exports an independent, comple
     if (q) q.options![0] = "Другой ответ";
     const e = deck.slides.find((s) => s.parameters);
     if (e) e.parameters![Object.keys(e.parameters!)[0]] = 999999;
-    assert.equal(JSON.stringify({ version: 1, deck: t.create() }), raw);
+    assert.equal(JSON.stringify({ version: 1, deck: await t.create() }), raw);
   }
   assert.equal(count, 433);
+  assert.equal(mock.mock.callCount(), 16);
 });
 test("visual and interactive steps keep their original sequence and identities", () => {
   for (const lesson of course) {

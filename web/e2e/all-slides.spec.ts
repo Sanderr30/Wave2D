@@ -1,3 +1,5 @@
+import { localRole } from "../tests/localRole";
+test.beforeEach(async ({ page }) => localRole(page, "teacher"));
 import { test, expect } from "@playwright/test";
 import { templates, visuals } from "../src/platform/slides/templates";
 import { atomicRu } from "../src/content/atomic-ru";

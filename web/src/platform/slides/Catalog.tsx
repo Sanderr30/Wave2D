@@ -1,10 +1,12 @@
-import { TeacherMaterials } from "../TeacherMaterials";
+import { Feedback } from "../Notices";
+import { useContext, useState } from "react";
+import { AccountContext } from "../HostTools";
+import { CourseSettings } from "./CourseSettings";
 import { Mark } from "../Mark";
 import { MaterialList } from "./MaterialList";
 import { type Meta, validId } from "./deck";
 import {
   allCourses,
-  atomicId,
   catalog,
   courseHref,
   itemKey,
@@ -62,8 +64,14 @@ export function Courses({
   completed?: number[];
   tab?: string | null;
 }) {
-  const { data: list, error } = usePublic<Course[]>("courses");
-  const { data: decks, error: deckError } = usePublic<Meta[]>("public");
+  const { canEdit } = useContext(AccountContext);
+  const [edit, select] = useState("");
+  const [refresh, load] = useState(0);
+  const { data: list, error } = usePublic<Course[]>("courses", refresh);
+  const { data: decks, error: deckError } = usePublic<Meta[]>(
+    "public",
+    refresh,
+  );
   const courses = allCourses(list);
   const library = catalog(decks ?? []);
   const map = new Map(library.map((r) => [itemKey(r), r]));
@@ -73,15 +81,29 @@ export function Courses({
     (r) =>
       r.kind === "deck" && r.format !== "test" && !attached.has(itemKey(r)),
   );
+  if (canEdit && id && edit === id && validId.test(id))
+    return (
+      <CourseSettings
+        id={id}
+        initial={tab}
+        close={(section) => {
+          select("");
+          load((v) => v + 1);
+          if (section) location.hash = courseHref(id, section);
+        }}
+      />
+    );
   if (!id)
     return (
       <>
         <header className="catalog-heading">
           <h1>Курсы</h1>
-          <a className="text-button course-edit-link" href="#manage">
-            <Mark name="edit" />
-            Управление курсами
-          </a>
+          {canEdit && (
+            <a className="text-button course-edit-link" href="#manage">
+              <Mark name="edit" />
+              Управление курсами
+            </a>
+          )}
         </header>
         <div className="course-tiles">
           {courses.map((row) => (
@@ -95,9 +117,7 @@ export function Courses({
           </section>
         )}
         {(error || deckError) && (
-          <p className="catalog-warning" role="status">
-            Не удалось загрузить часть материалов с сервера.
-          </p>
+          <Feedback message="Не удалось загрузить часть материалов с сервера." />
         )}
       </>
     );
@@ -121,6 +141,7 @@ export function Courses({
     <CoursePage
       key={id}
       course={current}
+      edit={canEdit ? () => select(id) : undefined}
       items={items}
       completed={completed}
       tab={tab}
@@ -133,6 +154,7 @@ export function Courses({
 }
 function CoursePage({
   course,
+  edit,
   items,
   completed,
   tab,
@@ -140,6 +162,7 @@ function CoursePage({
   error,
 }: {
   course: Course;
+  edit?: () => void;
   items: Resource[];
   completed?: number[];
   tab?: string | null;
@@ -163,6 +186,16 @@ function CoursePage({
       </div>
       <header className="catalog-heading">
         <h1>{course.title}</h1>
+        {edit && (
+          <button
+            className="button course-edit-link"
+            type="button"
+            onClick={edit}
+          >
+            <Mark name="edit" />
+            Редактировать курс
+          </button>
+        )}
       </header>
       {!loading && available.length > 1 && (
         <nav aria-label="Материалы курса" className="course-tabs">
@@ -183,16 +216,9 @@ function CoursePage({
       ) : (
         <MaterialList items={filtered} completed={completed} from={course.id} />
       )}
-      {error && (
-        <p className="catalog-warning" role="status">
-          Некоторые материалы не загрузились.
-        </p>
-      )}
+      {error && <Feedback message="Некоторые материалы не загрузились." />}
       {!loading && !selected && !error && (
         <p>В курсе пока нет доступных материалов.</p>
-      )}
-      {!loading && course.id === atomicId && selected === "lectures" && (
-        <TeacherMaterials page="program" />
       )}
     </div>
   );

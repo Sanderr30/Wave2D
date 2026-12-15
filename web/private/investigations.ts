@@ -1,5 +1,5 @@
-import { quizzes, type QuizQuestion } from "./quizData";
-import type { WorkshopId } from "./workshops";
+import { type QuizQuestion } from "./quizData";
+import type { WorkshopId } from "../src/platform/workshops";
 
 export type Investigation = QuizQuestion & {
   knob: string;
@@ -160,11 +160,8 @@ export const investigations: Record<WorkshopId, Investigation[]> = {
   ],
 };
 
-// Keep the public API compatible with rooms created by older clients.
-export const classroomQuizzes = quizzes.map((quiz) => ({
-  ...quiz,
-  questions: [
-    ...(investigations[quiz.id as WorkshopId] ?? []),
-    ...quiz.questions,
-  ],
-}));
+// Existing rooms carry their own immutable question snapshot. New rooms
+// can only draw from the live activities, never from self-assessment.
+export const classroomQuizzes = Object.entries(investigations).map(
+  ([id, questions]) => ({ id, questions }),
+);

@@ -21,13 +21,20 @@ func env(key, fallback string) string {
 	return fallback
 }
 
-// Never put the editor key or unpublished revisions under the static site.
+// Never put private questions or unpublished revisions under the static site.
 func checkPrivateStore(webDir, slideDir string) error {
 	if webDir == "" || slideDir == "" {
 		return nil
 	}
 	if err := os.MkdirAll(slideDir, 0700); err != nil {
 		return err
+	}
+	return checkPrivatePath(webDir, slideDir)
+}
+
+func checkPrivatePath(webDir, private string) error {
+	if webDir == "" || private == "" {
+		return nil
 	}
 	resolve := func(path string) (string, error) {
 		absolute, err := filepath.Abs(path)
@@ -40,7 +47,7 @@ func checkPrivateStore(webDir, slideDir string) error {
 	if err != nil {
 		return err
 	}
-	slides, err := resolve(slideDir)
+	slides, err := resolve(private)
 	if err != nil {
 		return err
 	}
@@ -49,7 +56,7 @@ func checkPrivateStore(webDir, slideDir string) error {
 		return err
 	}
 	if rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return errors.New("WAVE2D_SLIDES_DIR must be outside WAVE2D_WEB_DIR")
+		return errors.New("private data must be outside WAVE2D_WEB_DIR")
 	}
 	return nil
 }
@@ -60,15 +67,19 @@ func main() {
 		log.Fatal(err)
 	}
 	webDir := os.Getenv("WAVE2D_WEB_DIR")
-	catalogPath := "web/public/classroom-catalog.json"
+	catalogPath := env("CLASSROOM_CATALOG", "web/private/classroom-catalog.json")
 	if webDir != "" {
 		index, err := os.Stat(filepath.Join(webDir, "index.html"))
 		if err != nil || !index.Mode().IsRegular() {
 			log.Fatalf("Wave2D build not found in %q", webDir)
 		}
-		catalogPath = filepath.Join(webDir, "classroom-catalog.json")
 	}
-	file, err := os.ReadFile(env("CLASSROOM_CATALOG", catalogPath))
+	for _, private := range []string{catalogPath, os.Getenv("WAVE2D_LEGACY_LESSONS")} {
+		if err := checkPrivatePath(webDir, private); err != nil {
+			log.Fatal(err)
+		}
+	}
+	file, err := os.ReadFile(catalogPath)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -76,16 +87,15 @@ func main() {
 	if err := json.Unmarshal(file, &data); err != nil {
 		log.Fatal(err)
 	}
-	cfg.identityKey = os.Getenv("WAVE2D_IDENTITY_KEY")
-	if key := cfg.identityKey; key != "" && (len(key) < 32 || len(key) > 256 || strings.ContainsAny(key, " \t\r\n")) {
-		log.Fatal("WAVE2D_IDENTITY_KEY must contain 32 to 256 non-space characters")
+	if err := cfg.configureAccess(os.Getenv); err != nil {
+		log.Fatal(err)
 	}
 	handler := newClassroom(data, cfg)
 	slideDir := os.Getenv("WAVE2D_SLIDES_DIR")
 	if err := checkPrivateStore(webDir, slideDir); err != nil {
 		log.Fatal(err)
 	}
-	slides, err := openSlides(slideDir, os.Getenv("WAVE2D_EDITOR_KEY"), data, handler)
+	slides, err := openSlides(slideDir, data, handler)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -114,6 +124,7 @@ func main() {
 	}
 	go handler.sweepRooms()
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ready", storeReadiness(slideDir, roomsDir))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
@@ -129,7 +140,12 @@ func main() {
 	}
 	mux.Handle("/api/study/", newStudy(data, handler.peer, provider))
 	if webDir != "" {
-		mux.Handle("/", http.FileServer(http.Dir(webDir)))
+		root, err := os.OpenRoot(webDir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer root.Close()
+		mux.Handle("/", publicFiles(root))
 	}
 	server := &http.Server{
 		Addr:    net.JoinHostPort(env("HOST", "127.0.0.1"), env("PORT", "4318")),

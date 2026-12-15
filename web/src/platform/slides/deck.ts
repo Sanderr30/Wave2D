@@ -40,6 +40,8 @@ export type Deck = {
   slides: Slide[];
 };
 export type Meta = {
+  courseId?: string;
+  mode?: SaveMode;
   kind?: Deck["kind"];
   id: string;
   title: string;
@@ -50,8 +52,13 @@ export type Meta = {
   questions: number;
   damaged?: boolean;
 };
-export type Version = Meta & { deck: Deck; mutation?: string };
+export type Version = Meta & {
+  deck: Deck;
+  mutation?: string;
+  unchanged?: boolean;
+};
 export type Draft = {
+  auto?: boolean;
   courseId?: string;
   localId: string;
   id: string;
@@ -63,7 +70,7 @@ export type Draft = {
   updated: number;
   pending?: { mutation: string; localMutation: string; mode: SaveMode };
 };
-export type SaveMode = "draft" | "publish" | "unpublish";
+export type SaveMode = "auto" | "draft" | "publish" | "unpublish";
 export const maxSlides = 60;
 export const maxBytes = 512 * 1024;
 // A recoverable local export may exceed the server's request limit.
@@ -100,44 +107,6 @@ export function replaceExperiment(
       : slide.title;
   return { experiment, parameters: defaults(model), title };
 }
-export function exampleDeck(): Deck {
-  const title = "Гармонические колебания";
-  return {
-    title,
-    slides: [
-      {
-        ...blankSlide("cover"),
-        title,
-        text: "Груз на пружине. От чего зависит период?",
-      },
-      {
-        ...blankSlide("text"),
-        title: "Период колебаний",
-        text: "Для малых колебаний без трения период зависит от массы груза и жёсткости пружины. Амплитуда в формулу не входит.",
-        formula: "T = 2\\pi\\sqrt{\\frac{m}{k}}",
-      },
-      {
-        ...blankSlide("experiment"),
-        title: "Масса и период",
-        text: "Увеличьте массу с 1 до 4 кг. Сравните периоды при нулевом затухании.",
-      },
-      {
-        ...blankSlide("question"),
-        title: "Как изменится период, если увеличить массу в четыре раза?",
-        text: "Жёсткость пружины постоянна. Трения нет.",
-        options: [
-          "Удвоится",
-          "Увеличится в четыре раза",
-          "Не изменится",
-          "Уменьшится вдвое",
-        ],
-        correct: 0,
-        explanation:
-          "Период пропорционален квадратному корню из массы. Корень из четырёх равен двум.",
-      },
-    ],
-  };
-}
 export function newDraft(deck: Deck): Draft {
   return {
     localId: uniqueId(),
@@ -154,7 +123,9 @@ export function asDraft(v: Version): Draft {
   return {
     ...newDraft(v.deck),
     id: v.id,
+    courseId: v.courseId,
     revision: v.revision,
+    auto: v.mode === "auto",
     published: v.published,
     dirty: false,
     updated: v.updated,

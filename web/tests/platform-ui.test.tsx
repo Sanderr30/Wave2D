@@ -8,6 +8,7 @@ let nextFrame = 0;
 Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
+  MutationObserver: dom.window.MutationObserver,
   localStorage: dom.window.localStorage,
   HTMLElement: dom.window.HTMLElement,
   Node: dom.window.Node,
@@ -20,6 +21,7 @@ Object.assign(globalThis, {
   cancelAnimationFrame: (id: number) => frames.delete(id),
 });
 const { createRoot } = await import("react-dom/client");
+const { Notices } = await import("../src/platform/Notices.tsx");
 const { ExperimentPanel } = await import("../src/platform/ExperimentPanel.tsx");
 const { experimentById } = await import("../src/platform/models.ts");
 const { loadRuns } = await import("../src/platform/storage.ts");
@@ -66,7 +68,7 @@ test("shared panel saves, compares, resets and restores a real run", async () =>
     select.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
   });
   assert.ok(host.querySelector(".comparison-key"));
-  assert.ok(host.querySelector('svg path[stroke="#69ceb1"]'));
+  assert.ok(host.querySelector('svg path[data-series="saved"]'));
   await click(button("Показать таблицу значений"));
   assert.ok(host.querySelectorAll("tbody tr").length > 20);
   await click(button("Сбросить"));
@@ -118,7 +120,12 @@ test("import freezes both clocks even if a frame fires before React commits the 
     text: async () => JSON.stringify(makeRun(e.id, initial, "Test snapshot")),
   };
   await act(async () =>
-    root.render(<ExperimentPanel key="import-wave" experiment={e} />),
+    root.render(
+      <>
+        <Notices />
+        <ExperimentPanel key="import-wave" experiment={e} />
+      </>,
+    ),
   );
   await click(button("Изменять время"));
   await click(button("Пройти по графику"));
@@ -141,5 +148,9 @@ test("import freezes both clocks even if a frame fires before React commits the 
   assert.equal(frames.size, 0);
   assert.ok(button("Изменять время"));
   assert.ok(button("Пройти по графику"));
-  assert.match(host.textContent!, /Параметры восстановлены/);
+  assert.match(
+    document.querySelector(".wave-toast")!.textContent!,
+    /Параметры восстановлены/,
+  );
+  assert.doesNotMatch(host.textContent!, /Параметры восстановлены/);
 });

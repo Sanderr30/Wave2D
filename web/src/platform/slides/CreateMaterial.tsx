@@ -1,3 +1,6 @@
+import { AccountContext } from "../HostTools";
+import { useContext } from "react";
+import { Feedback } from "../Notices";
 import { memo, useEffect, useRef, useState } from "react";
 import { templates } from "./templates";
 import {
@@ -21,7 +24,6 @@ import { matchTerms } from "../course";
 import { Icon, Modal, Thumb, LectureCover, Curve } from "./Visuals";
 import { questionCount, slideCount } from "./CourseArt";
 import { experimentById } from "../models";
-import { Access } from "./Dialogs";
 
 export type MaterialKind = "lecture" | "test";
 
@@ -37,7 +39,8 @@ const TemplateArt = memo(function TemplateArt({
   const template = templates.find((t) => t.id === id);
   const lesson = id.startsWith("lecture/") && Number(id.slice(8));
   if (lesson) return <LectureCover id={lesson} title={title} />;
-  const deck = template?.create();
+  const previewDeck = !test ? template?.create() : undefined;
+  const deck = previewDeck instanceof Promise ? undefined : previewDeck;
   const preview = deck?.slides.find((s) => s.experiment);
   const model = experimentById(preview?.experiment ?? "");
   if (model)
@@ -57,18 +60,15 @@ const TemplateArt = memo(function TemplateArt({
 export function CreateMaterial({
   initial,
   courseId,
-  credential,
-  login,
   create,
   close,
 }: {
   initial: MaterialKind;
   courseId?: string;
-  credential: string;
-  login: (key: string) => void;
   create: (deck: Deck, course?: string) => void;
   close: () => void;
 }) {
+  const { serverEnabled } = useContext(AccountContext);
   const [kind, pick] = useState(initial);
   const [title, rename] = useState("");
   const [filter, search] = useState("");
@@ -81,17 +81,19 @@ export function CreateMaterial({
   const [sources, load] = useState<{ decks: Meta[]; courses: Course[] }>();
   const [error, warn] = useState("");
   const [pending, wait] = useState("");
-  const [access, enter] = useState(false);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
     let current = true;
+    if (!serverEnabled) {
+      load({ decks: [], courses: [] });
+      return () => {
+        live.current = false;
+      };
+    }
     Promise.all([
-      slidesAPI<Meta[]>(credential ? "editor" : "public", credential),
-      slidesAPI<Course[]>(
-        credential ? "editor-courses" : "courses",
-        credential,
-      ),
+      slidesAPI<Meta[]>("editor"),
+      slidesAPI<Course[]>("editor-courses"),
     ])
       .then(([decks, courses]) => {
         if (current) load({ decks, courses });
@@ -103,7 +105,7 @@ export function CreateMaterial({
       current = false;
       live.current = false;
     };
-  }, [credential]);
+  }, [serverEnabled]);
   const local = localCourses().drafts;
   const rows = allCourses(sources?.courses);
   const courses = [
@@ -133,26 +135,22 @@ export function CreateMaterial({
   const custom = title.trim();
   const choose = (deck: Deck) =>
     create({ ...deck, kind, title: custom || deck.title }, group || undefined);
-  const copy = async (r: Resource, key = credential) => {
+  const copy = async (r: Resource) => {
     const template = templates.find((t) => t.id === itemKey(r));
-    if (template) {
-      choose(template.create());
-      return;
-    }
-    if (!key) {
-      wait(r.id);
-      enter(true);
-      return;
-    }
     warn("");
     wait(r.id);
     try {
-      const v = await slidesAPI<Version>("editor/" + r.id, key);
+      if (template) {
+        const created = await template.create();
+        if (live.current) choose(readDeck(created));
+        return;
+      }
+      const v = await slidesAPI<Version>("editor/" + r.id);
       if (!live.current) return;
       const deck = readDeck(v.deck);
       if ((deck.kind === "test") !== test)
         throw new Error("Тип материала изменился. Откройте список заново.");
-      if (credential !== key) login(key);
+
       choose(deck);
     } catch (e) {
       if (live.current) warn((e as Error).message);
@@ -308,16 +306,13 @@ export function CreateMaterial({
               onChange={(e) => search(e.target.value)}
             />
           </div>
-          {sources && group && !chosen && (
-            <p role="alert" className="slide-error">
-              Курс не найден. Выберите другой курс.
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="slide-error">
-              {error}
-            </p>
-          )}
+          <Feedback
+            message={
+              sources && group && !chosen
+                ? "Курс не найден. Выберите другой курс."
+                : error
+            }
+          />
           {!visible.length && (
             <p role="status">
               {filter
@@ -357,7 +352,6 @@ export function CreateMaterial({
                   <TemplateArt id={itemKey(r)} title={r.title} test={test} />
                   <span>{r.title}</span>
                   <small>
-                    {r.kind === "deck" && !credential && <Icon name="lock" />}
                     {(!chosen || allTemplates || r.kind === "deck") &&
                       origin + " · "}
                     {size}
@@ -368,20 +362,6 @@ export function CreateMaterial({
           </div>
         </div>
       </div>
-      {access && (
-        <Access
-          close={() => {
-            enter(false);
-            wait("");
-          }}
-          enter={(key) => {
-            enter(false);
-            const r = lookup.get("deck/" + pending);
-            if (r) void copy(r, key);
-            else wait("");
-          }}
-        />
-      )}
     </Modal>
   );
 }

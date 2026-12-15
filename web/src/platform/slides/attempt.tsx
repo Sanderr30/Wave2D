@@ -1,9 +1,16 @@
+import { Feedback } from "../Notices";
 import { profileKey } from "../host";
 import { InlineMath } from "../MarkdownWithMath";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Slide, Deck } from "./deck";
-import { slidesAPI } from "./storage";
-export type Source = { id: string; revision: number };
+import { SlideError, slidesAPI } from "./storage";
+export type Source = {
+  id: string;
+  revision: number;
+  token: string;
+  path: string;
+  checked: (Result & { choice: number })[];
+};
 type Result = {
   slideId: string;
   isCorrect: boolean;
@@ -11,15 +18,14 @@ type Result = {
   explanation?: string;
 };
 type Choices = Record<string, number>;
-type Feedback = NonNullable<Deck["feedback"]>;
 
 type ResultsById = Record<string, Result>;
 // Persist choices and question IDs, never a score or an answer key. A reload
 // obtains fresh grades from the same authority as the original attempt.
-function restore(key: string, deck: Deck, remote: boolean) {
+function restore(key: string, deck: Deck) {
   const empty = {
     choices: Object.create(null) as Choices,
-    feedback: deck.feedback ?? "each",
+    feedback: deck.feedback ?? "end",
     submitted: [] as Slide[],
     position: 0,
     summary: false,
@@ -42,8 +48,6 @@ function restore(key: string, deck: Deck, remote: boolean) {
           empty.submitted.push(s);
       }
     }
-    if (!remote && (stored.feedback === "each" || stored.feedback === "end"))
-      empty.feedback = stored.feedback;
     empty.position = Math.max(
       0,
       deck.slides.findIndex((s) => s.id === stored.slide),
@@ -52,7 +56,10 @@ function restore(key: string, deck: Deck, remote: boolean) {
     empty.finishing =
       stored.finishing === true &&
       empty.feedback === "end" &&
-      !empty.submitted.length;
+      !empty.submitted.length &&
+      deck.slides.every(
+        (s) => s.kind !== "question" || Number.isInteger(empty.choices[s.id]),
+      );
   } catch {
     /* Storage may be disabled or damaged. */
   }
@@ -67,17 +74,23 @@ async function grades(
   const answers = pages.map((s) => ({ slideId: s.id, choice: choices[s.id] }));
   let response: Result[] = [];
   if (source) {
-    const base = "public/" + source.id;
+    const base = source.path;
+    const token = source.token;
     const revision = source.revision;
     if (all)
-      response = await slidesAPI<Result[]>(base + "/attempt", "", {
+      response = await slidesAPI<Result[]>(base + "/attempt", {
+        token,
         revision,
         answers,
       });
     else
       for (const answer of answers)
         response.push(
-          await slidesAPI<Result>(base + "/check", "", { revision, ...answer }),
+          await slidesAPI<Result>(base + "/check", {
+            token,
+            revision,
+            ...answer,
+          }),
         );
   } else {
     response = pages.map((s) => ({
@@ -124,15 +137,45 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
       ? "wave2d.practice." + session
       : "";
   const key = storage ? profileKey(storage) : "";
-  const [saved] = useState(() => restore(key, deck, !!source));
+  const [saved] = useState(() => {
+    const restored = restore(key, deck);
+    // Only the server knows whether a submission committed before a lost
+    // acknowledgement. Local choices remain editable until it confirms them.
+    const results = dict<Result>();
+    if (source) {
+      restored.submitted = [];
+      for (const row of source.checked) {
+        const q = questions.find((item) => item.id === row.slideId);
+        if (
+          !q ||
+          !Number.isInteger(row.choice) ||
+          row.choice < 0 ||
+          row.choice >= q.options!.length
+        )
+          continue;
+        restored.choices[q.id] = row.choice;
+        results[q.id] = row;
+      }
+      if (
+        questions.length &&
+        Object.keys(results).length === questions.length &&
+        restored.finishing
+      ) {
+        restored.summary = true;
+        restored.finishing = false;
+      }
+    }
+    return { ...restored, results };
+  });
   const [choices, save] = useState(saved.choices);
-  const [feedback, mode] = useState(saved.feedback);
+  const feedback = saved.feedback;
   const [position, remember] = useState(saved.position);
-  const [results, set] = useState<ResultsById>(() => dict());
+  const [results, set] = useState<ResultsById>(saved.results);
   const [busy, wait] = useState(false);
   const [restoring, finish] = useState(saved.submitted.length > 0);
   const [error, warn] = useState("");
-  const [summary, review] = useState(false);
+  const [summary, review] = useState(!!source && saved.summary);
+  const [expired, expire] = useState(false);
   const [finishing, finishPage] = useState(saved.finishing);
   const total = questions.length;
   const answered = questions.filter((q) =>
@@ -198,12 +241,6 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
     save(dict(choices, { [s.id]: choice }));
     warn("");
   }
-  function switchMode(next: Feedback) {
-    if (busy || restoring || graded || source) return;
-    mode(next);
-    finishPage(false);
-    warn("");
-  }
   async function grade(one?: Slide) {
     const pages = one ? [one] : questions;
     if (
@@ -223,7 +260,9 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
         review(true);
       }
     } catch (e) {
-      warn((e as Error).message);
+      if (e instanceof SlideError && [409, 410].includes(e.status))
+        expire(true);
+      else warn((e as Error).message);
     } finally {
       wait(false);
     }
@@ -248,19 +287,25 @@ export function useAttempt(deck: Deck, source?: Source, session?: string) {
     results,
     busy: busy || restoring,
     error,
-    summary,
-    finishing,
-    finishPage,
+    summary: summary && finished,
+    finishing: finishing && total > 0 && answered === total && !finished,
+    finishPage: (value: boolean) => {
+      if (!value || (total > 0 && answered === total && !finished))
+        finishPage(value);
+    },
     total,
     answered,
     graded,
     finished,
     correct,
     choose,
-    switchMode,
+    remote: !!source,
+    expired,
     grade,
     retry,
-    review,
+    review: (value: boolean) => {
+      if (!value || finished) review(value);
+    },
     position,
     remember,
   };
@@ -325,7 +370,7 @@ export function Question({
           )}
           <InlineMath text={result.explanation} />
           <div className="attempt-actions">
-            {a.feedback === "each" && (
+            {a.feedback === "each" && !a.remote && (
               <button className="studio-link" onClick={() => a.retry(s)}>
                 Ещё раз
               </button>
@@ -374,11 +419,7 @@ export function Question({
           )}
         </div>
       )}
-      {a.error && (
-        <p role="alert" className="slide-error">
-          {a.error}
-        </p>
-      )}
+      {a.error && <Feedback message={a.error} />}
     </div>
   );
 }
@@ -416,11 +457,7 @@ export function FinishTest({
             </button>
           )}
         </div>
-        {a.error && (
-          <p role="alert" className="slide-error">
-            {a.error}
-          </p>
-        )}
+        {a.error && <Feedback message={a.error} />}
         {a.questions.map((q, i) => {
           const value = a.choices[q.id];
           const answered = Number.isInteger(value);
@@ -453,7 +490,9 @@ export function Results({
   attempt: a,
   go,
   reset,
+  tools,
 }: {
+  tools?: ReactNode;
   attempt: Attempt;
   go: (q: Slide) => void;
   reset: () => void;
@@ -475,8 +514,9 @@ export function Results({
             Пройти ещё раз
           </button>
           <button className="studio-btn" onClick={() => a.review(false)}>
-            К слайду
+            К вопросам
           </button>
+          {tools}
         </div>
         {a.questions.map((q, i) => {
           const r = a.results[q.id];

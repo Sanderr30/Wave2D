@@ -1,8 +1,9 @@
+import { Feedback } from "./Notices";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { rememberEditor } from "./slides/storage";
 import { course } from "./course";
 import { Popup } from "./Popup";
 import {
+  clearOldAccess,
   profiles,
   type Profile,
   getHost,
@@ -13,6 +14,11 @@ import {
 
 export const AccountContext = createContext<{
   session: Session;
+  canEdit?: boolean;
+  canPresent?: boolean;
+  publicURL?: string;
+  serverEnabled?: boolean;
+  legacyArchive?: boolean;
   lessonId?: number;
   onSwitch?: (role: Profile | null) => void;
 }>({ session: { user: null } });
@@ -131,13 +137,9 @@ export function AccountButton({ locked = false }: { locked?: boolean }) {
           )}
         </>
       )}
-      {!onSwitch && !locked && !user && login && (
-        <a href={login} onClick={() => rememberEditor("")}>
-          Войти
-        </a>
-      )}
+      {!onSwitch && !locked && !user && login && <a href={login}>Войти</a>}
       {!onSwitch && !locked && user && logout && (
-        <a href={logout} onClick={() => rememberEditor("")}>
+        <a href={logout} onClick={clearOldAccess}>
           Выйти
         </a>
       )}
@@ -147,7 +149,7 @@ export function AccountButton({ locked = false }: { locked?: boolean }) {
           Перейти к экзамену
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
+      <Feedback message={error} />
     </Popup>
   );
 }

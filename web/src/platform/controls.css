@@ -1,0 +1,430 @@
+/* Instrument controls are set in Plex Mono. Keep the text of the lessons,
+   slide content, math and longer option labels in their own typefaces. */
+.platform
+  :is(
+    .platform-brand strong,
+    .breadcrumbs,
+    .material-number,
+    .course-tabs,
+    .studio-brand,
+    .studio-state,
+    .studio-link,
+    .studio-btn,
+    .studio-tool-group,
+    .slide-control,
+    .catalog-switch,
+    .text-button,
+    .button,
+    .sidebar nav,
+    .course-tile > span,
+    .course-tile p,
+    .plot-tools,
+    .point-reading,
+    .room-status,
+    .room-button,
+    .room-code,
+    .parameter output
+  ) {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.platform .platform-brand strong {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.5px;
+}
+.platform .brand-emblem {
+  background: var(--control);
+  color: var(--accent);
+  border-color: var(--edge);
+  border-radius: 5px;
+}
+.platform .sidebar {
+  background: var(--surface);
+}
+.platform .sidebar nav a {
+  font-size: 13px;
+  border: 1px solid transparent;
+  padding-block: 10px;
+}
+.platform .sidebar nav a.selected {
+  color: var(--ink);
+  background: var(--control);
+  border-color: var(--edge);
+}
+.sidebar nav a.selected .mark {
+  color: var(--accent);
+}
+.platform .sidebar-search {
+  color: #c4c5cf;
+  background: var(--raised);
+  border-color: var(--line);
+}
+.platform .sidebar-search:hover {
+  border-color: var(--tint-border);
+}
+.platform .sidebar-search kbd,
+.platform .breadcrumbs {
+  color: var(--muted);
+}
+.platform .platform-header {
+  background: var(--bg);
+}
+.platform
+  :is(
+    .button,
+    .studio-btn,
+    .studio-icon-btn,
+    .studio-link,
+    .wave-popup,
+    .studio-dialog,
+    .account-popup :is(button, a),
+    .reference-search,
+    .catalog-switch button,
+    .catalog-switch a
+  ) {
+  border-radius: 5px;
+}
+.platform :is(.button, .studio-btn, .studio-link) {
+  letter-spacing: -0.25px;
+}
+.platform :is(.button, .studio-btn) {
+  font-size: 13px;
+}
+.platform .studio-state {
+  font-size: 12px;
+}
+.platform
+  :is(.studio-bar, .slide-control, .slide-rail, .wave-popup, .studio-dialog) {
+  background: var(--surface);
+}
+.platform .studio-state svg {
+  color: var(--green);
+}
+.platform .studio-insert button:nth-child(2) svg {
+  color: var(--green);
+}
+.platform .studio-insert button:nth-child(3) svg {
+  color: #ffb043;
+}
+.platform .studio-insert button:nth-child(4) svg {
+  color: #e584f4;
+}
+.platform .studio-bar .studio-btn:not(.primary),
+.platform .button:not(.primary, .ghost) {
+  background: var(--control);
+  border-color: var(--edge);
+}
+.platform
+  :is(
+    .studio-bar .studio-btn:not(.primary),
+    .button:not(.primary, .ghost)
+  ):hover:not(:disabled) {
+  color: var(--ink);
+  background: #262736;
+  border-color: #55596f;
+}
+.platform .studio-dialog .studio-input,
+.platform.studio-mode .studio-input,
+.platform .search-field {
+  background-color: var(--bg);
+}
+.platform button.account-avatar {
+  background: var(--control);
+  border-color: var(--edge);
+  color: var(--ink);
+  font: 500 13px/1 var(--mono);
+}
+.platform button.account-avatar:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.platform .account-popup button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent-light);
+}
+.platform .course-tile {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.platform .course-tile:hover {
+  background: var(--raised);
+  border-color: var(--tint-border);
+}
+.platform .course-tile p {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.platform .course-tile > span {
+  color: var(--ink);
+  border-color: var(--line);
+  font-size: 13px;
+}
+.platform .course-tile > span svg {
+  color: var(--accent);
+}
+.platform :is(.course-tabs, .course-tabs button) {
+  font-size: 14px;
+}
+.platform .course-tabs span {
+  font-family: var(--mono);
+}
+.platform .catalog-switch :is(a, button) {
+  font: 500 13px/1.5 var(--mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-color: var(--edge);
+  background: var(--surface);
+  color: var(--muted);
+}
+.platform
+  .catalog-switch
+  :is(button[aria-pressed="true"], a[aria-current="page"]) {
+  color: var(--ink);
+  border-color: var(--tint-border);
+  background: var(--tint);
+}
+.platform .catalog-switch [aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.platform .catalog-switch [aria-disabled="true"] {
+  color: var(--muted);
+  cursor: help;
+}
+.platform .reference-heading .catalog-switch {
+  margin: 0;
+}
+.platform .reference-search {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+}
+.platform .reference-search:focus-within {
+  border-color: var(--accent);
+}
+.platform .tiny-plot,
+.platform .experiment-library .lab-card .studio-curve {
+  background: var(--grid), var(--bg);
+  color: var(--accent);
+  border-radius: 4px;
+}
+.platform .tiny-plot.tone-1,
+.platform .experiment-library .lab-card:nth-child(3n + 2) .studio-curve {
+  background: var(--grid), var(--bg);
+  color: var(--green);
+}
+.platform .tiny-plot.tone-2,
+.platform .experiment-library .lab-card:nth-child(3n) .studio-curve {
+  background: var(--grid), var(--bg);
+  color: #ffac53;
+}
+.platform .experiment-library .lab-card .studio-curve {
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+.platform input[type="range"] {
+  accent-color: var(--accent);
+}
+.platform .plot-gridline {
+  stroke: var(--line);
+}
+.platform .plot-wrap text {
+  fill: #b7b9c9;
+}
+.platform .plot-wrap text.axis-label {
+  fill: #d9dae3;
+  font-family: "IBM Plex Sans Variable", sans-serif;
+}
+.platform .studio-dialog .feedback-settings {
+  display: grid;
+  gap: 8px;
+}
+.platform .feedback-settings .studio-btn {
+  justify-content: start;
+  padding: 14px;
+}
+.platform .feedback-settings .studio-btn[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--tint-border);
+}
+.feedback-settings .studio-btn[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.feedback-settings [aria-pressed="false"] svg {
+  visibility: hidden;
+}
+.access-panel {
+  text-align: center;
+  max-width: 32rem;
+  margin: clamp(36px, 18vh, 230px) auto 0;
+  padding: 24px;
+}
+.access-panel .mark {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+.platform .access-panel h1 {
+  font-size: 26px;
+  letter-spacing: -0.4px;
+  margin: 12px auto 26px;
+}
+.platform.studio-mode > .studio-bar {
+  justify-content: space-between;
+}
+
+/* The notification layer also mounts in the document body, outside .platform. */
+.toast-stack,
+.platform .studio-notice {
+  position: fixed;
+  z-index: 2000;
+  inset: auto max(14px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) auto;
+  width: min(392px, calc(100vw - 28px));
+  pointer-events: none;
+  display: grid;
+  gap: 10px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.toast-stack .wave-toast,
+.platform .studio-notice {
+  font:
+    450 15px/1.45 "IBM Plex Sans Variable",
+    sans-serif;
+  letter-spacing: 0;
+  pointer-events: auto;
+  border: 1px solid #444654;
+  border-radius: 6px;
+  background: #1b1c25;
+  color: #f3f4fc;
+  padding: 12px 12px 12px 16px;
+  box-shadow: 0 6px 26px #0007;
+}
+.platform .studio-notice {
+  display: flex;
+  flex-wrap: wrap;
+  width: min(500px, calc(100vw - 28px));
+  padding: 16px;
+  inset: auto 14px 70px auto;
+  max-height: calc(100dvh - 180px);
+  overflow: auto;
+}
+.platform .studio-notice[role="alert"] {
+  border-color: #9c4e3c;
+}
+.studio-notice > span {
+  flex: 1 0 70%;
+}
+.toast-stack .wave-toast {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 20px 1fr auto;
+  gap: 10px;
+}
+.toast-stack .wave-toast > svg {
+  color: #b4d580;
+}
+.toast-stack .wave-toast.info > svg {
+  color: #ffd091;
+}
+.toast-stack .wave-toast.error > svg {
+  color: #ff9274;
+}
+.toast-stack .wave-toast .mark {
+  height: 18px;
+  width: 18px;
+}
+.toast-stack .wave-toast button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  background: none;
+  color: #b8bdcc;
+  border: 0;
+  border-radius: 4px;
+}
+.toast-stack .wave-toast button:hover {
+  background: #323449;
+  color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wave-toast {
+    animation: toast-appear 0.16s ease-out;
+  }
+  @keyframes toast-appear {
+    from {
+      transform: translateY(4px);
+      opacity: 0.2;
+    }
+  }
+}
+@media (max-width: 680px) {
+  .platform .reference-heading .catalog-switch {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .platform .reference-heading .catalog-switch button {
+    padding: 10px 4px;
+    justify-content: center;
+  }
+  .platform .studio-notice {
+    inset: auto 14px 66px auto;
+  }
+  .platform .course-tabs :is(a, button) {
+    font-size: 13px;
+    gap: 6px;
+  }
+}
+
+.platform .tiny-plot .studio-curve {
+  color: inherit;
+}
+.platform .search-methods button[aria-disabled="true"]:hover {
+  background: var(--raised);
+  border-color: var(--edge);
+  color: var(--muted);
+}
+.platform .slide-paper.type-cover > .cover-art {
+  max-height: 23cqw;
+}
+@container (max-width:600px) {
+  .platform .slide-paper.type-cover .slide-content:not(.arranged) {
+    padding-bottom: 28cqw;
+  }
+  .platform .slide-paper.type-cover > .cover-art {
+    max-height: 24cqw;
+  }
+}
+@media (max-width: 1050px) {
+  .studio-mode .studio-tools .studio-tool-group .feedback-setting {
+    padding-inline: 6px;
+    width: 34px;
+    min-width: 28px;
+    font-size: 0;
+    gap: 0;
+    color: var(--accent);
+  }
+  .studio-mode .studio-tools .feedback-setting span {
+    display: none;
+  }
+  .studio-mode .studio-tools .feedback-setting svg {
+    display: block;
+  }
+}
+
+.platform .test-options .studio-link {
+  justify-content: start;
+  padding: 9px 14px;
+  color: var(--ink);
+}
+.platform .test-options .studio-link:hover {
+  background: var(--control);
+}

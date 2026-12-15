@@ -1,5 +1,5 @@
 #!/bin/sh
-# Disposable local Caddy test, never reuse the classroom or its editor key.
+# Disposable local Caddy test, public students and an isolated presenter.
 set -eu
 cd "$(dirname "$0")/.."
 umask 077
@@ -7,11 +7,12 @@ dir=$(mktemp -d)
 project=wave2d-tls-$(basename "$dir" | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]')
 export WAVE2D_DOMAIN=localhost WAVE2D_DEMO_BIND=127.0.0.1
 export WAVE2D_HTTP_PORT=18086 WAVE2D_HTTPS_PORT=18446
-export WAVE2D_AI_PROVIDER=off WAVE2D_AI_KEY='' WAVE2D_IDENTITY_KEY='' WAVE2D_EDITOR_KEY=''
+export WAVE2D_AI_PROVIDER=off WAVE2D_AI_KEY='' WAVE2D_IDENTITY_KEY='' WAVE2D_ADMIN_ISU=''
+export WAVE2D_PORT=18085 WAVE2D_PUBLIC_URL="https://localhost:$WAVE2D_HTTPS_PORT/"
 export CLASSROOM_ALLOWED_ORIGINS='' COMPOSE_ENV_FILES=/dev/null
 # Check the expanded config with a leftover LAN bind *before* starting anything.
 compose_demo() {
-  docker compose -p "$project" --env-file /dev/null -f compose.yaml -f compose.demo.yaml "$@"
+  docker compose -p "$project" --env-file /dev/null -f compose.yaml -f compose.demo.yaml -f compose.local.yaml "$@"
 }
 clean_up() {
   compose_demo down --volumes --rmi local
@@ -27,6 +28,9 @@ WAVE2D_BIND=0.0.0.0 compose_demo config --format json | node -e '
     if (name === "https") {
       if (ports.length !== 2 || !ports.every(p => p.host_ip === "127.0.0.1"))
         throw Error("Unexpected public Caddy binding")
+    } else if (name === "wave2d") {
+      if(ports.length!==1 || ports[0].host_ip!=="127.0.0.1"||ports[0].target!==81)
+        throw Error("Presenter port must remain local")
     } else if (ports.length) throw Error("Unexpected published service port for " + name)
   }
 '
@@ -50,26 +54,26 @@ done
 compose_demo cp https:/data/caddy/pki/authorities/local/root.crt "$dir/ca.crt"
 export NODE_EXTRA_CA_CERTS="$dir/ca.crt"
 node --dns-result-order=ipv4first integration/smoke.mjs "https://localhost:$WAVE2D_HTTPS_PORT/"
-# Pipe the temporary editor key directly to the test process.
-compose_demo exec -T classroom cat /lectures/editor.key |
-  (cd web && node --dns-result-order=ipv4first --import tsx scripts/check-https.ts)
-
-# Send 250 simultaneous connections without passing through Docker Desktop's
-# host port forwarder. Smoke and Playwright above still use the published ports.
+(cd web && node --dns-result-order=ipv4first --import tsx scripts/check-https.ts)
+# Verify all 250 seats through the published host port in batches, including
+# Desktop TCP forwarding. Do not retry failed votes or disable TLS validation.
+for tickets in 0 1; do
+  WAVE2D_TEST_HTTPS=1 WAVE2D_TEST_PORT="$WAVE2D_HTTPS_PORT" WAVE2D_TEST_HOST_PORT="$WAVE2D_PORT" \
+    WAVE2D_TEST_TICKETS="$tickets" WAVE2D_TEST_BATCH=25 WAVE2D_TEST_DOCKER_TLS=0 \
+    node --dns-result-order=ipv4first integration/classroom-check.mjs
+done
+# Run a simultaneous 250-client burst through the same Caddy instance on the
+# Compose network, outside the Desktop TCP proxy.
+# Port 81 is loopback in the web namespace. Students still go through Caddy
+# on port 443, with the temporary CA trusted in this process only.
 class_test() {
-  docker run --rm -i --network "container:$(compose_demo ps -q https)" \
+  docker run --rm --network "container:$(compose_demo ps -q wave2d)" \
     --user "$(id -u):$(id -g)" --read-only --cap-drop=ALL --security-opt=no-new-privileges \
     -v "$dir/ca.crt:/tmp/ca.crt:ro" \
     -v "$PWD/integration/classroom-check.mjs:/tmp/classroom-check.mjs:ro" \
-    -e WAVE2D_TEST_HTTPS=1 -e WAVE2D_TEST_PORT=443 -e NODE_EXTRA_CA_CERTS=/tmp/ca.crt \
-    node:24-alpine sh -ec '
-      if [ "$1" = tickets ]; then
-        WAVE2D_TEST_KEY="$(cat)"
-        test -n "$WAVE2D_TEST_KEY"
-        export WAVE2D_TEST_KEY
-      fi
-      exec node --dns-result-order=ipv4first /tmp/classroom-check.mjs
-    ' sh "$1"
+    -e WAVE2D_TEST_HTTPS=1 -e WAVE2D_TEST_PORT=443 -e WAVE2D_TEST_HOST_PORT=81 \
+    -e WAVE2D_TEST_DOCKER_TLS=1 -e WAVE2D_TEST_BATCH=250 -e NODE_EXTRA_CA_CERTS=/tmp/ca.crt \
+    -e WAVE2D_TEST_TICKETS="$1" node:24-alpine node /tmp/classroom-check.mjs
 }
-class_test open </dev/null
-compose_demo exec -T classroom cat /lectures/editor.key | class_test tickets
+class_test 0
+class_test 1

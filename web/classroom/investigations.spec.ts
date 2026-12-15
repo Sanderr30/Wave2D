@@ -1,6 +1,8 @@
+import { localRole } from "../tests/localRole";
+test.beforeEach(async ({ page }) => localRole(page, "teacher"));
 import { audienceRoute } from "../tests/audienceRoute";
 import { expect, test, type Page } from "@playwright/test";
-import { investigations } from "../src/platform/investigations";
+import { investigations } from "../private/investigations";
 import { workshops } from "../src/platform/workshops";
 
 // Expected answers are independent of the client catalog. Numeric relationships
@@ -49,10 +51,12 @@ for (const workshop of workshops) {
       );
       await button(teacher, "Выбрать слайд").click();
       const jumps = teacher.locator(".jump-grid");
+      const qr = jumps.getByRole("button", { name: "QR · " + workshop.title });
+      await expect(qr).toHaveCount(tasks.length);
+      await expect(qr.first()).toBeVisible();
+      // The jump menu uses topics. Future prompts are private until opened.
       for (const task of tasks)
-        await expect(
-          jumps.getByRole("button", { name: "QR · " + task.prompt }),
-        ).toBeVisible();
+        await expect(jumps).not.toContainText(task.prompt);
       await teacher.keyboard.press("Escape");
       await button(teacher, "Показать QR").click();
       const dialog = teacher.locator(".audience-live");

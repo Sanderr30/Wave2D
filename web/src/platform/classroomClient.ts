@@ -1,4 +1,4 @@
-import { hostConfig, profileKey } from "./host";
+import { hostConfig, profileKey, demoHeaders } from "./host";
 import { uniqueId } from "./id";
 
 export type Room = {
@@ -21,7 +21,7 @@ export type Room = {
     formula?: string;
   };
   title?: string;
-  questions?: { id: string; prompt: string }[];
+  questions?: { id: string; prompt: string; fixed?: Record<string, number> }[];
   ticketRequired?: boolean;
   identified?: boolean;
   tickets?: string[];
@@ -91,6 +91,7 @@ export async function roomRequest<T>(
       method: body === undefined ? "GET" : "POST",
       headers: {
         Accept: "application/json",
+        ...(base.origin === location.origin ? demoHeaders() : {}),
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },

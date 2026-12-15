@@ -1,3 +1,4 @@
+import { Feedback } from "./Notices";
 import { courseHref, fromCourse } from "./slides/courses";
 import { useExperimentLinks } from "./slides/publicData";
 import { ActionMenu } from "./Popup";
@@ -543,9 +544,13 @@ export function QuantumLab({ runId }: { runId: string | null }) {
               }}
             />
           </div>
-          <p className="status-message" role="status">
-            {message || (!ready ? "Подготовка расчёта…" : "")}
-          </p>
+          <Feedback
+            message={message}
+            kind={
+              /остановлен|не удалось|ошиб/i.test(message) ? "error" : "info"
+            }
+          />
+          {!ready && !message && <p role="status">Подготовка расчёта…</p>}
           <details className="model-details">
             <summary>Как устроен расчёт</summary>
             <p>

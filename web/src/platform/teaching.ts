@@ -1,4 +1,4 @@
-import { investigations } from "./investigations";
+import { audienceIndex } from "./assessment";
 import { visualFor } from "./LessonFigure";
 import type { DrawingKind } from "./PhysicsDrawing";
 import { workshops, type WorkshopId } from "./workshops";
@@ -273,13 +273,13 @@ export const teachingSteps: Record<number, TeachingStep[]> = Object.fromEntries(
     );
     // Append new activities so saved links into existing slides remain valid.
     for (const w of workshops.filter((w) => w.lesson === lesson.id)) {
-      for (const q of investigations[w.id]) {
+      for (const question of audienceIndex[w.id]) {
         steps.push({
           kind: "audience",
-          id: "audience/" + q.id,
+          id: "audience/" + question,
           title: "Задание для аудитории",
           workshop: w.id,
-          question: q.id,
+          question,
         });
       }
     }

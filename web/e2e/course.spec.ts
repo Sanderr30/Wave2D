@@ -44,7 +44,7 @@ test("home and main navigation no longer have a standalone room section", async 
     page
       .getByRole("navigation", { name: "Основная навигация" })
       .getByRole("link"),
-  ).toHaveText(["Курсы", "Опыты", "Сохранённое", "Редактор"]);
+  ).toHaveText(["Курсы", "Опыты", "Сохранённое"]);
   await page
     .locator(".course-tile")
     .filter({ hasText: "Атомная физика" })
@@ -70,7 +70,7 @@ test("linked tests return to their exact lecture after a reload and an experimen
     await page.getByRole("link", { name: "Открыть опыт" }).click();
     await page.getByRole("link", { name: "Пройти тест" }).click();
     await page.reload();
-    await page.getByRole("button", { name: "К лекции" }).click();
+    await page.getByRole("link", { name: "К лекции" }).click();
     await expect.poll(() => new URL(page.url()).hash).toBe(url);
     await page.getByRole("link", { name: "К программе" }).click();
     await page.locator(".course-tabs a").filter({ hasText: "Тесты" }).click();
@@ -78,7 +78,7 @@ test("linked tests return to their exact lecture after a reload and an experimen
       .locator(".course-materials .tests")
       .filter({ hasText: "Третий поляризатор" })
       .click();
-    await page.getByRole("button", { name: "К курсу" }).click();
+    await page.getByRole("link", { name: "К курсу" }).click();
     await expect.poll(() => new URL(page.url()).hash).toBe(path + "?tab=tests");
   }
 });
@@ -135,7 +135,7 @@ test("programs can detach a built-in test, unassigned tests stay out of the cour
   await page.goto(
     "/#practice/rl?course=wave2d-general&lecture=deck%2F..%2Finvalid",
   );
-  await page.getByRole("button", { name: "К курсу" }).click();
+  await page.getByRole("link", { name: "К курсу" }).click();
   await expect(page).toHaveURL(/#topics\?tab=tests$/);
 });
 
@@ -219,6 +219,8 @@ test("self-check grades a complete attempt and resets both explanations and choi
   page,
 }) => {
   await page.goto("/#practice/polarizers");
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await page.getByRole("button", { name: "Начать тест" }).click();
   const submit = page.getByRole("button", { name: "Проверить ответы" });
   await expect(submit).toHaveCount(0);
   await page.locator('input[name="predict"][value="0"]').check();
@@ -231,6 +233,7 @@ test("self-check grades a complete attempt and resets both explanations and choi
   await expect(page.getByText("Верно 2 из 3")).toBeVisible();
   await expect(page.locator(".quiz-explanation")).toHaveCount(3);
   await page.getByRole("button", { name: "Пройти ещё раз" }).click();
+  await expect(page.locator('input[name="predict"]').first()).toBeVisible();
   await expect(page.locator("input:checked")).toHaveCount(0);
   await expect(submit).toHaveCount(0);
 });

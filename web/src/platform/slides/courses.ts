@@ -3,7 +3,7 @@ import type { Meta, SaveMode } from "./deck";
 import { validId } from "./deck";
 import { uniqueId } from "../id";
 import { course } from "../course";
-import { quizzes } from "../quizData";
+import { quizzes } from "../assessment";
 import { templates } from "./templates";
 import { experiments } from "../models";
 import { workshops } from "../workshops";
@@ -14,6 +14,7 @@ export type Item = {
   id: string;
   /** References to other items in this course, scoped to this lecture. */
   tests?: string[];
+  hidden?: boolean;
 };
 export type Course = {
   id: string;
@@ -22,6 +23,7 @@ export type Course = {
   published: number;
   revision: number;
   updated: number;
+  unchanged?: boolean;
   mutation?: string;
   damaged?: boolean;
 };
@@ -32,6 +34,7 @@ export type Resource = Item & {
   count: number;
   format?: Meta["kind"];
   questions?: number;
+  updated?: number;
 };
 export function itemKey(item: Item) {
   return item.kind + "/" + item.id;
@@ -45,6 +48,7 @@ export function catalog(decks: Meta[]): Resource[] {
         id: d.id,
         title: d.title || "Без названия",
         count: d.count,
+        updated: d.updated,
         format: d.kind,
         questions: d.questions,
         available: !!d.published,
@@ -107,7 +111,12 @@ export function sectionOf(r: Resource): Section {
 
 function withTests(item: Item, tests: string[]): Item {
   const { kind, id } = item;
-  return tests.length ? { kind, id, tests } : { kind, id };
+  return {
+    kind,
+    id,
+    ...(item.hidden ? { hidden: true } : {}),
+    ...(tests.length ? { tests } : {}),
+  };
 }
 
 // Adding a test through a lecture also includes it in the course. Unlinking
@@ -322,8 +331,7 @@ export function itemHref(
       ? "materials/" + item.id.slice(7)
       : "lecture/" + item.id;
   if (item.kind === "deck") {
-    if (asTest && item.format !== "test") url += "/questions";
-    else if (item.format !== "test") url = "plan/" + item.id;
+    if (!asTest && item.format !== "test") url = "plan/" + item.id;
   }
   return withLecture("#" + url + (from ? "?course=" + from : ""), lecture);
 }
@@ -426,7 +434,9 @@ export function localCourses() {
             (it) =>
               !["lecture", "deck", "practice", "lab", "sandbox"].includes(
                 it.kind,
-              ) || !id(it.id),
+              ) ||
+              !id(it.id) ||
+              (it.hidden !== undefined && typeof it.hidden !== "boolean"),
           ) ||
           !validLinks(c.items) ||
           (c.pending &&

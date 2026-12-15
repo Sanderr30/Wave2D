@@ -1,3 +1,5 @@
+import { localRole } from "../tests/localRole";
+test.beforeEach(async ({ page }) => localRole(page, "teacher"));
 import { audienceRoute } from "../tests/audienceRoute";
 import { expect, test, type Page, type Browser } from "@playwright/test";
 
@@ -41,7 +43,7 @@ async function useSeparateAPI(page: Page) {
   await page.route("**/wave2d-config.js", (route) =>
     route.fulfill({
       contentType: "application/javascript",
-      body: 'window.WAVE2D_CONFIG = { classroomApiBase: "http://127.0.0.1:14418/api/classroom" };',
+      body: 'window.WAVE2D_CONFIG = { mockItmoId:true,classroomApiBase: "http://127.0.0.1:14418/api/classroom" };',
     }),
   );
 }
@@ -251,14 +253,14 @@ test("network interruption keeps the task visible and polling resumes on reconne
   }
 });
 
-test("permitted cross-origin configuration supports creation, reading and sending from a separate browser context", async ({
+test("permitted cross-origin configuration supports guest reading and sending from a separate browser context", async ({
   page,
   browser,
 }) => {
-  await useSeparateAPI(page);
+  // Presenter authorization stays same-origin. A separate student site needs only the public room API.
   const create = page.waitForResponse(
     (r) =>
-      r.url() === "http://127.0.0.1:14418/api/classroom/rooms" &&
+      r.url() === "http://127.0.0.1:14173/api/classroom/rooms" &&
       r.request().method() === "POST",
   );
   const { address, dialog } = await startRoom(page);

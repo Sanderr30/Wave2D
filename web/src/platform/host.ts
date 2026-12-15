@@ -195,7 +195,48 @@ export function readMockSession(): Session {
   }
 }
 
-// A per-tab switch, never a credential for the classroom or editor API.
+// The API accepts this tab-specific selector only on its opted-in loopback
+// listener. The site adapter sends a separately verified server-side identity.
+export function demoHeaders(): Record<string, string> {
+  if (typeof window === "undefined" || !mockLoginEnabled()) return {};
+  const role = readMockSession().user?.role;
+  return role ? { "X-Wave2D-Demo": role } : {};
+}
+
+export type AccessStatus = {
+  role: Profile | "guest";
+  mock: boolean;
+  enabled: boolean;
+  legacyArchive?: boolean;
+  isu?: string;
+  publicURL?: string;
+};
+export async function serverAccess(): Promise<AccessStatus> {
+  const response = await fetch("./api/slides/status", {
+    cache: "no-store",
+    credentials: "same-origin",
+    redirect: "error",
+    headers: { Accept: "application/json", ...demoHeaders() },
+    signal: AbortSignal.timeout(4500),
+  });
+  if (!response.ok) throw Error("Не удалось проверить доступ к курсу.");
+  const access = await response.json();
+  if (
+    !access ||
+    !["guest", "teacher", "admin", "student"].includes(access.role) ||
+    typeof access.mock !== "boolean"
+  )
+    throw Error("Сервис доступа недоступен.");
+  return access;
+}
+export function clearOldAccess() {
+  try {
+    sessionStorage.removeItem("wave2d.slides.session");
+    sessionStorage.removeItem("wave2d.slides.session.owner");
+  } catch {
+    /* Storage is optional. */
+  }
+}
 export function setMockSession(role: Profile | null) {
   localRole = role;
   const session = profileSession(role);

@@ -1,6 +1,6 @@
 /* The editor shares the scaled sheet and scroll bounds with the projector. */
 .workspace {
-  background: #111219;
+  background: var(--bg);
   display: flex;
   flex: 1;
   min-width: 0;
@@ -41,9 +41,9 @@
   align-items: center;
   padding: 2px;
   background: #1a1b24f7;
-  border: 1px solid #3c3e4c;
+  border: 1px solid #424450;
   box-shadow: 0 6px 20px #0003;
-  border-radius: 10px;
+  border-radius: 7px;
   z-index: 3;
 }
 .studio-mode .workspace-zoom :is(.studio-icon-btn, .studio-btn) {
@@ -61,8 +61,8 @@
 .studio-mode
   .workspace-zoom
   button:is(:hover, :focus-visible, [aria-pressed="true"]) {
-  color: #d5caff;
-  background: #332e4e;
+  color: var(--accent-light);
+  background: var(--tint);
 }
 .workspace .pan-ready,
 .workspace .pan-ready * {
@@ -102,11 +102,11 @@
   max-height: min(320px, calc(100dvh - 16px));
   overflow: auto;
   padding: 6px;
-  border: 1px solid #424557;
-  border-radius: 12px;
+  border: 1px solid #424450;
+  border-radius: 7px;
   box-shadow: 0 10px 24px #0006;
   z-index: 20;
-  background: #20212c;
+  background: var(--control);
 }
 .studio-mode .slide-menu .studio-btn {
   padding: 9px 10px;
@@ -120,38 +120,15 @@
   color: #ffb5a5;
 }
 .studio-mode .slide-menu .studio-btn:enabled:hover {
-  background: #343545;
+  background: var(--edge);
 }
-.question-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  background: #191a24;
-  border-bottom: 1px solid #313242;
-  padding: 7px clamp(12px, 2.1vw, 36px);
-  font-size: 14px;
-  color: #b9bbcc;
-}
-.question-actions label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.question-actions select,
-.slide-control select,
-.test-mode select {
+.slide-control select {
   font: inherit;
   color: #e0e0ef;
-  background: #232534;
-  border: 1px solid #414354;
+  background: var(--line);
+  border: 1px solid #424450;
   padding: 7px 8px;
   border-radius: 6px;
-}
-.studio-mode .question-actions button {
-  min-height: 34px;
-  padding-block: 6px;
 }
 .slide-block {
   position: relative;
@@ -193,12 +170,12 @@
   outline-offset: -1px;
 }
 .editable .slide-content:not(.moving) .slide-block:hover {
-  outline: 1px solid #847ba0;
+  outline: 1px solid var(--tint-border);
   z-index: 3;
 }
 .editable .slide-block.selected,
 .editable .slide-content:not(.moving) .slide-block.selected:hover {
-  outline: 1.5px solid #bca9ff;
+  outline: 1.5px solid var(--accent);
   z-index: 4;
 }
 .editable .slide-block[data-block="answers"] {
@@ -231,8 +208,8 @@
   margin-bottom: 16px;
 }
 .studio-mode .model-placement [aria-pressed="true"] {
-  background: #3a3255;
-  border-color: #aa92fb;
+  background: var(--tint);
+  border-color: var(--accent);
 }
 .studio-mode button.revision-remove {
   color: #ffb5ad;
@@ -254,9 +231,9 @@
   display: flex;
   padding: 3px;
   gap: 2px;
-  border: 1px solid #575270;
-  border-radius: 10px;
-  background: #222230;
+  border: 1px solid var(--tint-border);
+  border-radius: 7px;
+  background: var(--control);
   box-shadow: 0 4px 14px #0005;
 }
 /* Cross the gap between the block and its floating controls without closing them. */
@@ -278,7 +255,7 @@
   background: none;
 }
 .studio-mode .block-actions .studio-icon-btn:hover {
-  background: #403959;
+  background: var(--tint);
 }
 .studio-mode .block-actions .delete-block:hover {
   color: #ffaba9;
@@ -315,14 +292,14 @@
 .studio-mode .block-edge::before {
   content: "";
   background: #ede7ff;
-  border: 1px solid #7054b0;
+  border: 1px solid var(--accent);
   border-radius: 4px;
   width: 8px;
   height: 8px;
   box-shadow: 0 1px 3px #0004;
 }
 .studio-mode .block-edge:is(:hover, :focus-visible)::before {
-  background: #b69cff;
+  background: var(--accent);
   border-color: #fff;
 }
 .studio-mode :is(.edge-n, .edge-s) {
@@ -456,8 +433,8 @@
   overflow-wrap: anywhere;
 }
 .version-list .studio-item[aria-pressed="true"] {
-  background: #342e4d;
-  border-color: #967fe7;
+  background: var(--tint);
+  border-color: var(--accent);
 }
 .version-inspect {
   min-width: 0;
@@ -517,9 +494,6 @@
     width: 25px;
     min-height: 23px;
   }
-  .question-actions {
-    padding: 5px 12px;
-  }
 }
 @media (max-width: 650px) {
   .studio-mode .studio-tools .studio-tool-group {
@@ -547,19 +521,6 @@
   }
   .studio-mode .studio-tools .studio-tool-group button {
     width: 28px;
-  }
-  .question-actions {
-    font-size: 12px;
-    padding: 5px 8px;
-  }
-  .question-actions label {
-    gap: 4px;
-  }
-  .question-actions select {
-    padding: 6px 1px;
-  }
-  .studio-mode .question-actions button {
-    padding: 5px 8px;
   }
   .workspace .editor-stage {
     margin-bottom: 46px;
@@ -604,19 +565,13 @@
     font-size: 12px;
     padding-inline: 5px;
   }
-  .question-actions label span {
-    display: none;
-  }
-  .platform .question-actions select {
-    font-size: 13px;
-  }
 }
 
 .version-slide {
   max-width: calc(100% - 94px);
   flex: 1;
-  background: #252636;
-  border: 1px solid #474554;
+  background: var(--line);
+  border: 1px solid #424450;
   color: inherit;
   padding: 8px;
   border-radius: 6px;
@@ -675,7 +630,6 @@
   }
 }
 .studio-mode .poll-experiment {
-  --accent: #b9a7ff;
   font-family: inherit;
 }
 
@@ -694,22 +648,6 @@
     gap: 7px 12px;
   }
 }
-.platform .new-actions {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-}
-.studio-mode .new-actions button.studio-link {
-  display: inline-flex;
-  align-items: center;
-  padding: 7px;
-  gap: 4px;
-  color: #c9bfff;
-}
-.platform .new-actions .studio-icon {
-  width: 15px;
-  height: 15px;
-}
 .studio-mode .studio-dialog:has(.create-material) {
   width: min(94vw, 1090px);
 }
@@ -727,8 +665,8 @@
   line-height: 1.3;
 }
 .studio-mode .template-scope .studio-link[aria-pressed="true"] {
-  color: #ded9ff;
-  background: #343049;
+  color: var(--accent-light);
+  background: #424450;
   border-radius: 7px;
 }
 .create-material {
@@ -758,7 +696,7 @@
   gap: 8px;
   font-size: 15px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 7px;
   text-align: left;
   overflow-wrap: anywhere;
   line-height: 1.35;
@@ -769,11 +707,11 @@
   margin-top: 8px;
 }
 .studio-mode .create-groups :is(button, a):hover {
-  background: #242534;
+  background: var(--line);
 }
 .studio-mode .create-groups button[aria-pressed="true"] {
-  color: #ded9ff;
-  background: #343049;
+  color: var(--accent-light);
+  background: #424450;
 }
 .material-types,
 .new-material form,
@@ -837,10 +775,6 @@
   .studio > .studio-bar .studio-primary .studio-icon {
     display: none;
   }
-  .studio-mode .new-actions button.studio-link {
-    font-size: 13px;
-    padding-inline: 5px;
-  }
 }
 @media (max-width: 900px) {
   .studio > .studio-bar .studio-primary {
@@ -874,7 +808,7 @@
   }
   .mobile-course-select .studio-icon {
     flex: none;
-    color: #b9acff;
+    color: var(--accent);
   }
   .mobile-course-select label .studio-icon {
     position: absolute;
@@ -890,10 +824,10 @@
     width: 100%;
     margin: 0;
     padding: 9px 36px;
-    color: #dfdcfa;
-    background: #282738;
+    color: var(--accent);
+    background: var(--line);
     border: 1px solid #49465b;
-    border-radius: 8px;
+    border-radius: 7px;
     text-overflow: ellipsis;
     font-size: 15px;
   }
@@ -918,10 +852,6 @@
     order: 3;
     max-width: 46%;
     overflow: hidden;
-  }
-  .studio > .studio-bar .new-actions .studio-link {
-    font-size: 13px;
-    padding: 6px 5px;
   }
   .studio > .studio-bar > .studio-btn {
     padding: 6px;
@@ -958,30 +888,24 @@
     padding: 0;
     border: none;
   }
-  .studio > .studio-bar .new-actions .studio-link {
-    padding-inline: 2px;
-  }
-  .studio > .studio-bar .new-actions .studio-icon {
-    width: 12px;
-  }
 }
 
 .template-deck .template-curve {
   padding: 10%;
-  background: linear-gradient(137deg, #32284f, #191c2c);
+  background: var(--grid), var(--surface);
 }
 .template-deck .template-curve .studio-curve {
-  color: #b6a4ff;
+  color: var(--accent);
 }
 .template-deck:nth-child(3n + 2) .template-curve {
-  background: linear-gradient(137deg, #183c47, #151e2f);
+  background: var(--grid), var(--surface);
 }
 .template-deck:nth-child(3n + 2) .template-curve .studio-curve {
-  color: #7cdecd;
+  color: var(--green);
 }
 .template-deck:nth-child(3n + 3) .template-curve {
-  background: linear-gradient(137deg, #273755, #1e1e33);
+  background: var(--grid), var(--surface);
 }
 .template-deck:nth-child(3n + 3) .template-curve .studio-curve {
-  color: #94bdff;
+  color: var(--action);
 }

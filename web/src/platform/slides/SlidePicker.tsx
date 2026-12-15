@@ -1,16 +1,20 @@
+import { workshops } from "../workshops";
+import { audienceIndex } from "../assessment";
 import { useState, useRef, useEffect } from "react";
 import { Icon, Modal, Thumb } from "./Visuals";
 import type { Slide } from "./deck";
 import { visuals } from "./templates";
-import { investigations } from "../investigations";
 
 export function slideLabel(s: Slide) {
   const step = visuals.get(s.visual ?? "")?.step;
   if (step?.kind === "audience") {
-    const task = investigations[step.workshop].find(
-      (q) => q.id === step.question,
+    const label = workshops.find((w) => w.id === step.workshop)?.title;
+    const list = audienceIndex[step.workshop];
+    return (
+      "QR · " +
+      (label ?? "Вопрос для аудитории") +
+      (list.length > 1 ? " · " + (list.indexOf(step.question) + 1) : "")
     );
-    if (task) return "QR · " + task.prompt;
   }
   return s.title || s.text?.split("\n")[0] || "Слайд";
 }

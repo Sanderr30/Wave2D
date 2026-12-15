@@ -105,7 +105,7 @@ for (const mode of ["local", "remote", "unavailable"]) {
       await page.evaluate(() => localStorage.clear());
     } else {
       if (mode === "unavailable")
-        await expect(page.locator(".host-status")).toContainText("503");
+        await expect(page.locator(".wave-toast")).toContainText("503");
       expect(writes).toBe(0);
       if (mode === "local") expect(reads).toBe(0);
     }
@@ -149,8 +149,9 @@ test("classical, stationary and coherent oscillators share navigation on mobile"
   ).toBeLessThanOrEqual(375);
 });
 
-test("site accounts isolate local slides and never reuse another lecturer's tab credential", async ({
+test("the verified ISU allowlist gates the editor and site profiles isolate drafts", async ({
   page,
+  baseURL,
 }) => {
   let id = "A",
     stalled = false;
@@ -174,6 +175,36 @@ test("site accounts isolate local slides and never reuse another lecturer's tab 
       },
     });
   });
+  const origin = new URL(baseURL!).origin;
+  const gateway = wave2dRoomGateway({
+    publicBase: origin + "/",
+    upstream: "http://127.0.0.1:14419/",
+    identityKey: process.env.WAVE2D_TEST_ROOM_BRIDGE!,
+    readSession: () =>
+      stalled
+        ? null
+        : {
+            id,
+            isu: id === "A" ? "654321" : id === "B" ? "654322" : "654323",
+            role: id === "C" ? "admin" : "student",
+          },
+  });
+  await page.route("**/api/slides/**", async (route) => {
+    const r = route.request();
+    const res = await gateway(
+      new Request(r.url(), {
+        method: r.method(),
+        headers: await r.allHeaders(),
+        body: r.postData(),
+      }),
+    );
+    expect(res).toBeTruthy();
+    await route.fulfill({
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      body: await res.text(),
+    });
+  });
   await page.route("**/site/logout", (r) =>
     r.fulfill({
       body: "Выход выполнен",
@@ -190,7 +221,7 @@ test("site accounts isolate local slides and never reuse another lecturer's tab 
   await name.fill(title);
   await expect(name).toHaveValue(title);
   await account.click();
-  await expect(page.getByText("Преподаватель", { exact: true })).toBeVisible();
+  await expect(page.getByText("Администратор", { exact: true })).toBeVisible();
   await expect(page.getByText(/тестовый режим/)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.evaluate(() => {
@@ -211,12 +242,20 @@ test("site accounts isolate local slides and never reuse another lecturer's tab 
   await page.getByRole("button", { name: "Материалы", exact: true }).click();
   await expect(page.locator(".saved-draft")).toHaveCount(1);
   await expect(page.locator(".saved-draft")).toContainText("Материал Б");
+  id = "C";
+  await page.reload();
+  await expect(
+    page.getByText("Редактор доступен администратору"),
+  ).toBeVisible();
+  await expect(name).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Материалы", exact: true }),
+  ).toHaveCount(0);
   stalled = true;
   await page.reload();
-  await expect(name).toBeVisible();
-  await expect(name).not.toHaveValue("Материал Б");
-  await page.getByRole("button", { name: "Материалы", exact: true }).click();
-  await expect(page.locator(".saved-draft")).toHaveCount(0);
+  await expect(page.locator(".access-panel")).toBeVisible();
+  await expect(name).toHaveCount(0);
+  await expect(page.getByText(/Материал Б/)).toHaveCount(0);
   stalled = false;
   id = "A";
   await page.reload();
@@ -254,7 +293,7 @@ test("a site's verified roster survives a device change and appears only in the 
     const site = wave2dApi({ origin, readSession });
     const rooms = wave2dRoomGateway({
       publicBase: origin + "/wave2d/",
-      upstream: "http://127.0.0.1:14418/",
+      upstream: "http://127.0.0.1:14419/",
       identityKey: process.env.WAVE2D_TEST_ROOM_BRIDGE!,
       readSession,
     });
@@ -271,7 +310,10 @@ test("a site's verified roster survives a device change and appears only in the 
         : await rooms(req);
       if (api) {
         const body = await api.text();
-        if (!path.endsWith("/results")) expect(body).not.toContain('"isu":');
+        if (path.endsWith("/slides/status"))
+          expect(JSON.parse(body).isu).toBe(isu);
+        else if (!path.endsWith("/results"))
+          expect(body).not.toContain('"isu":');
         await route.fulfill({
           status: api.status,
           headers: Object.fromEntries(api.headers),
@@ -311,8 +353,9 @@ test("a site's verified roster survives a device change and appears only in the 
       await expect(
         student.getByText("Ведущий получит ваш номер ИСУ вместе с ответами."),
       ).toBeVisible();
+      await expect(student.getByRole("radio")).toHaveCount(0);
+      await student.getByRole("button", { name: "Участвовать" }).click();
       if (index === 0) {
-        await student.getByRole("button", { name: "Участвовать" }).click();
         await expect(student.getByRole("radio").nth(1)).toBeChecked();
       }
       await student.getByRole("radio").nth(index).check();

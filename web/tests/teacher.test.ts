@@ -1,10 +1,7 @@
+import { example } from "../private/legacyExample";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  example,
-  parseLessons,
-  lessonLimit,
-} from "../src/platform/teacherLessons";
+import { parseLessons, lessonLimit } from "../src/platform/teacherLessons";
 
 test("teacher file validation accepts lectures and practice, and rejects broken references and keys", () => {
   const parse = (...lessons: unknown[]) =>

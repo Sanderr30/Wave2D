@@ -188,7 +188,7 @@ test("share menu floats without resizing the toolbar and closes on Escape or sel
   }
 });
 
-test("student goes from a lecture question to a lab and its test and returns to the same course", async ({
+test("student skips the QR slide, can open its lab and test from the course, and return", async ({
   page,
 }) => {
   const address = "/#show/atomic-1/9?course=wave2d-atomic";
@@ -200,11 +200,21 @@ test("student goes from a lecture question to a lab and its test and returns to 
   await expect(page.getByRole("button", { name: "Показать QR" })).toHaveCount(
     0,
   );
-  await page.getByRole("link", { name: "Открыть опыт" }).click();
+  await expect(page.locator(".audience-task")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Выбрать слайд" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("button", { name: /QR ·/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.goto("/#program?tab=experiments");
+  await page
+    .locator('.course-materials a[href^="#sandbox/polarizers"]')
+    .click();
   await expect(page).toHaveURL(/#sandbox\/polarizers\?course=wave2d-atomic/);
   await page.getByRole("link", { name: "Пройти тест" }).click();
   await expect(page).toHaveURL(/#practice\/polarizers\?course=wave2d-atomic/);
-  await page.getByRole("button", { name: "К курсу" }).click();
+  await page.getByRole("link", { name: "К курсу" }).click();
   await expect(page).toHaveURL(/#program\?tab=tests/);
   await page.goto(address);
   await account.click();

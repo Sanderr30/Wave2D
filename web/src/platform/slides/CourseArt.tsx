@@ -1,10 +1,9 @@
-import { memo, useId } from "react";
+import { memo } from "react";
 import { atomicId, generalId } from "./courses";
 import { CoverArt } from "./Visuals";
 
 // Decorative covers; scientific diagrams are confined to the lessons.
 export const CourseArt = memo(function CourseArt({ id }: { id: string }) {
-  const key = useId().replaceAll(":", "");
   const phase = Array.from(id).reduce((sum, c) => sum + c.charCodeAt(0), 0);
   if (id === generalId)
     return (
@@ -13,8 +12,11 @@ export const CourseArt = memo(function CourseArt({ id }: { id: string }) {
       </div>
     );
   const atom = id === atomicId;
-  const hue = atom ? 251 : [160, 194, 225, 279, 320, 26][phase % 6];
-  const count = atom ? 28 : 20;
+  const rotation = atom ? 0 : (phase % 42) - 21;
+  const colors = atom
+    ? ["#ff689a", "#ff9c40", "#abc776"]
+    : ["#e580ef", "#77ccba", "#f4b863"];
+  const rx = atom ? 154 : 124 + (phase % 34);
   return (
     <svg
       viewBox="0 0 480 178"
@@ -22,42 +24,37 @@ export const CourseArt = memo(function CourseArt({ id }: { id: string }) {
       className="syllabus-art"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={key + "ink"} x2="95%" y2="35%">
-          <stop stopColor={"hsl(" + hue + " 90% 80%)"} />
-          <stop offset="1" stopColor={"hsl(" + (hue - 56) + " 76% 75%)"} />
-        </linearGradient>
-        <linearGradient id={key + "base"} x2=".95" y2=".6">
-          <stop stopColor={"hsl(" + hue + " 28% 22%)"} />
-          <stop offset="1" stopColor={"hsl(" + (hue - 32) + " 30% 13%)"} />
-        </linearGradient>
-      </defs>
-      <rect width="480" height="178" fill={"url(#" + key + "base)"} />
-      <g fill="none" stroke={"url(#" + key + "ink)"} strokeWidth="1.15">
-        {Array.from({ length: count }, (_, i) => (
-          <ellipse
-            key={i}
-            cx="240"
-            cy="89"
-            rx={atom ? 176 : 160 + i * 2}
-            ry={atom ? 48 + i * 0.4 : 20 + i * 2}
-            opacity={0.29 + (i / count) * 0.49}
-            transform={
-              "rotate(" +
-              ((atom ? -21 : (phase % 28) - 14) + i * (atom ? 1.55 : 0.72)) +
-              " 240 89)"
-            }
-          />
-        ))}
+      <g transform={"translate(240 89) rotate(" + rotation + ")"}>
+        <path
+          d="M-270 0H270M0 -98V98"
+          stroke="#69616a"
+          strokeOpacity=".7"
+          strokeDasharray="3 5"
+        />
+        {colors.map((color, i) => {
+          const a = Math.PI * [0.82, 1.81, 1.14][i];
+          const ry = atom ? 39 : 28 + (phase % 28);
+          const x = rx * Math.cos(a),
+            y = ry * Math.sin(a);
+          return (
+            <g key={color} transform={"rotate(" + [-24, 22, 0][i] + ")"}>
+              <ellipse
+                rx={rx}
+                ry={ry}
+                fill={color}
+                fillOpacity=".022"
+                stroke={color}
+                strokeOpacity=".83"
+                strokeWidth="1.4"
+              />
+              <circle cx={x} cy={y} r="6.8" fill="#111219" stroke={color} />
+              <circle cx={x} cy={y} r="3.5" fill={color} />
+            </g>
+          );
+        })}
+        <circle r="13" fill="#ff591a" fillOpacity=".1" stroke="#ff591a" />
+        <circle r="6" fill="#ff591a" />
       </g>
-      {atom && (
-        <g>
-          <circle cx="240" cy="89" r="13" fill="#9482ff" opacity=".18" />
-          <circle cx="240" cy="89" r="6.4" fill="#d2c8ff" />
-          <circle cx="76" cy="152" r="4" fill="#d9cbff" />
-          <circle cx="405" cy="28" r="4" fill="#96ebdf" />
-        </g>
-      )}
     </svg>
   );
 });

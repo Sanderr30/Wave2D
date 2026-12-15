@@ -1,8 +1,12 @@
+import { usePublic } from "./publicData";
 import { CreateMaterial, type MaterialKind } from "./CreateMaterial";
+import { courseHref } from "./courses";
+import { attachPublished } from "./quickCourse";
+import { notify, useNotice } from "../Notices";
 import { AccountButton } from "../HostTools";
 import { useState, useRef, useEffect } from "react";
 import { download } from "../storage";
-import { CopyLink, sharedLink } from "../CopyLink";
+import { Publication } from "./Publication";
 import { uniqueId } from "../id";
 import {
   type Slide,
@@ -10,23 +14,23 @@ import {
   type Draft,
   type SaveMode,
   blankSlide,
-  exampleDeck,
+  type Deck,
+  readDeck,
   maxSlides,
   newDraft,
   problem,
   replaceExperiment,
   validId,
 } from "./deck";
-import { slidesAPI, SlideError } from "./storage";
+import { slidesAPI } from "./storage";
 import { useDraft } from "./useDraft";
 import { templates } from "./templates";
 import { Workspace } from "./Workspace";
 import { SlideMenu } from "./SlideMenu";
 import { Canvas } from "./Canvas";
-import { Access, Collections, History, Library, Templates } from "./Dialogs";
+import { Collections, History, Library, Templates } from "./Dialogs";
 import {
   Show,
-  PollButtons,
   type PollMode,
   ProjectionFallback,
   roomKey,
@@ -46,14 +50,29 @@ type Dialog =
   | "collection"
   | "templates"
   | "replace"
-  | "login"
+  | "feedback"
   | "share"
   | "remove"
   | null;
-type AfterLogin = SaveMode | "collection" | "history";
 export function Editor({ query = "" }: { query?: string }) {
-  const d = useDraft();
-  const { draft, index, key, saving } = d;
+  const { data, error } = usePublic<Deck>("editor-example");
+  if (!data && !error)
+    return (
+      <div className="studio-loading" role="status">
+        Открываем редактор…
+      </div>
+    );
+  const example = data
+    ? readDeck(data)
+    : { title: "", slides: [blankSlide("cover")] };
+  return <EditorWorkspace example={example} query={query} />;
+}
+function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
+  const d = useDraft(example);
+  const [adding, busyCourse] = useState(false);
+  const [publishError, setPublishError] = useState("");
+  useNotice(d.validation);
+  const { draft, index, saving } = d;
   const { deck } = draft;
   const slide = deck.slides[index];
   const [creation, setCreation] = useState<{
@@ -83,11 +102,9 @@ export function Editor({ query = "" }: { query?: string }) {
     resume?.room ? "resume" : null,
   );
   const [form, setForm] = useState("");
-  const [pending, after] = useState<AfterLogin>("collection");
-  const [notice, setNotice] = useState<{ text: string; mutation: string }>();
-  const note = notice?.mutation === draft.mutation ? notice?.text : undefined;
-  const tell = (text: string) =>
-    setNotice(text ? { text, mutation: draft.mutation } : undefined);
+  const tell = (text: string) => {
+    if (text) notify(text);
+  };
   const strip = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const newQuestion = useRef<HTMLButtonElement>(null);
@@ -99,12 +116,8 @@ export function Editor({ query = "" }: { query?: string }) {
   };
   const last = deck.slides.length - 1,
     full = last + 1 >= maxSlides;
-  const blocked = saving || d.conflict;
-  useEffect(() => {
-    if (!note) return;
-    const timer = setTimeout(() => tell(""), 3000);
-    return () => clearTimeout(timer);
-  }, [note]);
+  const blocked = saving || adding || d.conflict;
+
   useEffect(() => {
     const rail = strip.current;
     if (!rail) return;
@@ -243,8 +256,24 @@ export function Editor({ query = "" }: { query?: string }) {
     // second template link in the same editor works, even for the same deck.
     location.replace("#author");
     const template = templates.find((t) => t.id === params.get("template"));
-    if (template) load(newDraft(template.create()));
-    else if (params.has("new")) {
+    const courseParam = params.get("course");
+    const courseId =
+      courseParam && validId.test(courseParam) ? courseParam : undefined;
+    const edit = params.get("edit");
+    if (edit && validId.test(edit)) {
+      void d
+        .fetchVersion({ id: edit, revision: 0 }, undefined, courseId)
+        .catch((e) => d.setIssue(e.message));
+      return;
+    }
+    const templateDraft = (deck: Draft["deck"]) =>
+      load({ ...newDraft(deck), courseId });
+    if (template) {
+      const content = template.create();
+      if (content instanceof Promise)
+        void content.then(templateDraft).catch((e) => d.setIssue(e.message));
+      else templateDraft(content);
+    } else if (params.has("new")) {
       const id = params.get("course");
       create(
         params.get("new") === "test" ? "test" : "lecture",
@@ -259,23 +288,28 @@ export function Editor({ query = "" }: { query?: string }) {
       "application/json",
     );
   }
-  function login(mode: AfterLogin) {
-    after(mode);
-    open("login");
-  }
-  async function save(mode: SaveMode = "draft", credential = key) {
+  async function save(mode: SaveMode = "draft") {
     if (mode === "publish" && !validForShow()) return;
-    if (!credential) {
-      login(mode);
-      return;
-    }
-    const version = await d.push(mode, credential);
+    const version = await d.push(mode);
     if (!version) {
       close();
       return;
     }
     if (mode === "publish") {
       open("share");
+      setPublishError("");
+      if (version.courseId) {
+        busyCourse(true);
+        try {
+          tell(await attachPublished(version.courseId, version.id));
+        } catch (e) {
+          const message = "Материал сохранён. " + (e as Error).message;
+          notify(message, "error");
+          setPublishError(message);
+        } finally {
+          busyCourse(false);
+        }
+      } else tell("Материал опубликован");
     } else {
       close();
       tell(
@@ -290,25 +324,9 @@ export function Editor({ query = "" }: { query?: string }) {
   const launch: LaunchPoll = async (options) => {
     type Created = { code: string; teacherToken: string };
     const storageKey = roomKey(draft);
-    // Link a known revision to its public practice lock, but never save a
-    // dirty draft or require editor credentials just to show a vote.
-    if (key && draft.revision && !draft.dirty) {
-      try {
-        const created = await slidesAPI<Created>(
-          "editor/" + draft.id + "/rooms",
-          key,
-          { ...options, revision: draft.revision },
-        );
-        return { ...created, storageKey };
-      } catch (error) {
-        if (
-          !(error instanceof SlideError) ||
-          ![401, 404, 409].includes(error.status)
-        )
-          throw error;
-      }
-    }
-    const result = await slidesAPI<Created>("rooms", "", {
+    // A retry after an autosave must use the same route and immutable
+    // question set as the first attempt, even if the draft got a revision.
+    const result = await slidesAPI<Created>("rooms", {
       ...options,
       title: deck.title,
       slides: deck.slides.filter((slide) => slide.kind === "question"),
@@ -372,13 +390,13 @@ export function Editor({ query = "" }: { query?: string }) {
         initialPoll={initialPoll}
         onPosition={d.select}
         source={draft}
+        editorPreview
         close={exitProjection}
-        launch={launch}
+        launch={deck.kind === "test" ? undefined : launch}
       />
     );
   const problemText = d.issue || d.validation;
-  const message = problemText || note;
-  const link = sharedLink("deck/" + draft.id);
+  const message = problemText;
   const status = saving
     ? "Сохранение…"
     : d.conflict
@@ -390,14 +408,18 @@ export function Editor({ query = "" }: { query?: string }) {
           : draft.dirty
             ? "На устройстве"
             : draft.revision
-              ? "На сервере · v" + draft.revision
+              ? draft.published === draft.revision
+                ? "Опубликовано"
+                : draft.auto
+                  ? "Автосохранено"
+                  : "Черновик сохранён"
               : "Пример";
   return (
     <div className="studio">
       <header className="studio-bar">
         <a
           className="studio-brand"
-          href="#course"
+          href={draft.courseId ? courseHref(draft.courseId) : "#course"}
           title="К курсу"
           aria-label="К курсу"
           onClick={(e) => {
@@ -420,28 +442,6 @@ export function Editor({ query = "" }: { query?: string }) {
           <Icon name="folder" />
           Материалы
         </button>
-        <div className="new-actions">
-          <button
-            type="button"
-            className="studio-link"
-            disabled={saving}
-            aria-label="Новая лекция"
-            onClick={() => create("lecture")}
-          >
-            <Icon name="plus" />
-            Лекция
-          </button>
-          <button
-            type="button"
-            className="studio-link"
-            disabled={saving}
-            aria-label="Новый тест"
-            onClick={() => create("test")}
-          >
-            <Icon name="plus" />
-            Тест
-          </button>
-        </div>
         <input
           ref={nameInput}
           className="studio-name"
@@ -458,14 +458,25 @@ export function Editor({ query = "" }: { query?: string }) {
             )
           }
         />
-        <span className="studio-state" role="status">
+        <span
+          className="studio-state"
+          role="status"
+          data-revision={draft.revision}
+        >
           {draft.revision > 0 && !draft.dirty && <Icon name="cloud" />}
           {status}
         </span>
         <div className="studio-primary">
           <button
             className="studio-btn"
-            disabled={blocked}
+            disabled={
+              blocked ||
+              (!!draft.revision &&
+                !draft.auto &&
+                !draft.pending &&
+                !draft.dirty)
+            }
+            title="Сохранить версию черновика"
             onClick={() => void save()}
           >
             <Icon name="save" />
@@ -474,10 +485,13 @@ export function Editor({ query = "" }: { query?: string }) {
           <button
             className="studio-btn"
             disabled={blocked}
-            onClick={() => open("share")}
+            onClick={() => {
+              setPublishError("");
+              open("share");
+            }}
           >
             <Icon name="share" />
-            Публикация
+            {draft.published ? "Публикация" : "Опубликовать"}
           </button>
           <button className="studio-btn primary" onClick={() => preview()}>
             <Icon name="play" />
@@ -486,7 +500,7 @@ export function Editor({ query = "" }: { query?: string }) {
         </div>
         <AccountButton locked={saving || (d.storageError && draft.dirty)} />
       </header>
-      {(message || d.storageError || d.conflict) && (
+      {(d.issue || d.storageError || d.conflict) && (
         <div
           className="studio-notice"
           role={problemText || d.storageError ? "alert" : "status"}
@@ -685,11 +699,28 @@ export function Editor({ query = "" }: { query?: string }) {
                 disabled={full}
                 onClick={() => add("question")}
               >
-                <Icon name="qr" />
-                Вопрос с QR
+                <Icon name={deck.kind === "test" ? "plus" : "qr"} />
+                {deck.kind === "test" ? "Вопрос" : "Вопрос с QR"}
               </button>
             </div>
             <div className="studio-tool-group">
+              {deck.kind === "test" && (
+                <button
+                  className="studio-btn feedback-setting"
+                  title="Когда показывать разбор"
+                  aria-label={
+                    deck.feedback === "each" ? "Разбор сразу" : "Разбор в конце"
+                  }
+                  onClick={() => open("feedback")}
+                >
+                  <Icon name="check" />
+                  <span>
+                    {deck.feedback === "each"
+                      ? "Разбор сразу"
+                      : "Разбор в конце"}
+                  </span>
+                </button>
+              )}
               <button
                 className="studio-icon-btn"
                 title="Отменить"
@@ -713,37 +744,13 @@ export function Editor({ query = "" }: { query?: string }) {
                 title="История версий"
                 aria-label="Версии"
                 disabled={!draft.revision || blocked}
-                onClick={() => (key ? open("history") : login("history"))}
+                onClick={() => open("history")}
               >
                 <Icon name="history" />
                 Версии
               </button>
             </div>
           </div>
-          {slide.kind === "question" && (
-            <div className="question-actions">
-              <label>
-                <span>Ответы</span>
-                <select
-                  aria-label="Разбор самопроверки"
-                  value={deck.feedback ?? "each"}
-                  onChange={(e) =>
-                    d.change(
-                      {
-                        ...deck,
-                        feedback: e.target.value === "end" ? "end" : "each",
-                      },
-                      index,
-                    )
-                  }
-                >
-                  <option value="each">Разбор сразу</option>
-                  <option value="end">Разбор в конце</option>
-                </select>
-              </label>
-              <PollButtons disabled={blocked} open={preview} />
-            </div>
-          )}
           <Workspace
             stage={stage}
             slideId={slide.id}
@@ -764,7 +771,9 @@ export function Editor({ query = "" }: { query?: string }) {
           </Workspace>
         </div>
       </div>
-      {dialog === "templates" && <Templates close={close} select={add} />}
+      {dialog === "templates" && (
+        <Templates close={close} select={add} test={deck.kind === "test"} />
+      )}
       {(dialog === "gallery" ||
         dialog === "replace" ||
         dialog === "attach") && (
@@ -798,8 +807,6 @@ export function Editor({ query = "" }: { query?: string }) {
           close={close}
           initial={creation.type}
           courseId={creation.course}
-          credential={key}
-          login={d.login}
           create={(deck, courseId) => load({ ...newDraft(deck), courseId })}
         />
       )}
@@ -807,34 +814,36 @@ export function Editor({ query = "" }: { query?: string }) {
         <Collections
           currentId={draft.localId}
           close={close}
-          credential={key}
           open={load}
           remote={async (m) => {
             if (await d.fetchVersion(m)) close();
           }}
-          example={() => load(newDraft(exampleDeck()))}
+          example={() => load(newDraft(example))}
           create={create}
           exportDeck={exportDeck}
-          connect={() => login("collection")}
-          logout={() => {
-            d.login("");
-            close();
-          }}
         />
       )}
-      {dialog === "login" && (
-        <Access
-          close={close}
-          enter={(value) => {
-            d.login(value);
-            if (pending === "collection" || pending === "history") {
-              open(pending);
-              return;
-            }
-            close();
-            void save(pending, value);
-          }}
-        />
+      {dialog === "feedback" && (
+        <Modal title="Когда показывать разбор" close={close}>
+          <div className="feedback-settings">
+            {(["each", "end"] as const).map((mode) => (
+              <button
+                className="studio-btn"
+                key={mode}
+                aria-pressed={(deck.feedback ?? "end") === mode}
+                onClick={() => {
+                  d.change({ ...deck, feedback: mode }, index);
+                  close();
+                }}
+              >
+                <Icon name="check" />
+                {mode === "each"
+                  ? "После каждого ответа"
+                  : "После завершения теста"}
+              </button>
+            ))}
+          </div>
+        </Modal>
       )}
       {dialog === "remove" && (
         <Modal title={"Удалить слайд " + (index + 1) + "?"} close={close}>
@@ -866,7 +875,6 @@ export function Editor({ query = "" }: { query?: string }) {
           id={draft.id}
           initial={index}
           copy={(deck) => load(newDraft(deck))}
-          credential={key}
           restore={async (n) => {
             if (
               !confirm(
@@ -885,59 +893,15 @@ export function Editor({ query = "" }: { query?: string }) {
         />
       )}
       {dialog === "share" && (
-        <Modal title="Публикация" close={close}>
-          <div className="studio-share">
-            {draft.published > 0 ? (
-              <>
-                <p>Студентам доступна версия {draft.published}.</p>
-                <a href={link} target="_blank" rel="noreferrer">
-                  {link}
-                </a>
-                <div className="studio-doc-tools">
-                  <CopyLink
-                    address={link}
-                    label="Адрес презентации"
-                    className="studio-btn"
-                  />
-                  <a
-                    className="studio-btn"
-                    href={
-                      "#manage?add=" +
-                      draft.id +
-                      (draft.courseId ? "&course=" + draft.courseId : "")
-                    }
-                  >
-                    Добавить в курс
-                  </a>
-                  <button
-                    className="studio-link"
-                    disabled={blocked}
-                    onClick={() => void save("unpublish")}
-                  >
-                    Снять с публикации
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p>
-                {draft.courseId
-                  ? "После публикации добавьте материал в выбранный курс."
-                  : "По ссылке будет доступна текущая версия."}
-              </p>
-            )}
-            {(!draft.published ||
-              draft.published !== draft.revision ||
-              draft.dirty) && (
-              <button
-                className="studio-btn primary"
-                disabled={blocked}
-                onClick={() => void save("publish")}
-              >
-                {draft.published ? "Опубликовать изменения" : "Опубликовать"}
-              </button>
-            )}
-          </div>
-        </Modal>
+        <Publication
+          draft={draft}
+          busy={adding || saving}
+          blocked={blocked}
+          unsafe={!!d.storageError && draft.dirty}
+          attachFailed={!!publishError}
+          close={close}
+          save={(mode) => void save(mode)}
+        />
       )}
     </div>
   );

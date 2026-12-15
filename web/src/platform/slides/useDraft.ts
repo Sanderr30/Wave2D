@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { AccountContext } from "../HostTools";
 import { uniqueId } from "../id";
 import {
   newDraft,
   asDraft,
-  exampleDeck,
   problem,
   type Draft,
   type Deck,
@@ -12,8 +12,6 @@ import {
   type Meta,
 } from "./deck";
 import {
-  rememberEditor,
-  editorKey,
   latestDraft,
   localList,
   persist,
@@ -30,13 +28,13 @@ import {
 type Snapshot = { deck: Deck; index: number };
 type State = { draft: Draft; index: number };
 
-export function useDraft() {
+export function useDraft(example: Deck) {
   const [state, setState] = useState<State>(() => {
-    const draft = latestDraft() ?? { ...newDraft(exampleDeck()), dirty: false };
+    const draft = latestDraft() ?? { ...newDraft(example), dirty: false };
     return { draft, index: slidePosition(draft) };
   });
   const current = useRef(state);
-  const [key, setKey] = useState(editorKey);
+  const { serverEnabled } = useContext(AccountContext);
   const [issue, setIssue] = useState("");
   const [validation, warn] = useState("");
   const [storageError, setStorageError] = useState(false);
@@ -86,7 +84,7 @@ export function useDraft() {
   }
   function edit(deck: Deck, index: number) {
     warn("");
-    if (!conflict && key) setIssue("");
+    if (!conflict) setIssue("");
     apply(
       {
         ...current.current.draft,
@@ -138,24 +136,16 @@ export function useDraft() {
     apply(draft, slidePosition(draft));
     return true;
   }
-  function login(value: string) {
-    rememberEditor(value);
-    setKey(value);
-    setIssue("");
-  }
   function accept(sent: Draft, version: Version) {
     const live = current.current;
     apply(acknowledged(live.draft, sent, version), live.index);
     return current.current.draft;
   }
-  async function push(
-    mode: SaveMode = "draft",
-    credential = key,
-  ): Promise<Draft | undefined> {
-    if (lock.current || conflict || !credential) return;
+  async function push(mode: SaveMode = "draft"): Promise<Draft | undefined> {
+    if (lock.current || conflict) return;
     let snapshot = current.current.draft;
     if (
-      mode === "draft" &&
+      (mode === "auto" || (mode === "draft" && !snapshot.auto)) &&
       snapshot.revision &&
       !snapshot.dirty &&
       !snapshot.pending
@@ -176,17 +166,23 @@ export function useDraft() {
     setIssue("");
     try {
       if (snapshot.pending) {
-        const version = await recover(snapshot, credential);
+        const version = await recover(snapshot);
         if (version) {
           const result = accept(snapshot, version);
           if (
             !result.dirty &&
-            (mode === "draft" || mode === snapshot.pending.mode)
+            (mode === "auto" ||
+              (mode === "draft" && !result.auto) ||
+              mode === snapshot.pending.mode)
           )
             return result;
           // Keep the content captured by this button click, even if typing continued.
           snapshot = acknowledged(snapshot, snapshot, version);
-        } else if (!snapshot.dirty && snapshot.revision && mode === "draft") {
+        } else if (
+          !snapshot.dirty &&
+          snapshot.revision &&
+          (mode === "draft" || mode === "auto")
+        ) {
           const live = current.current;
           apply({ ...live.draft, pending: undefined }, live.index);
           setIssue(
@@ -200,7 +196,7 @@ export function useDraft() {
         snapshot.pending.localMutation === snapshot.mutation;
       const mutation = retry
         ? snapshot.pending!.mutation
-        : mode === "draft"
+        : mode === "auto"
           ? snapshot.mutation
           : uniqueId();
       const pending = { mutation, mode, localMutation: snapshot.mutation };
@@ -214,17 +210,16 @@ export function useDraft() {
       };
       let version: Version;
       try {
-        version = await saveDeck(request, credential, mode);
+        version = await saveDeck(request, mode);
       } catch (e) {
         if (!(e instanceof SlideError) || e.status !== 0) throw e;
-        const receipt = await recover(request, credential);
+        const receipt = await recover(request);
         if (!receipt) throw e;
         version = receipt;
       }
       return accept(request, version);
     } catch (e) {
       if (e instanceof SlideError) {
-        if (e.status === 401) login("");
         if (e.status === 409) setConflict(true);
         if (e.status >= 400 && e.status < 500 && e.status !== 409) {
           const live = current.current;
@@ -239,30 +234,29 @@ export function useDraft() {
   }
   useEffect(() => {
     if (
-      !key ||
+      !serverEnabled ||
       (!state.draft.dirty && !state.draft.pending) ||
       issue ||
       saving ||
       conflict
     )
       return;
-    const timer = setTimeout(() => void push(), 1800);
+    const timer = setTimeout(() => void push("auto"), 1800);
     return () => clearTimeout(timer);
-  }, [state.draft, issue, key, saving, conflict]);
+  }, [state.draft, issue, serverEnabled, saving, conflict]);
   useEffect(() => {
     const reconnect = () => {
       const d = current.current.draft;
-      if (!conflict && key && (d.dirty || d.pending)) void push();
+      if (!conflict && serverEnabled && (d.dirty || d.pending))
+        void push("auto");
     };
     window.addEventListener("online", reconnect);
     return () => window.removeEventListener("online", reconnect);
-  }, [key, conflict]);
+  }, [serverEnabled, conflict]);
   const { draft, index } = state;
   return {
     draft,
     index,
-    key,
-    login,
     storageError,
     conflict,
     saving,
@@ -289,6 +283,7 @@ export function useDraft() {
     async fetchVersion(
       meta: Pick<Meta, "id" | "damaged" | "revision">,
       rev?: number,
+      courseId?: string,
     ) {
       const read = ++reads.current;
       const active = current.current.draft;
@@ -298,7 +293,6 @@ export function useDraft() {
       if (meta.damaged) {
         const saved = await slidesAPI<Version>(
           "editor/" + meta.id + "/" + meta.revision,
-          key,
         );
         if (stale()) return false;
         return open(
@@ -310,19 +304,23 @@ export function useDraft() {
       }
       const version = await slidesAPI<Version>(
         "editor/" + meta.id + (rev ? "/" + rev : ""),
-        key,
       );
       if (stale()) return false;
       if (rev) {
         if (meta.id !== current.current.draft.id || lock.current || conflict)
           return false;
-        if (current.current.draft.dirty || current.current.draft.pending) {
+        if (
+          current.current.draft.dirty ||
+          current.current.draft.pending ||
+          current.current.draft.auto
+        ) {
           const saved = await push();
           if (!saved || saved.dirty || stale()) return false;
         }
+        // A restore is an explicit choice, so keep it as a new checkpoint.
+        // Leave the last publication intact until the author publishes again.
         change(version.deck, 0);
-        setIssue("");
-        return true;
+        return !!(await push("draft"));
       }
       const copy = localList().drafts.find(
         (d) =>
@@ -331,7 +329,10 @@ export function useDraft() {
           !d.dirty &&
           !d.pending,
       );
-      const next = asDraft(version);
+      const next = {
+        ...asDraft(version),
+        courseId: courseId ?? version.courseId ?? copy?.courseId,
+      };
       return open(
         copy
           ? { ...next, localId: copy.localId, mutation: copy.mutation }

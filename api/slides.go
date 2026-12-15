@@ -1,23 +1,17 @@
 package main
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
-	"unicode/utf8"
 )
 
 const slideLimit = 512 << 10
@@ -53,6 +47,7 @@ type deck struct {
 	Feedback string  `json:"feedback,omitempty"`
 }
 type deckMeta struct {
+	CourseID  string `json:"courseId,omitempty"`
 	Kind      string `json:"kind,omitempty"`
 	ID        string `json:"id"`
 	Revision  int    `json:"revision"`
@@ -61,32 +56,38 @@ type deckMeta struct {
 	Title     string `json:"title"`
 	Count     int    `json:"count"`
 	Questions int    `json:"questions"`
+	Mode      string `json:"mode,omitempty"`
 	Damaged   bool   `json:"damaged,omitempty"`
 }
 type deckVersion struct {
+	Unchanged bool `json:"unchanged,omitempty"`
 	deckMeta
 	Deck     deck   `json:"deck"`
 	Mutation string `json:"mutation,omitempty"`
 	Digest   string `json:"digest,omitempty"`
 }
 type deckChange struct {
+	CourseID string `json:"courseId,omitempty"`
 	Base     *int   `json:"base"`
 	Mutation string `json:"mutation"`
 	Mode     string `json:"mode"`
 	Deck     deck   `json:"deck"`
 }
 type slideStore struct {
+	example   deck
+	programs  []courseVersion
 	mu        sync.RWMutex
 	dir       string
-	key       [32]byte
+	practice  map[string]deckVersion
+	attempts  attemptStore
 	classroom *classroom
 	graphs    map[string]model
 	visuals   map[string]bool
 	builtins  map[string]bool
 }
 
-func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, error) {
-	s := &slideStore{dir: dir, classroom: rooms, graphs: make(map[string]model)}
+func openSlides(dir string, c catalog, rooms *classroom) (*slideStore, error) {
+	s := &slideStore{example: c.Example, programs: c.Programs, dir: dir, classroom: rooms, graphs: make(map[string]model)}
 	s.visuals = make(map[string]bool)
 	for _, v := range c.Visuals {
 		s.visuals[v] = true
@@ -95,7 +96,9 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 	for _, id := range c.Lectures {
 		s.builtins["lecture/"+id] = true
 	}
+	s.practice = make(map[string]deckVersion)
 	for _, q := range c.Practice {
+		s.practice[q.ID] = makePractice(q)
 		s.builtins["practice/"+q.ID] = true
 	}
 	s.builtins["sandbox/quantum"] = true
@@ -116,282 +119,7 @@ func openSlides(dir, key string, c catalog, rooms *classroom) (*slideStore, erro
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	if key == "" {
-		name := filepath.Join(dir, "editor.key")
-		raw, err := os.ReadFile(name)
-		if os.IsNotExist(err) {
-			raw = []byte(randomHex(32) + "\n")
-			err = os.WriteFile(name, raw, 0600)
-		}
-		if err != nil {
-			return nil, err
-		}
-		key = strings.TrimSpace(string(raw))
-	}
-	if len(key) < 24 || len(key) > 256 || strings.ContainsAny(key, " \t\r\n") {
-		return nil, errors.New("WAVE2D_EDITOR_KEY must contain 24 to 256 non-space characters")
-	}
-	s.key = sha256.Sum256([]byte(key))
 	return s, nil
-}
-
-func (s *slideStore) validate(d deck, complete bool) error {
-	if d.Kind != "" && d.Kind != "lecture" && d.Kind != "test" {
-		return apiError{400, "Выберите лекцию или тест."}
-	}
-	hasQuestion := false
-	if d.Feedback != "" && d.Feedback != "each" && d.Feedback != "end" {
-		return apiError{400, "Выберите время проверки ответов."}
-	}
-	if len(d.Slides) < 1 || len(d.Slides) > 60 || utf8.RuneCountInString(d.Title) > 160 {
-		return apiError{400, "Допустимы 1–60 слайдов и название до 160 символов."}
-	}
-	if complete && strings.TrimSpace(d.Title) == "" {
-		return apiError{400, "Укажите название лекции."}
-	}
-	seen := map[string]bool{}
-	for i, p := range d.Slides {
-		bad := func(reason string) error { return apiError{400, fmt.Sprintf("Слайд %d. %s", i+1, reason)} }
-		if !slideID.MatchString(p.ID) || seen[p.ID] {
-			return bad("Проверьте идентификатор слайда.")
-		}
-		seen[p.ID] = true
-		if err := s.checkBlocks(p, complete); err != "" {
-			return bad(err)
-		}
-		maxTitle := 300
-		if p.Kind == "question" {
-			maxTitle = 1000
-		}
-		if utf8.RuneCountInString(p.Title) > maxTitle || utf8.RuneCountInString(p.Text) > 8000 || utf8.RuneCountInString(p.Formula) > 1000 || utf8.RuneCountInString(p.Explanation) > 2000 {
-			return bad("Слишком длинный текст.")
-		}
-		if p.Kind != "question" && (len(p.Options) > 0 || p.Correct != nil || p.Explanation != "") {
-			return bad("Варианты ответа допустимы только в вопросе.")
-		}
-		if p.Experiment != "" || p.Kind == "experiment" || len(p.Parameters) > 0 {
-			graph, ok := s.graphs[p.Experiment]
-			if !ok {
-				return bad("Выберите опыт из библиотеки.")
-			}
-			if len(p.Parameters) > 0 {
-				if len(p.Parameters) != len(graph.controls) {
-					return bad("Укажите все параметры опыта.")
-				}
-				if _, err := graph.parameters(p.Parameters); err != nil {
-					return bad("Проверьте параметры опыта.")
-				}
-			}
-		}
-		switch p.Kind {
-		case "text", "cover", "experiment":
-			if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" && p.Visual == "" && p.Experiment == "" && !p.hasExtraContent() {
-				return bad("Заполните или удалите пустой слайд.")
-			}
-		case "question":
-			hasQuestion = true
-			if len(p.Options) < 2 || len(p.Options) > 6 || (p.Correct != nil && (*p.Correct < 0 || *p.Correct >= len(p.Options))) {
-				return bad("Нужно от двух до шести вариантов ответа.")
-			}
-			if complete && (strings.TrimSpace(p.Title) == "" || p.Correct == nil) {
-				return bad("Введите вопрос и отметьте правильный ответ.")
-			}
-			options := map[string]bool{}
-			for _, v := range p.Options {
-				value := strings.ToLower(strings.Join(strings.Fields(v), " "))
-				if utf8.RuneCountInString(v) > 500 || (complete && (value == "" || options[value])) {
-					return bad("Проверьте варианты ответа. Они должны отличаться.")
-				}
-				options[value] = true
-			}
-		default:
-			return bad("Неизвестный тип слайда.")
-		}
-	}
-	if complete && d.Kind == "test" && !hasQuestion {
-		return apiError{400, "Добавьте в тест хотя бы один вопрос."}
-	}
-	return nil
-}
-
-// One immutable file per revision. Only complete renames are visible to readers.
-func revisions(dir string) ([]int, error) {
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var result []int
-	for _, e := range entries {
-		if !revisionFile.MatchString(e.Name()) {
-			continue
-		}
-		v, _ := strconv.Atoi(strings.TrimSuffix(e.Name(), ".json"))
-		result = append(result, v)
-	}
-	return result, nil
-}
-func versionPath(dir string, rev int) string {
-	return filepath.Join(dir, fmt.Sprintf("%010d.json", rev))
-}
-func (s *slideStore) read(id string, rev int) (deckVersion, error) {
-	dir := filepath.Join(s.dir, id)
-	var v deckVersion
-	if rev == 0 {
-		list, err := revisions(dir)
-		if err != nil {
-			return v, err
-		}
-		if len(list) == 0 {
-			return v, apiError{404, "Лекция не найдена."}
-		}
-		rev = list[len(list)-1]
-	}
-	b, err := os.ReadFile(versionPath(dir, rev))
-	if os.IsNotExist(err) {
-		return v, apiError{404, "Версия не найдена."}
-	}
-	if err != nil {
-		return v, err
-	}
-	if json.Unmarshal(b, &v) != nil || v.ID != id || v.Revision != rev || v.Published < 0 || v.Published > rev || s.validate(v.Deck, false) != nil {
-		return deckVersion{}, invalidRevision
-	}
-	return v, nil
-}
-func (s *slideStore) public(id string) (deckVersion, error) {
-	v, err := s.read(id, 0)
-	if err != nil {
-		return v, err
-	}
-	if v.Published == 0 {
-		return deckVersion{}, apiError{404, "Лекция не опубликована."}
-	}
-	if v.Published != v.Revision {
-		v, err = s.read(id, v.Published)
-		if err != nil {
-			return deckVersion{}, err
-		}
-		if v.Published != v.Revision {
-			return deckVersion{}, invalidRevision
-		}
-	}
-	if s.validate(v.Deck, true) != nil {
-		return deckVersion{}, invalidRevision
-	}
-	return v, nil
-}
-
-// A damaged file must never make the other lectures inaccessible, nor can
-// an earlier draft be promoted to public by falling back automatically.
-func (s *slideStore) lastReadable(id string) (deckMeta, error) {
-	list, err := revisions(filepath.Join(s.dir, id))
-	if err != nil {
-		return deckMeta{}, err
-	}
-	for i := len(list) - 1; i >= 0; i-- {
-		v, err := s.read(id, list[i])
-		if errors.Is(err, invalidRevision) {
-			continue
-		}
-		if err != nil {
-			return deckMeta{}, err
-		}
-		v.Damaged = true
-		return v.deckMeta, nil
-	}
-	return deckMeta{ID: id, Title: "Повреждённая лекция " + id, Damaged: true}, nil
-}
-func (s *slideStore) list(private bool) ([]deckMeta, error) {
-	entries, err := os.ReadDir(s.dir)
-	if err != nil {
-		return nil, err
-	}
-	list := []deckMeta{}
-	for _, e := range entries {
-		if !e.IsDir() || !slideID.MatchString(e.Name()) {
-			continue
-		}
-		var v deckVersion
-		if private {
-			v, err = s.read(e.Name(), 0)
-			if errors.Is(err, invalidRevision) {
-				v.deckMeta, err = s.lastReadable(e.Name())
-			}
-		} else {
-			v, err = s.public(e.Name())
-		}
-		if err != nil {
-			var problem apiError
-			if errors.As(err, &problem) && problem.status == 404 {
-				continue
-			}
-			if !private {
-				continue
-			}
-			return nil, err
-		}
-		list = append(list, v.deckMeta)
-	}
-	sort.SliceStable(list, func(i, j int) bool { return list[i].Updated > list[j].Updated })
-	return list, nil
-}
-func (s *slideStore) save(id string, c deckChange) (deckVersion, error) {
-	var current deckVersion
-	if c.Base == nil || *c.Base < 0 || !clientKey.MatchString(c.Mutation) || (c.Mode != "draft" && c.Mode != "publish" && c.Mode != "unpublish") {
-		return current, apiError{400, "Проверьте версию лекции и способ сохранения."}
-	}
-	if err := s.validate(c.Deck, c.Mode == "publish"); err != nil {
-		return current, err
-	}
-	payload, err := json.Marshal(c)
-	if err != nil {
-		return current, err
-	}
-	digest := fmt.Sprintf("%x", sha256.Sum256(payload))
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	dir := filepath.Join(s.dir, id)
-	prior, err := revisions(dir)
-	if err != nil {
-		return current, err
-	}
-	if len(prior) > 0 {
-		current, err = s.read(id, prior[len(prior)-1])
-		if err != nil {
-			return current, err
-		}
-		if current.Mutation == c.Mutation {
-			if current.Digest == digest && current.Revision == *c.Base+1 {
-				return current, nil
-			}
-			return deckVersion{}, apiError{409, "Запрос сохранения изменился. Проверьте версии лекции."}
-		}
-	}
-	if current.Revision != *c.Base {
-		return deckVersion{}, apiError{409, "На сервере уже есть другая версия."}
-	}
-	rev := current.Revision + 1
-	published := current.Published
-	if c.Mode == "publish" {
-		published = rev
-	} else if c.Mode == "unpublish" {
-		published = 0
-	}
-	meta := deckMeta{ID: id, Kind: c.Deck.Kind, Revision: rev, Published: published, Title: c.Deck.Title, Count: len(c.Deck.Slides), Updated: time.Now().UnixMilli()}
-	for _, p := range c.Deck.Slides {
-		if p.Kind == "question" {
-			meta.Questions++
-		}
-	}
-	v := deckVersion{deckMeta: meta, Deck: c.Deck, Mutation: c.Mutation, Digest: digest}
-	if err = writeVersion(dir, versionPath(dir, rev), v); err != nil {
-		return v, err
-	}
-	trimVersions(dir, prior, published)
-	return v, nil
 }
 
 func slideBody(w http.ResponseWriter, r *http.Request, dst any) error {
@@ -432,7 +160,7 @@ func (s *slideStore) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/slides/")
 	if path == "status" && r.Method == "GET" {
-		return map[string]any{"enabled": s.dir != ""}, nil
+		return s.classroom.accessStatus(r, s.dir != ""), nil
 	}
 	if origin := r.Header.Get("Origin"); origin != "" {
 		u, valid := requestOrigin(origin)
@@ -440,20 +168,49 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 			return nil, apiError{403, "Запрос с другого сайта."}
 		}
 	}
-	if path == "rooms" && r.Method == http.MethodPost {
-		return s.startLocalPoll(w, r)
+	access := s.classroom.identityFor(r)
+	parts := strings.Split(path, "/")
+	private := parts[0] == "editor" || parts[0] == "editor-courses" || parts[0] == "editor-legacy"
+	if path == "editor-example" && r.Method == "GET" {
+		if !access.admin {
+			return nil, adminOnly
+		}
+		return s.example, nil
+	}
+	if private && !access.admin {
+		return nil, adminOnly
+	}
+	if parts[0] == "editor-legacy" {
+		if path != "editor-legacy" || r.Method != "GET" || os.Getenv("WAVE2D_LEGACY_LESSONS") == "" {
+			return nil, apiError{404, "Нет сборника для импорта."}
+		}
+		file, err := os.Open(os.Getenv("WAVE2D_LEGACY_LESSONS"))
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		raw, err := io.ReadAll(io.LimitReader(file, (6<<20)+1))
+		if err != nil || len(raw) > 6<<20 || !json.Valid(raw) {
+			return nil, apiError{400, "Не удалось прочитать сборник."}
+		}
+		return json.RawMessage(raw), nil
+	}
+	if parts[0] == "present" || path == "rooms" {
+		if !access.lecturer {
+			return nil, presenterOnly
+		}
+		return s.presenter(w, r, parts, access)
+	}
+	if parts[0] == "practice" || (parts[0] == "public" && len(parts) == 3 && r.Method == "POST") {
+		return s.testRequest(w, r, parts, access)
 	}
 	if s.dir == "" {
-		return nil, apiError{503, "Серверное хранение отключено."}
-	}
-	parts := strings.Split(path, "/")
-	private := parts[0] == "editor" || parts[0] == "editor-courses"
-	if private {
-		key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		digest := sha256.Sum256([]byte(key))
-		if !ok || subtle.ConstantTimeCompare(digest[:], s.key[:]) != 1 {
-			return nil, apiError{401, "Проверьте ключ преподавателя."}
+		// In standalone mode the two bundled courses still work. There are
+		// deliberately no server publications, not a failed catalog request.
+		if r.Method == "GET" && (path == "public" || path == "courses") {
+			return []struct{}{}, nil
 		}
+		return nil, apiError{503, "Серверное хранение отключено."}
 	}
 	missing := apiError{404, "Страница не найдена."}
 	if private && len(parts) == 3 && r.Method == http.MethodDelete && slideID.MatchString(parts[1]) {
@@ -491,16 +248,8 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 		return s.save(id, change)
 	}
-	if len(parts) == 3 && r.Method == "POST" {
-		if private && parts[2] == "rooms" {
-			return s.startPoll(w, r, id)
-		}
-		if !private && parts[2] == "check" {
-			return s.check(w, r, id)
-		}
-		if !private && parts[2] == "attempt" {
-			return s.attempt(w, r, id)
-		}
+	if private && len(parts) == 3 && parts[2] == "rooms" && r.Method == "POST" {
+		return s.startPoll(w, r, id, false)
 	}
 	if r.Method != "GET" {
 		return nil, apiError{405, "Метод не поддерживается."}
@@ -508,6 +257,9 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if private {
+		if len(parts) == 3 && parts[2] == "visibility" {
+			return s.publicationStatus(id)
+		}
 		if len(parts) == 3 && parts[2] == "history" {
 			revs, err := revisions(filepath.Join(s.dir, id))
 			if err != nil {
@@ -522,7 +274,9 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 				if err != nil {
 					return nil, err
 				}
-				list = append(list, v.deckMeta)
+				if v.Mode != "auto" || i == len(revs)-1 {
+					list = append(list, v.deckMeta)
+				}
 			}
 			return list, nil
 		}
@@ -538,99 +292,9 @@ func (s *slideStore) handle(w http.ResponseWriter, r *http.Request) (any, error)
 	if len(parts) != 2 {
 		return nil, missing
 	}
-	v, err := s.public(id)
+	v, err := s.visibleDeck(id)
 	if err != nil {
 		return nil, err
 	}
-	v.Mutation = ""
-	v.Digest = ""
-	for i := range v.Deck.Slides {
-		v.Deck.Slides[i].Correct = nil
-		v.Deck.Slides[i].Explanation = ""
-	}
-	return v, nil
-}
-
-// Compare the head observed in the history dialog under the same lock as
-// publication. Removing a historical snapshot never renumbers later files.
-func (s *slideStore) removeRevision(id string, rev, base int, course bool) (any, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	dir := filepath.Join(s.dir, id)
-	var latest, published int
-	if course {
-		v, err := s.courseVersion(id, 0)
-		if err != nil {
-			return nil, err
-		}
-		dir, latest, published = s.courseDir(id), v.Revision, v.Published
-	} else {
-		v, err := s.read(id, 0)
-		if err != nil {
-			return nil, err
-		}
-		latest, published = v.Revision, v.Published
-	}
-	if base != latest {
-		return nil, apiError{409, "История изменилась. Откройте версии заново."}
-	}
-	if rev == latest || rev == published {
-		return nil, apiError{409, "Текущая и опубликованная версии защищены."}
-	}
-	if rev > latest {
-		return nil, apiError{404, "Версия не найдена."}
-	}
-	if err := os.Remove(versionPath(dir, rev)); err != nil {
-		if os.IsNotExist(err) {
-			return nil, apiError{404, "Версия не найдена."}
-		}
-		return nil, err
-	}
-	if parent, err := os.Open(dir); err == nil {
-		_ = parent.Sync()
-		_ = parent.Close()
-	}
-	return map[string]int{"deleted": rev}, nil
-}
-
-func writeVersion(dir, path string, v any) error {
-	return writeAtomic(dir, path, ".saving-*", v)
-}
-
-func writeAtomic(dir, path, pattern string, v any) error {
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(dir, pattern)
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	err = json.NewEncoder(f).Encode(v)
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if err = os.Rename(f.Name(), path); err != nil {
-		return err
-	}
-	if parent, e := os.Open(dir); e == nil {
-		_ = parent.Sync()
-		_ = parent.Close()
-	}
-	return nil
-}
-
-func trimVersions(dir string, prior []int, published int) {
-	for len(prior) >= keepVersions {
-		if prior[0] != published {
-			_ = os.Remove(versionPath(dir, prior[0]))
-		}
-		prior = prior[1:]
-	}
+	return studentView(v), nil
 }

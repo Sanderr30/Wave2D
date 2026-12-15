@@ -4,7 +4,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { syllabus, sourceHref } from "../src/platform/syllabus";
 import { course } from "../src/platform/course";
 import { sourceFigures } from "../src/platform/sourceRefinements";
-import { quizzes, gradeQuiz } from "../src/platform/quizData";
+import { gradeQuiz } from "../src/platform/assessment";
+import { quizzes } from "../private/quizData";
 import {
   graphContext,
   workshopContext,

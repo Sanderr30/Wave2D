@@ -1,12 +1,19 @@
-import { AccountButton } from "../HostTools";
+import { AccountButton, AccountContext } from "../HostTools";
 import { matchTerms } from "../course";
 import { CopyLink, sharedLink } from "../CopyLink";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Access, Stamp, RevisionDelete } from "./Dialogs";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useNotice, Feedback } from "../Notices";
+import { Stamp, RevisionDelete } from "./Dialogs";
 import { Icon, Modal } from "./Visuals";
 import { LectureTestsDialog } from "./LectureTestsDialog";
 import { validId, type Meta, type SaveMode } from "./deck";
-import { slidesAPI, editorKey, rememberEditor, SlideError } from "./storage";
+import { slidesAPI, SlideError } from "./storage";
 import { uniqueId } from "../id";
 import {
   allCourses,
@@ -49,7 +56,6 @@ function restored(d: CourseDraft, current?: Course) {
   return d;
 }
 export function Manage({ add, target }: { add?: string; target?: string }) {
-  const [credential, login] = useState(editorKey);
   const [error, warn] = useState("");
   const [refresh, load] = useState(0);
   const [list, set] = useState<{ decks: Meta[]; courses: Course[] }>();
@@ -61,28 +67,24 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
       ? list?.decks.find((d) => d.id === add && !d.damaged)
       : undefined;
   useEffect(() => {
-    if (!credential) return;
     let live = true;
     warn("");
     Promise.all([
-      slidesAPI<Meta[]>("editor", credential),
-      slidesAPI<Course[]>("editor-courses", credential),
+      slidesAPI<Meta[]>("editor"),
+      slidesAPI<Course[]>("editor-courses"),
     ])
       .then(([decks, courses]) => {
         if (live) set({ decks, courses: allCourses(courses) });
       })
       .catch((e) => {
         if (live) {
-          if (e instanceof SlideError && e.status === 401) {
-            rememberEditor("");
-            login("");
-          } else warn(e.message);
+          warn(e.message);
         }
       });
     return () => {
       live = false;
     };
-  }, [credential, refresh]);
+  }, [refresh]);
   function edit(d: CourseDraft, local = false) {
     warn("");
     const current = list?.courses.find((c) => c.id === d.id);
@@ -138,17 +140,8 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
         first={entry.draft}
         firstDirty={entry.local}
         resources={catalog(list.decks)}
-        credential={credential}
         close={done}
         initialError=""
-        reauth={() => {
-          rememberEditor("");
-          login("");
-        }}
-        login={(key) => {
-          rememberEditor(key);
-          login(key);
-        }}
       />
     );
   return (
@@ -159,32 +152,10 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
           {add ? "В редактор" : "К курсам"}
         </a>
         <strong>Управление курсами</strong>
-        {credential && (
-          <button
-            className="studio-link"
-            onClick={() => {
-              rememberEditor("");
-              login("");
-              location.hash = "course";
-            }}
-          >
-            Выйти
-          </button>
-        )}
         <AccountButton />
       </header>
       <div className="manager-list">
-        {!credential ? (
-          <Access
-            close={() => {
-              location.hash = back;
-            }}
-            enter={(v) => {
-              rememberEditor(v);
-              login(v);
-            }}
-          />
-        ) : !list ? (
+        {!list ? (
           error ? (
             <p role="alert">
               {error}{" "}
@@ -211,13 +182,9 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
               </button>
             </div>
             {toAdd && <p>{toAdd.title}</p>}
-            {error && (
-              <p className="slide-error" role="alert">
-                {error}
-              </p>
-            )}
+            <Feedback message={error} />
             {local.damaged && (
-              <p role="alert">Часть черновиков на устройстве недоступна.</p>
+              <Feedback message="Часть черновиков на устройстве недоступна." />
             )}
             {local.drafts.length > 0 && (
               <section>
@@ -302,21 +269,15 @@ export function Manage({ add, target }: { add?: string; target?: string }) {
 function CourseBuilder({
   first,
   firstDirty,
-  credential,
   resources,
   close,
   initialError,
-  reauth,
-  login,
 }: {
   first: CourseDraft;
   firstDirty: boolean;
-  credential: string;
   resources: Resource[];
   close: () => void;
   initialError: string;
-  reauth: () => void;
-  login: (key: string) => void;
 }) {
   const [draft, set] = useState(first);
   const [dirty, mark] = useState(firstDirty);
@@ -377,7 +338,17 @@ function CourseBuilder({
     ? numbered.filter(({ r }) => r && sectionOf(r) === activeSection)
     : numbered;
   const publicUrl = courseHref(draft.id);
-  const missing = draft.items.some((it) => !lookup.get(itemKey(it))?.available);
+  const { publicURL } = useContext(AccountContext);
+  useNotice(message, "success");
+  useNotice(conflict ? undefined : error);
+  useNotice(
+    disk
+      ? "Черновик курса не записан на устройстве. Сохраните его на сервере."
+      : "",
+  );
+  const missing = draft.items.some(
+    (it) => !it.hidden && !lookup.get(itemKey(it))?.available,
+  );
   // The publish and save buttons stay pinned while the library scrolls.
   // Reveal the new public link or the recovery action, even on a phone.
   useLayoutEffect(() => {
@@ -435,11 +406,13 @@ function CourseBuilder({
       });
   }
   async function push(mode: SaveMode, copy = false) {
-    if (lock.current || !credential) return;
+    if (lock.current) return;
     if (
       mode === "unpublish" &&
       !confirm(
-        "Снять курс с публикации? Отдельные презентации останутся доступны.",
+        draft.id === generalId || draft.id === atomicId
+          ? "Вернуть исходную программу? Студенты снова увидят все материалы встроенного курса."
+          : "Снять курс с публикации? Материалы, опубликованные только в этом курсе, станут недоступны.",
       )
     )
       return;
@@ -461,7 +434,6 @@ function CourseBuilder({
       try {
         result = await slidesAPI<Course>(
           path,
-          credential,
           {
             title: sent.title,
             items: sent.items,
@@ -473,13 +445,14 @@ function CourseBuilder({
         );
       } catch (e) {
         if (!(e instanceof SlideError) || e.status !== 0) throw e;
-        const current = await slidesAPI<Course>(path, credential).catch(
-          () => undefined,
-        );
+        const current = await slidesAPI<Course>(path).catch(() => undefined);
         if (current?.mutation !== mutation) throw e;
         result = current;
       }
-      if (result.mutation !== mutation || result.revision !== sent.revision + 1)
+      if (
+        result.mutation !== mutation ||
+        result.revision !== sent.revision + (result.unchanged ? 0 : 1)
+      )
         throw new Error("Сохранение не подтверждено.");
       try {
         dropCourse(sent);
@@ -500,7 +473,6 @@ function CourseBuilder({
       );
     } catch (e) {
       if (e instanceof SlideError) {
-        if (e.status === 401) reauth();
         block(e.status === 409);
       }
       warn((e as Error).message);
@@ -519,23 +491,24 @@ function CourseBuilder({
         <span className="studio-state" role="status">
           {busy
             ? "Сохранение…"
-            : message ||
-              (dirty
-                ? disk
-                  ? "Не сохранено"
-                  : "На устройстве"
-                : draft.revision
-                  ? "На сервере · v" + draft.revision
-                  : draft.id === atomicId || draft.id === generalId
-                    ? "Встроенный курс"
-                    : "Новый курс")}
+            : dirty
+              ? disk
+                ? "Не сохранено"
+                : "На устройстве"
+              : draft.revision
+                ? draft.published === draft.revision
+                  ? "Опубликован"
+                  : "Черновик сохранён"
+                : draft.id === atomicId || draft.id === generalId
+                  ? "Встроенный курс"
+                  : "Новый курс"}
         </span>
         {draft.revision > 0 && (
           <button
             className="studio-link course-history"
             aria-label="Версии"
             title="Версии"
-            disabled={busy || !credential}
+            disabled={busy}
             onClick={() => browse(true)}
           >
             <Icon name="history" />
@@ -575,7 +548,6 @@ function CourseBuilder({
         </div>
         <AccountButton locked={busy || (dirty && !!disk)} />
       </header>
-      {!credential && <Access close={leave} enter={login} />}
       {lecture && (
         <LectureTestsDialog
           lecture={lecture}
@@ -591,7 +563,6 @@ function CourseBuilder({
       )}
       {history && (
         <ProgramHistory
-          credential={credential}
           draft={draft}
           lookup={lookup}
           close={() => browse(false)}
@@ -622,13 +593,8 @@ function CourseBuilder({
           value={draft.title}
           onChange={(e) => change({ title: e.target.value })}
         />
-        {disk && (
-          <p className="slide-error" role="alert">
-            Черновик курса не записан на устройстве. Сохраните его на сервере.
-          </p>
-        )}
-        {error && (
-          <p className="slide-error" role="alert">
+        {error && conflict && (
+          <p className="studio-notice" role="alert">
             {error}{" "}
             {conflict && (
               <button
@@ -644,14 +610,19 @@ function CourseBuilder({
           <div className="attempt-actions">
             <a
               className="studio-link"
-              target="_blank"
-              rel="noreferrer"
               href={publicUrl}
+              onClick={(event) => {
+                if (
+                  busy ||
+                  (dirty && disk && !confirm("Изменения не сохранены. Выйти?"))
+                )
+                  event.preventDefault();
+              }}
             >
-              Открыть курс · v{draft.published} ↗
+              Открыть курс · v{draft.published}
             </a>
             <CopyLink
-              address={sharedLink(publicUrl)}
+              address={sharedLink(publicUrl, publicURL)}
               label="Адрес курса"
               className="studio-link"
             />
@@ -745,7 +716,28 @@ function CourseBuilder({
                     <span>{row + 1}</span>
                     <div>
                       <b>{r?.title || "Материал недоступен"}</b>
-                      <small>{r?.description}</small>
+                      <small>
+                        {r?.description}
+                        {it.hidden ? " · Скрыто" : ""}
+                      </small>
+                      <button
+                        className="studio-link visibility-action"
+                        disabled={busy}
+                        type="button"
+                        onClick={() =>
+                          change({
+                            items: draft.items.map((item) =>
+                              item === it
+                                ? { ...item, hidden: !item.hidden }
+                                : item,
+                            ),
+                          })
+                        }
+                      >
+                        {it.hidden
+                          ? "Показать студентам"
+                          : "Скрыть от студентов"}
+                      </button>
                       {r && sectionOf(r) === "lectures" && (
                         <button
                           className="studio-link assign-tests"
@@ -907,7 +899,6 @@ function CourseBuilder({
 
 function ProgramHistory({
   draft,
-  credential,
   lookup,
   canRestore,
   canCopy,
@@ -915,7 +906,6 @@ function ProgramHistory({
   close,
 }: {
   draft: CourseDraft;
-  credential: string;
   lookup: Map<string, Resource>;
   canRestore: boolean;
   canCopy: boolean;
@@ -927,7 +917,7 @@ function ProgramHistory({
   const [error, warn] = useState("");
   useEffect(() => {
     let live = true;
-    slidesAPI<Course[]>("editor-courses/" + draft.id + "/history", credential)
+    slidesAPI<Course[]>("editor-courses/" + draft.id + "/history")
       .then((data) => {
         if (live) set(data);
       })
@@ -937,7 +927,7 @@ function ProgramHistory({
     return () => {
       live = false;
     };
-  }, [draft.id, credential]);
+  }, [draft.id]);
   const active = list?.[index];
   return (
     <Modal title="Версии курса" close={close} wide>
@@ -1002,7 +992,6 @@ function ProgramHistory({
                 <RevisionDelete
                   key={active.revision}
                   path={"editor-courses/" + draft.id}
-                  credential={credential}
                   head={list[0]}
                   revision={active.revision}
                   removed={() => {

@@ -28,9 +28,9 @@
 .course-tile {
   display: flex;
   flex-direction: column;
-  border: 1px solid #343443;
-  border-radius: 16px;
-  background: #191a21;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface);
   min-width: 0;
   overflow: hidden;
   transition:
@@ -38,8 +38,8 @@
     background 0.15s;
 }
 .course-tile:hover {
-  border-color: #76669a;
-  background: #20212b;
+  border-color: var(--tint-border);
+  background: var(--control);
 }
 .syllabus-art {
   display: block;
@@ -50,8 +50,9 @@
   overflow: hidden;
   position: relative;
 }
-.syllabus-art.course-wave {
-  background: linear-gradient(140deg, #172e35, #1f1f38);
+.platform .syllabus-art {
+  background: var(--grid), var(--bg);
+  border-bottom: 1px solid var(--line);
 }
 .syllabus-art .cover-art {
   position: absolute;
@@ -74,7 +75,7 @@
 .platform .course-tile p {
   margin-top: 10px;
   font-size: 15px;
-  color: #acaec1;
+  color: var(--muted);
 }
 .course-tile > span {
   display: flex;
@@ -83,8 +84,8 @@
   gap: 12px;
   margin: 0 24px;
   padding: 17px 0 20px;
-  border-top: 1px solid #353441;
-  color: #c3b9ff;
+  border-top: 1px solid var(--edge);
+  color: var(--accent);
   font-weight: 500;
 }
 .course-tile > span svg {
@@ -111,10 +112,10 @@
   align-items: center;
   padding: 0 14px;
   gap: 10px;
-  background-color: #1b1c25;
+  background-color: var(--raised);
   color: #e7e2f1;
-  border: 1px solid #414350;
-  border-radius: 9px;
+  border: 1px solid #424450;
+  border-radius: 7px;
   min-width: 0;
   min-height: 46px;
   font: inherit;
@@ -161,16 +162,16 @@
   gap: 8px;
   margin-top: auto;
   font-size: 14px;
-  color: #c3b9ff;
+  color: var(--accent);
 }
 .experiment-library .lab-card {
-  border-radius: 12px;
+  border-radius: 7px;
 }
 .experiment-library .studio-curve {
   width: 100%;
   height: 72px;
   margin-bottom: 24px;
-  color: #bcacff;
+  color: var(--accent);
 }
 .experiment-library .lab-card:nth-child(3n + 2) .studio-curve {
   color: #83d6c3;
@@ -200,7 +201,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #b1afc5;
+  color: var(--muted);
   font-size: 14px;
 }
 .course-trail a svg {
@@ -231,16 +232,16 @@
   max-width: 100%;
   overflow-x: auto;
 }
-.platform .course-tabs a {
+.platform .course-tabs :is(a, button) {
   display: flex;
   align-items: center;
   gap: 9px;
-  color: #a6a4b7;
+  color: var(--muted);
   font-weight: 500;
   padding: 8px 0 12px;
   border-bottom: 2px solid transparent;
 }
-.platform .course-tabs a span {
+.platform .course-tabs :is(a, button) span {
   color: inherit;
   opacity: 0.82;
   font:
@@ -248,12 +249,12 @@
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
-.platform .course-tabs a:hover,
-.platform .course-tabs a[aria-current] {
-  color: #c3b9ff;
-  border-color: #b1a3ff;
+.platform .course-tabs :is(a, button):hover,
+.platform .course-tabs :is(a[aria-current], button[aria-pressed="true"]) {
+  color: var(--accent);
+  border-color: var(--accent);
 }
-.platform .course-tabs a:focus-visible {
+.platform .course-tabs :is(a, button):focus-visible {
   outline-offset: -2px;
 }
 .course-materials {
@@ -284,16 +285,16 @@
   transition: background 0.12s;
 }
 .platform .material-row:hover {
-  background: #1b1b24;
-  color: #cec7ff;
+  background: var(--raised);
+  color: var(--accent-light);
 }
 .material-number {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-  color: #a59bcf;
+  color: var(--accent);
 }
 .material-row > .mark {
-  color: #797885;
+  color: var(--muted);
   width: 16px;
 }
 .material-name {
@@ -306,9 +307,9 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #272439;
-  border-radius: 8px;
-  color: #b9acff;
+  background: var(--line);
+  border-radius: 7px;
+  color: var(--accent);
   height: 38px;
 }
 .material-symbol .studio-curve {
@@ -344,20 +345,20 @@
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   align-items: center;
   gap: 36px;
-  border-radius: 18px;
-  background: linear-gradient(140deg, #232135, #191b27 66%, #19252c);
+  border-radius: 7px;
+  background: var(--surface);
   overflow: hidden;
   position: relative;
-  border: 1px solid #393644;
+  border: 1px solid var(--edge);
 }
 .lecture-intro .syllabus-art {
-  border-radius: 11px;
+  border-radius: 7px;
   width: 100%;
   height: auto;
 }
 .lecture-intro p {
   font-size: 14px;
-  color: #c8bff6;
+  color: var(--accent);
   font-weight: 450;
 }
 .platform .lecture-intro h1 {
@@ -369,7 +370,7 @@
 }
 .lecture-intro .lecture-description {
   margin-top: 14px;
-  color: #b7b7c8;
+  color: var(--muted);
   font-size: 16px;
   font-weight: 400;
 }
@@ -419,7 +420,7 @@
   overflow-wrap: anywhere;
 }
 .outline li span {
-  color: #a29aca;
+  color: var(--accent);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
@@ -429,7 +430,7 @@
   flex-wrap: wrap;
 }
 .platform .plan-actions :is(a, button) {
-  color: #bfb5ec;
+  color: var(--accent);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -439,7 +440,7 @@
   font-size: 15px;
 }
 .platform .plan-actions :is(a, button):hover {
-  color: #e2dfff;
+  color: var(--accent);
 }
 .reference-sources {
   display: grid;
@@ -466,7 +467,7 @@
   .course-materials.two-cols {
     grid-template-columns: minmax(0, 1fr);
   }
-  .platform .course-tabs a {
+  .platform .course-tabs :is(a, button) {
     gap: 6px;
     font-size: 14px;
   }
@@ -496,7 +497,7 @@
   }
 }
 @media (max-width: 350px) {
-  .platform .course-tabs a span {
+  .platform .course-tabs :is(a, button) span {
     display: none;
   }
 }
@@ -506,7 +507,7 @@
   padding-block: 26px;
 }
 .platform .practice-card .practice-start {
-  color: #c4b6ff;
+  color: var(--accent);
 }
 .manager {
   display: flex;
@@ -560,7 +561,7 @@
 .manager .course-name {
   width: 100%;
   border: 0;
-  border-bottom: 1px solid #414354;
+  border-bottom: 1px solid #424450;
   padding: 10px 0;
   background: none;
 }
@@ -579,9 +580,9 @@
 }
 .course-columns section {
   padding: 20px;
-  background: #191a23;
-  border: 1px solid #373847;
-  border-radius: 14px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
   min-height: 280px;
   max-height: min(65dvh, 800px);
   overflow: auto;
@@ -615,12 +616,12 @@
   gap: 4px;
   padding-block: 12px;
   min-width: 0;
-  border-top: 1px solid #353641;
+  border-top: 1px solid var(--edge);
   overflow-wrap: anywhere;
 }
 .course-sequence li > span {
   font-size: 14px;
-  color: #aaa9c3;
+  color: var(--muted);
   margin-right: 8px;
 }
 .course-sequence li > div,
@@ -630,7 +631,7 @@
 }
 .course-columns small {
   display: block;
-  color: #a6a7bb;
+  color: var(--muted);
   font-size: 13px;
 }
 .course-columns b {
@@ -642,8 +643,8 @@
   margin: 4px 0 0;
   padding: 5px 8px;
   min-height: 32px;
-  background: #28263b;
-  color: #d3c8ff;
+  background: var(--edge);
+  color: var(--accent-light);
   font-size: 13px;
   gap: 5px;
 }
@@ -683,7 +684,7 @@
   align-items: center;
   gap: 12px;
   padding: 11px 9px;
-  border-radius: 8px;
+  border-radius: 7px;
   cursor: pointer;
   font-size: 15px;
   line-height: 1.4;
@@ -692,19 +693,19 @@
   width: 18px;
   height: 18px;
   flex: none;
-  accent-color: #b7a5ff;
+  accent-color: var(--accent);
 }
 .assignment-options label:is(:focus-within, :hover) {
-  background: #2a2c39;
+  background: var(--line);
 }
 .assignment-options label:has(:checked) {
-  background: #302d46;
-  color: #ddd4ff;
+  background: var(--edge);
+  color: var(--accent-light);
 }
 .assignment-options small,
 .version-preview small {
   display: block;
-  color: #b6b6cd;
+  color: var(--muted);
   font-size: 13px;
   margin-top: 3px;
 }
@@ -721,7 +722,7 @@
   gap: 16px;
 }
 .studio-mode .resource-entry:hover {
-  background: #242536;
+  background: var(--line);
 }
 .studio-mode .resource-entry[aria-pressed="true"] {
   color: #98e6d1;
@@ -729,9 +730,9 @@
 }
 .empty-course {
   padding: 24px;
-  border: 1px dashed #434357;
-  border-radius: 12px;
-  color: #a9aac1;
+  border: 1px dashed #424450;
+  border-radius: 7px;
+  color: var(--muted);
 }
 @media (min-width: 1480px) {
   .primary-course:only-child {
@@ -791,10 +792,10 @@
   display: block;
   width: 100%;
   aspect-ratio: 16/9;
-  border-radius: 8px;
+  border-radius: 7px;
   overflow: hidden;
-  background: linear-gradient(125deg, #232438, #191e2a);
-  border: 1px solid #363644;
+  background: linear-gradient(125deg, var(--line), var(--control));
+  border: 1px solid var(--edge);
 }
 .template-deck:hover .card-diagram {
   border-color: var(--accent);
@@ -923,5 +924,173 @@
   .course-columns .model-filters[aria-label="Состав курса"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Edit view stays in the course, with the same section navigation. */
+.course-settings {
+  max-width: 1100px;
+  margin: auto;
+}
+.course-settings .course-trail .text-button,
+.course-draft-link a,
+.course-edit-actions,
+.course-edit-bar,
+.visibility-columns,
+.visibility-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.course-edit-bar,
+.course-edit-actions {
+  flex-wrap: wrap;
+}
+.course-edit-bar,
+.visibility-columns {
+  justify-content: space-between;
+}
+.course-settings .course-trail .text-button {
+  padding-block: 5px;
+}
+.course-edit-bar {
+  margin-bottom: 20px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+  gap: 8px 18px;
+}
+.platform .course-settings .course-tabs {
+  margin: 0 0 -7px;
+  border: none;
+}
+.platform .course-tabs button {
+  font-family: inherit;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 11px 0 16px;
+}
+.platform .course-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+.course-settings .search-field {
+  height: 42px;
+  width: min(420px, 100%);
+  background: var(--surface);
+  color: inherit;
+  padding: 8px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  margin-bottom: 12px;
+}
+.course-draft-link {
+  padding: 8px 0 16px;
+  color: #ffb48c;
+}
+.visibility-columns {
+  font: 400 12px/1.5 var(--mono);
+  color: var(--muted);
+  padding: 10px 0;
+}
+.visibility-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.visibility-list li {
+  min-height: 53px;
+  padding: 5px 16px;
+  gap: 14px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.visibility-list li.visible {
+  color: var(--ink);
+}
+.visibility-list li:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.visibility-list .material-number {
+  font-size: 12px;
+  color: var(--muted);
+}
+.visibility-list li:hover,
+.visibility-list li:focus-within {
+  background: var(--raised);
+}
+.visibility-list .icon-btn {
+  color: var(--muted);
+}
+.visibility-list .icon-btn:hover {
+  color: var(--ink);
+  background: var(--edge);
+}
+.platform .wave-switch {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  width: 48px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.wave-switch span {
+  width: 38px;
+  height: 20px;
+  border: 1px solid #525466;
+  border-radius: 20px;
+  background: #282938;
+  display: block;
+  padding: 2px;
+  transition: background 0.15s ease;
+}
+.wave-switch span::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #c9cbd7;
+  transition: transform 0.15s ease;
+}
+.wave-switch[aria-checked="true"] span {
+  background: #f35424;
+  border-color: #ff8259;
+}
+.wave-switch[aria-checked="true"] span::before {
+  transform: translateX(18px);
+  background: white;
+}
+.wave-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.wave-switch:enabled:hover span {
+  border-color: #eceefa;
+}
+@media (max-width: 740px) {
+  .course-settings .course-edit-bar {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+  .course-edit-actions {
+    gap: 6px;
+  }
+  .course-settings .course-edit-actions .button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .course-settings .visibility-list li {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .course-settings .visibility-list .material-number {
+    display: none;
   }
 }

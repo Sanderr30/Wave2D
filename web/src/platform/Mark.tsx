@@ -1,4 +1,9 @@
 const glyphs: Record<string, string> = {
+  warning: "M12 3 2 21h20L12 3z M12 9v5m0 3v.1",
+  plus: "M12 5v14 M5 12h14",
+  settings:
+    "M3 7h3m4 0h11M3 17h10m4 0h4M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  ai: "M10 3c0 6-2 8-8 9 6 1 8 3 8 9 1-6 3-8 9-9-6-1-8-3-9-9ZM19 2v6m-3-3h6",
   edit: "M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z",
   book: "M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H4z M13 7a3 3 0 0 1 3-3h5v15h-5a4 4 0 0 0-3 2",
   lab: "M9 3h6 M10 3v7L4 20h16l-6-10V3 M7 15h10",

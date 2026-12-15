@@ -1,3 +1,4 @@
+import { Feedback } from "./Notices";
 import {
   createContext,
   useContext,
@@ -238,12 +239,8 @@ export function AssistantPanel({
                 </details>
               </details>
             )}
-            {copyStatus && <p role="status">{copyStatus}</p>}
-            {error && (
-              <p role="alert" className="assistant-error">
-                {error}
-              </p>
-            )}
+            <Feedback message={copyStatus} kind="info" />
+            <Feedback message={error} />
             {answer && (
               <div className="assistant-answer" role="status">
                 <h4>Ответ ИИ-помощника</h4>

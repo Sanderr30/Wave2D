@@ -22,3 +22,12 @@ teacher/
 **/*.lectures.tar.tmp.*
 **/room-??????.json
 **/.saving-room-*
+# Browser fixtures and local traces are never inputs to the production build.
+web/classroom/
+web/e2e/
+web/tests/
+web/playwright*.ts
+web/scripts/check-https.ts
+web/blob-report/
+web/.vite/
+**/*.log

@@ -1,3 +1,4 @@
+import { demoHeaders } from "./host";
 import { useEffect, useState } from "react";
 import { experimentById } from "./models";
 import { ExperimentPanel } from "./ExperimentPanel";
@@ -14,9 +15,11 @@ export function TeacherMaterials({ page, id }: { page: string; id?: string }) {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("./teacher/lessons.json", {
+        const response = await fetch("./api/slides/editor-legacy", {
           signal: controller.signal,
-          credentials: "omit",
+          credentials: "same-origin",
+          headers: demoHeaders(),
+          redirect: "error",
           cache: "no-store",
         });
         if (!response.ok) throw new Error("Сборник не загружен.");
@@ -33,12 +36,12 @@ export function TeacherMaterials({ page, id }: { page: string; id?: string }) {
   if (!book) return page === "teacher" ? <p>Загружаем материалы…</p> : null;
   if (book.error)
     return <p role="alert">Не удалось открыть сборник. {book.error}</p>;
-  if (page === "teacher") {
+  if (id) {
     const lesson = book.lessons.find((l) => l.id === id);
     return (
       <>
-        <a className="text-button" href="#program">
-          ← Программа курса
+        <a className="text-button" href="#teacher">
+          ← Сборник
         </a>
         {lesson ? (
           <Lesson key={lesson.id} lesson={lesson} />
@@ -48,13 +51,11 @@ export function TeacherMaterials({ page, id }: { page: string; id?: string }) {
       </>
     );
   }
-  const visible = book.lessons.filter(
-    (l) => page !== "practice" || l.questions.length,
-  );
+  const visible = book.lessons;
   if (!visible.length) return null;
   return (
     <section className="teacher-index">
-      <h2>Дополнительные материалы</h2>
+      <h1>Архив занятий</h1>
       <div className="practice-grid">
         {visible.map((l) => (
           <a className="practice-card" key={l.id} href={"#teacher/" + l.id}>
@@ -85,9 +86,6 @@ function Lesson({ lesson }: { lesson: TeacherLesson }) {
       {lesson.questions.length > 0 && (
         <section>
           <h2>Самопроверка</h2>
-          <p className="subtle">
-            Ответы проверяются в браузере. Результат видите только вы.
-          </p>
           <QuizForm quiz={lesson} />
         </section>
       )}

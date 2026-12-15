@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // Keep the deployment prefix, drop the teacher's query and projector state.
-export function sharedLink(hash: string) {
-  const url = new URL(location.href);
+export function sharedLink(hash: string, base?: string) {
+  const url = new URL(base || location.href);
   url.search = "";
   url.hash = hash;
   return url.href;

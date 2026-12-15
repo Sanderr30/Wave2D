@@ -7,24 +7,24 @@
   width: 36px;
   padding: 0;
   border: 1px solid #49425e;
-  color: #d5ceff;
-  background: #28253a;
+  color: var(--accent-light);
+  background: var(--edge);
   font-size: 14px;
   font-weight: 550;
 }
 .platform .account-avatar:is(:hover, [aria-expanded="true"]) {
   border-color: var(--accent);
-  background: #37304d;
+  background: #424450;
 }
 .platform .wave-popup {
   position: fixed;
   margin: 0;
   inset: auto;
   color: var(--ink);
-  background: #1d1e26;
-  border: 1px solid #393944;
+  background: var(--raised);
+  border: 1px solid var(--edge);
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 7px;
   box-shadow: 0 14px 45px #0007;
   max-width: calc(100vw - 16px);
   overscroll-behavior: contain;
@@ -47,7 +47,7 @@
 .platform .wave-popup.action-file-list .button {
   background: transparent;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -83,12 +83,12 @@
 }
 .platform .account-popup :is(small, .account-exit) {
   padding: 11px 12px 8px;
-  border-top: 1px solid #343541;
+  border-top: 1px solid var(--edge);
   margin-top: 3px;
   border-radius: 0;
 }
 .platform .account-popup button[aria-pressed="true"] {
-  color: #cec5ff;
+  color: var(--accent-light);
   background: #b1a3ff17;
   opacity: 1;
   cursor: default;
@@ -122,8 +122,8 @@
 .reference-page .reference-search {
   padding: 15px 20px;
   gap: 14px;
-  border-radius: 12px;
-  background: #1a1b22;
+  border-radius: 7px;
+  background: var(--raised);
   min-height: 60px;
 }
 .reference-page .reference-search .mark {
@@ -195,7 +195,7 @@
 .query-history svg,
 .search-experiments .mark,
 .matched-materials .mark {
-  color: #9894ac;
+  color: var(--muted);
 }
 .search-experiments {
   display: grid;
@@ -209,7 +209,7 @@
   padding: 11px 15px 11px 11px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 7px;
   font-weight: 500;
   line-height: 1.32;
 }
@@ -226,7 +226,7 @@
   background: #28213f;
   border-radius: 7px;
   overflow: hidden;
-  color: #b5a1ff;
+  color: var(--accent);
 }
 .search-experiments .tiny-plot.tone-1 {
   color: #71dfcc;
@@ -254,7 +254,7 @@
   font-size: 16px;
 }
 .platform :is(.matched-materials, .search-experiments) a:hover {
-  background: #1e1e29;
+  background: var(--raised);
   border-color: #514969;
 }
 .matched-materials a small {
@@ -314,7 +314,7 @@
 .platform .audience-task strong {
   font-size: clamp(14px, 2cqw, 28px);
   font-weight: 500;
-  color: #b9aafa;
+  color: var(--accent);
 }
 .platform .audience-task p {
   font-size: clamp(18px, 2.75cqw, 34px);
@@ -333,15 +333,15 @@
   align-items: center;
   gap: 12px;
   flex: 1 1 190px;
-  background: #1f202c;
-  border: 1px solid #393949;
+  background: var(--control);
+  border: 1px solid #424450;
   padding: 16px;
-  border-radius: 12px;
+  border-radius: 7px;
   line-height: 1.3;
   font-size: clamp(16px, 2.15cqw, 26px);
 }
 .audience-task li span {
-  color: #c6bbfc;
+  color: var(--accent);
   font-weight: 550;
 }
 .platform.studio-mode .audience-task .studio-btn {
@@ -352,5 +352,5 @@
   padding: 2.4cqw 3.2cqw;
 }
 .studio-mode .slide-paper .slide-content:has(.audience-live) .slide-title {
-  display:none;
+  display: none;
 }

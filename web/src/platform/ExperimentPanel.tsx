@@ -1,3 +1,4 @@
+import { Feedback } from "./Notices";
 import { ActionMenu } from "./Popup";
 import { AssistantPanel } from "./AssistantPanel";
 import { graphContext } from "./assistantContext";
@@ -415,9 +416,15 @@ export function ExperimentPanel({
               }}
             />
           </div>
-          <p role="status" className="status-message">
-            {message}
-          </p>
+          <Feedback
+            message={message}
+            kind={
+              message.startsWith("Запуск сохранён") ||
+              message.startsWith("Параметры восстановлены")
+                ? "success"
+                : "error"
+            }
+          />
           <button className="text-button" onClick={() => setTable((v) => !v)}>
             {table ? "Скрыть таблицу" : "Показать таблицу значений"}
           </button>

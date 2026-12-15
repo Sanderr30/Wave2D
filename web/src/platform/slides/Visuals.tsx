@@ -110,9 +110,11 @@ export function Modal({
   );
 }
 
-// A decorative family of sinusoids on the cover, separate from the measured plots.
+// Decorative traces. Only Plot uses numerical experiment data.
 export const CoverArt = memo(function CoverArt() {
-  const id = useId().replaceAll(":", "");
+  const y = (x: number, offset: number) =>
+    142 -
+    103 * Math.sin(x * 0.018 + offset) * Math.exp(-((x - 505) ** 2) / 137000);
   return (
     <svg
       className="cover-art"
@@ -120,31 +122,47 @@ export const CoverArt = memo(function CoverArt() {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={id}>
-          <stop stopColor="#9385fe" stopOpacity=".4" />
-          <stop offset=".48" stopColor="#a697ff" />
-          <stop offset="1" stopColor="#68dfcf" />
-        </linearGradient>
-      </defs>
-      {Array.from({ length: 28 }, (_, i) => (
-        <path
-          key={i}
-          d={Array.from({ length: 151 }, (_, n) => {
-            const x = n * 6,
-              y =
-                145 +
-                Math.sin(n * 0.084 - i * 0.039) * (0.35 + n / 200) * 103 +
-                Math.cos(n * 0.039 + i * 0.057) * 32 +
-                i * 0.25;
-            return (n ? "L" : "M") + x + "," + y.toFixed(2);
-          }).join("")}
-          fill="none"
-          stroke={"url(#" + id + ")"}
-          strokeWidth={i === 0 ? 2.5 : 1.15}
-          opacity={i === 0 ? 1 : 0.72 - i * 0.016}
-        />
-      ))}
+      <path d="M0 142H900" stroke="#42424e" strokeDasharray="3 7" />
+      {[-0.62, 0.62, 0].map((phase, i) => {
+        const color = ["#a2bb70", "#ffa647", "#ff689a"][i];
+        const px = [124, 719, 440][i],
+          py = y(px, phase);
+        const curve = Array.from(
+          { length: 301 },
+          (_, n) => (n ? "L" : "M") + n * 3 + "," + y(n * 3, phase).toFixed(2),
+        ).join("");
+        return (
+          <g key={i}>
+            <path
+              d={curve + " V142 H0 Z"}
+              fill={color}
+              fillOpacity={i === 2 ? 0.08 : 0.022}
+            />
+            <path
+              d={curve}
+              fill="none"
+              stroke={color}
+              strokeOpacity={i === 2 ? 1 : 0.65}
+              strokeWidth={i === 2 ? 3 : 2}
+            />
+            <path
+              d={"M" + px + " 16V267"}
+              stroke={color}
+              strokeDasharray="5 6"
+              strokeOpacity=".64"
+            />
+            <circle
+              cx={px}
+              cy={py}
+              r="12"
+              fill="#14151b"
+              stroke={color}
+              strokeWidth="1.5"
+            />
+            <circle cx={px} cy={py} r="6" fill={color} />
+          </g>
+        );
+      })}
     </svg>
   );
 });

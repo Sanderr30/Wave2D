@@ -40,8 +40,8 @@
 }
 .platform .lesson-card {
   padding: 22px;
-  border-radius: 10px;
-  background: #171a22;
+  border-radius: 7px;
+  background: var(--raised);
 }
 .platform .lesson-card h3 {
   font-size: 21px;
@@ -102,15 +102,15 @@
 .surface-views {
   display: grid;
   height: clamp(300px, 48vw, 500px);
-  border: 1px solid #343847;
-  border-radius: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
   overflow: hidden;
 }
 .surface-views.dual-view {
   grid-template-columns: 1fr 1fr;
   height: 360px;
   gap: 1px;
-  background: #343847;
+  background: var(--edge);
 }
 .surface-canvas {
   width: 100%;
@@ -123,7 +123,7 @@
 }
 .surface-note,
 .motion-caption {
-  color: #acb2c1;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
   margin: 12px 0;
@@ -132,7 +132,7 @@
   padding: 20px;
 }
 .quantum-lab .experiment-settings {
-  background: #171a22;
+  background: var(--raised);
 }
 .platform.projector-mode .platform-body {
   margin: 0;
@@ -153,13 +153,13 @@
   display: grid;
   grid-template-rows: 58px minmax(0, 1fr) 58px 24px;
   overflow: hidden;
-  background: #11131a;
+  background: var(--surface);
 }
 .projector-header {
   min-height: 0;
   padding: 10px 24px;
   gap: 20px;
-  border-bottom: 1px solid #2c303b;
+  border-bottom: 1px solid var(--edge);
   font-size: 14px;
 }
 .projector-header > span {
@@ -213,7 +213,7 @@
 .projector-footer {
   min-height: 0;
   padding: 8px 24px;
-  border-top: 1px solid #2c303b;
+  border-top: 1px solid var(--edge);
   display: grid;
   grid-template-columns: auto minmax(100px, 500px) auto;
   justify-content: space-between;
@@ -224,16 +224,16 @@
   width: 100%;
   min-width: 0;
   color: #d2d5e0;
-  background: #1d2029;
+  background: var(--raised);
   padding: 8px 24px 8px 12px;
-  border: 1px solid #353a48;
+  border: 1px solid var(--edge);
   border-radius: 5px;
   font: inherit;
   font-size: 14px;
 }
 .show-shortcuts {
   font-size: 12px;
-  color: #8e96a9;
+  color: var(--muted);
   text-align: center;
   padding: 3px;
 }
@@ -247,9 +247,9 @@
   inset: 0;
   height: 100%;
   min-height: 0;
-  border-radius: 10px;
-  border: 1px solid #2c303b;
-  background: #14171e;
+  border-radius: 7px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
 }
 .embedded-scene .top-bar,
 .embedded-scene .scene-annotations,
@@ -302,7 +302,7 @@
   padding: 8px 12px;
   gap: 12px;
   border: 0;
-  background: #20242e;
+  background: var(--control);
   flex-wrap: wrap;
 }
 .embedded-scene .atomic-range,
@@ -792,9 +792,9 @@
   width: min(460px, calc(100vw - 32px));
   max-height: 80dvh;
   overflow: auto;
-  background: #1b1e28;
+  background: var(--raised);
   border: 1px solid #53596e;
-  border-radius: 12px;
+  border-radius: 7px;
   padding: 20px;
   box-shadow: 0 12px 80px #0008;
 }
@@ -804,7 +804,7 @@
 }
 .assistant-box textarea {
   width: 100%;
-  background: #10131a;
+  background: var(--surface);
   border: 1px solid #53596e;
   color: #eee;
   padding: 12px;
@@ -821,8 +821,8 @@
 
 /* v3: illustrations and experiments use the same instrument surface. */
 .platform {
-  --instrument-bg: #151923;
-  --instrument-border: #32394a;
+  --instrument-bg: var(--raised);
+  --instrument-border: #424450;
   --instrument-ink: #e7eaf3;
 }
 .physics-drawing {
@@ -841,7 +841,7 @@
   font-size: 26px;
 }
 .physics-drawing text.science-muted {
-  fill: #a7b2c8;
+  fill: var(--muted);
   font-size: 15px;
 }
 .science-axis {
@@ -850,7 +850,7 @@
   stroke-width: 1.3;
 }
 .science-wire {
-  stroke: #aeb9cd;
+  stroke: var(--muted);
   stroke-width: 3;
   fill: none;
 }
@@ -858,7 +858,7 @@
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--instrument-border);
-  border-radius: 12px;
+  border-radius: 7px;
   background: var(--instrument-bg);
   display: flex;
   flex-direction: column;
@@ -873,7 +873,7 @@
   display: flex;
   gap: 10px;
   align-items: center;
-  border-top: 1px solid #293140;
+  border-top: 1px solid var(--edge);
 }
 .figure-caption p {
   margin: 0 !important;
@@ -934,39 +934,39 @@
 }
 .sandbox-card {
   border: 1px solid var(--instrument-border);
-  border-radius: 12px;
+  border-radius: 7px;
   overflow: hidden;
   background: var(--instrument-bg);
   padding: 0 24px 22px;
   transition: border-color 0.2s;
 }
 .sandbox-card:hover {
-  border-color: #a99bdd;
+  border-color: var(--accent);
 }
 .sandbox-preview {
   height: 200px;
   margin: 0 -24px 20px;
-  border-bottom: 1px solid #293140;
-  background: #111620;
+  border-bottom: 1px solid var(--edge);
+  background: var(--surface);
 }
 .sandbox-card h2 {
   font-size: 23px;
   margin: 8px 0;
 }
 .sandbox-card p {
-  color: #aeb8cb;
+  color: var(--muted);
   font-size: 16px;
   line-height: 1.5;
 }
 .sandbox-open {
   display: block;
-  color: #b5a5fa;
+  color: var(--accent);
   font-size: 14px;
   margin-top: 20px;
 }
 .workshop {
   border: 1px solid var(--instrument-border);
-  border-radius: 12px;
+  border-radius: 7px;
   background: var(--instrument-bg);
   padding: 20px;
   margin-top: 26px;
@@ -998,10 +998,10 @@
   flex-wrap: wrap;
   gap: 22px;
   padding: 16px 0;
-  border-top: 1px solid #303849;
+  border-top: 1px solid #424450;
 }
 .workshop-readings > span {
-  color: #a9b6ca;
+  color: var(--muted);
   font-size: 14px;
 }
 .workshop-readings strong {
@@ -1012,7 +1012,7 @@
   margin-top: 6px;
 }
 .workshop-settings {
-  border-left: 1px solid #303849;
+  border-left: 1px solid #424450;
   padding-left: 22px;
   min-width: 0;
 }
@@ -1027,7 +1027,7 @@
 }
 .workshop-question {
   padding: 22px 0;
-  border-top: 1px solid #303849;
+  border-top: 1px solid #424450;
 }
 .workshop-question h3 {
   margin: 12px 0 16px;
@@ -1035,8 +1035,8 @@
 }
 .workshop .button[aria-pressed="true"],
 .concept-tabs .button[aria-pressed="true"] {
-  background: #352e4c;
-  border-color: #b5a5fa;
+  background: #424450;
+  border-color: var(--accent);
 }
 .workshop-limits {
   color: #b7c1d4;
@@ -1049,7 +1049,7 @@
 }
 .workshop-hint {
   font-size: 14px;
-  color: #afbad0;
+  color: var(--muted);
   line-height: 1.5;
 }
 .workshop-present {
@@ -1104,10 +1104,9 @@
   display: none;
 }
 .scene-player .embedded-scene {
-  --background: #151923;
-  --surface: #1d2330;
+  --background: var(--raised);
+  --surface: var(--control);
   --text: #e7eaf3;
-  --muted: #aeb9cd;
   background: var(--instrument-bg);
   border: 1px solid var(--instrument-border);
   box-shadow: none;
@@ -1123,7 +1122,7 @@
   gap: 8px;
 }
 .embedded-scene .icon-button {
-  background: #232a39;
+  background: var(--line);
   border: 1px solid #48536a;
   border-radius: 7px;
   color: #e7eaf3;
@@ -1136,12 +1135,12 @@
 .embedded-scene .polar-controls {
   box-shadow: none !important;
   backdrop-filter: none !important;
-  background: #1e2533 !important;
+  background: var(--line) !important;
   border: 1px solid #354158;
-  border-radius: 8px;
+  border-radius: 7px;
 }
 .embedded-scene input[type="range"] {
-  accent-color: #b5a5fa;
+  accent-color: var(--accent);
 }
 .embedded-scene select,
 .embedded-scene button {
@@ -1174,7 +1173,7 @@
   }
   .workshop-settings {
     border-left: 0;
-    border-top: 1px solid #303849;
+    border-top: 1px solid #424450;
     padding: 18px 0 0;
   }
   .workshop {
@@ -1378,11 +1377,11 @@
   background: transparent !important;
 }
 .embedded-scene .playback-controls .icon-button {
-  background: #20222c;
+  background: var(--control);
   color: #e7eaf3;
 }
 .embedded-scene .playback-controls .icon-button:hover {
-  background: #333243;
+  background: var(--edge);
 }
 @media (max-width: 600px) {
   .scene-player .embedded-scene :is(.polar-controls, .atomic-controls) {

@@ -1,6 +1,9 @@
 # Add a single public HTTPS origin to the normal two-container setup.
 # Do not inherit a public HTTP port from a previous LAN demo.
 services:
+  classroom:
+    environment:
+      WAVE2D_MOCK_ITMO: "0"
   wave2d:
     ports: !reset []
   https:

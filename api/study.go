@@ -16,6 +16,7 @@ import (
 )
 
 type studyQuestion struct {
+	ID          string   `json:"id,omitempty"`
 	Prompt      string   `json:"prompt"`
 	Options     []string `json:"options"`
 	Correct     *int     `json:"correct"`
@@ -169,7 +170,10 @@ func (s *study) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			studyError(w, 400, "Для этой темы нет банка вопросов.")
 			return
 		}
-		grounding, _ := json.Marshal(seed)
+		// The external provider needs a public topic, never the private question bank.
+		grounding, _ := json.Marshal(struct {
+			Title string `json:"title"`
+		}{seed.Title})
 		prompt = "Составь по этому учебному материалу ровно три новых вопроса. Каждый вопрос должен быть самодостаточным, с тремя разными вариантами, одним правильным ответом (индекс correct от 0 до 2) и кратким физическим разбором правильного ответа. Сохраняй допущения модели. Не ссылайся на невидимый график. Пиши по-русски, обычным текстом без Markdown. Материал курса: " + string(grounding)
 		format, tokenLimit = practiceFormat, 2400
 	case "/api/study/search":

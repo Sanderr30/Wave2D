@@ -1,11 +1,26 @@
 .platform {
-  --bg: #101114;
-  --surface: #16171c;
-  --raised: #1e1f26;
-  --line: #2a2b33;
-  --muted: #a0a1ae;
-  --ink: #eeedf3;
-  --accent: #b1a3ff;
+  color-scheme: dark;
+  --bg: #0b0c10;
+  --surface: #111217;
+  --paper: #121319;
+  --raised: #181920;
+  --control: #1b1c2a;
+  --line: #252633;
+  --edge: #343645;
+  --tint: #30202c;
+  --tint-border: #8e4563;
+  --muted: #a2a3b2;
+  --ink: #eeeff4;
+  --accent: #ff7fa4;
+  --accent-light: #ffb6ca;
+  --action: #ff854c;
+  --green: #b4d580;
+  --plot-main: #ff729c;
+  --plot-comparison: #a8cd77;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --grid:
+    linear-gradient(#ffffff08 1px, transparent 1px) center / 28px 28px,
+    linear-gradient(90deg, #ffffff08 1px, transparent 1px) center / 28px 28px;
   min-height: 100vh;
   background: var(--bg);
   color: var(--ink);
@@ -34,7 +49,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .platform :focus-visible {
-  outline: 2px solid #b1a3ff;
+  outline: 2px solid var(--accent);
   outline-offset: 4px;
 }
 .platform button {
@@ -84,7 +99,7 @@
   width: 242px;
   position: fixed;
   inset: 0 auto 0 0;
-  background: #141519;
+  background: var(--bg);
   border-right: 1px solid var(--line);
   padding: 28px 16px 18px;
   overflow-y: auto;
@@ -101,12 +116,12 @@
 .brand-emblem {
   display: grid;
   place-items: center;
-  background: #272431;
+  background: var(--line);
   border: 1px solid #504761;
-  color: #d4cbff;
+  color: var(--accent-light);
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: 7px;
   font-size: 30px;
   line-height: 1;
 }
@@ -118,15 +133,15 @@
 .beta-label {
   font-size: 9px;
   letter-spacing: 1px;
-  color: #91909d;
+  color: var(--muted);
 }
 .sidebar-search {
   display: flex;
   align-items: center;
   gap: 9px;
-  border: 1px solid #34353d;
-  background: #1a1b20;
-  color: #a6a7b3;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  color: var(--muted);
   border-radius: 7px;
   padding: 9px 10px;
   text-align: left;
@@ -136,12 +151,12 @@
   font-family: inherit;
   font-size: 11px;
   margin-left: auto;
-  color: #767783;
+  color: var(--muted);
 }
 .nav-caption {
   font-size: 10px;
   letter-spacing: 1.1px;
-  color: #81828e;
+  color: var(--muted);
   margin: 29px 12px 10px;
 }
 .sidebar nav {
@@ -153,7 +168,7 @@
   align-items: center;
   gap: 11px;
   padding: 9px 12px;
-  color: #b1b1bf;
+  color: var(--muted);
   font-size: 14px;
   border-radius: 6px;
   transition:
@@ -162,8 +177,8 @@
 }
 .sidebar nav a:hover,
 .sidebar nav a.selected {
-  background: #24232e;
-  color: #e4ddff;
+  background: var(--control);
+  color: var(--accent);
 }
 .sidebar nav small {
   margin-left: auto;
@@ -176,7 +191,7 @@
   width: 7px;
   height: 7px;
   border-radius: 2px;
-  background: #a5a1dd;
+  background: var(--accent);
 }
 .group-1 {
   background: #7bacb3;
@@ -196,7 +211,7 @@
   align-items: center;
   gap: 9px;
   padding: 12px;
-  color: #b5b4c1;
+  color: var(--muted);
   font-size: 13px;
 }
 .local-note {
@@ -206,14 +221,14 @@
   margin-top: 13px;
   padding: 20px 10px 0;
   font-size: 11px;
-  color: #bab9c6;
+  color: var(--muted);
 }
 .local-symbol {
   color: #82b5a8;
 }
 .local-note small {
   display: block;
-  color: #777985;
+  color: var(--muted);
   font-size: 10px;
   margin-top: 3px;
 }
@@ -234,7 +249,7 @@
   gap: 15px;
   align-items: center;
   font-size: 12px;
-  color: #82838f;
+  color: var(--muted);
 }
 .breadcrumbs strong {
   font-weight: 400;
@@ -244,7 +259,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #b3b2bf !important;
+  color: var(--muted) !important;
   font-size: 12px;
 }
 .platform-main {
@@ -261,14 +276,14 @@
   padding: 22px 40px;
   border-top: 1px solid var(--line);
   font-size: 11px;
-  color: #797b88;
+  color: var(--muted);
 }
 .skip-link {
   position: fixed;
   top: -100px;
   left: 260px;
   z-index: 99;
-  background: #292333;
+  background: var(--line);
   padding: 10px;
 }
 .skip-link:focus {
@@ -290,10 +305,10 @@
   color: inherit;
 }
 .platform .button {
-  border: 1px solid #3b3b47;
+  border: 1px solid var(--edge);
   border-radius: 6px;
   color: #dddbe7;
-  background: #1d1e24;
+  background: var(--raised);
   min-height: 37px;
   padding: 8px 13px;
   font-size: 13px;
@@ -307,17 +322,17 @@
     border-color 0.15s;
 }
 .platform .button:hover {
-  background: #2b2a34;
+  background: var(--line);
   border-color: #615971;
 }
 .platform .button.primary {
-  color: #15111f;
-  background: #b9aaf5;
-  border-color: #b9aaf5;
-  font-weight: 500;
+  color: var(--surface);
+  background: var(--action);
+  border-color: var(--action);
+  font-weight: 600;
 }
 .platform .button.primary:hover {
-  background: #cec1ff;
+  background: #ffa970;
 }
 .platform .button.ghost {
   background: transparent;
@@ -353,7 +368,7 @@
   font-weight: 500;
 }
 .course-hero p {
-  color: #a7a5b4;
+  color: var(--muted);
   margin: 20px 0 25px;
   line-height: 1.7;
 }
@@ -367,7 +382,7 @@
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   padding: 20px 0;
-  color: #9697a5;
+  color: var(--muted);
   font-size: 12px;
 }
 .course-stats strong {
@@ -389,11 +404,11 @@
 }
 .section-heading p:not(.eyebrow) {
   font-size: 14px;
-  color: #9798a6;
+  color: var(--muted);
   margin-top: 6px;
 }
 .section-heading > .mark {
-  color: #93909f;
+  color: var(--muted);
 }
 .filter-tabs {
   display: flex;
@@ -406,11 +421,11 @@
   padding: 6px 12px;
   border: 1px solid transparent;
   border-radius: 5px;
-  color: #9e9da9;
+  color: var(--muted);
 }
 .filter-tabs a.active {
-  background: #24232b;
-  border-color: #383640;
+  background: var(--control);
+  border-color: var(--edge);
   color: #e8e2fa;
 }
 .filter-tabs a:hover {
@@ -423,9 +438,9 @@
 }
 .lesson-card {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 7px;
   padding: 23px 24px 18px;
-  background: linear-gradient(115deg, #18191e, #15161a);
+  background: linear-gradient(115deg, var(--surface), var(--surface));
   display: flex;
   flex-direction: column;
   transition:
@@ -444,11 +459,11 @@
 }
 .topic-label {
   font-size: 11px;
-  color: #a5a3b4;
+  color: var(--muted);
   letter-spacing: 0.3px;
 }
 .color-0 {
-  color: #b4aed8;
+  color: var(--accent);
 }
 .color-1 {
   color: #8cb9bd;
@@ -462,7 +477,7 @@
 .lesson-index {
   font-family: "IBM Plex Mono", monospace;
   font-size: 12px;
-  color: #757682;
+  color: var(--muted);
   line-height: 18px;
 }
 .lesson-card h3 {
@@ -470,20 +485,20 @@
   letter-spacing: -0.3px;
 }
 .lesson-card p {
-  color: #9495a3;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.65;
   margin-top: 10px;
   margin-bottom: 23px;
 }
 .lesson-card-bottom {
-  border-top: 1px solid #282930;
+  border-top: 1px solid var(--control);
   display: flex;
   justify-content: space-between;
   padding-top: 14px;
   margin-top: auto;
   font-size: 11px;
-  color: #858693;
+  color: var(--muted);
 }
 .lesson-card-bottom span {
   display: flex;
@@ -495,7 +510,7 @@
   height: 13px;
 }
 .page-description {
-  color: #a4a3b2;
+  color: var(--muted);
   margin: 16px 0 30px !important;
   max-width: 740px;
   font-size: 16px;
@@ -504,7 +519,7 @@
   display: flex;
   gap: 12px;
   font-size: 12px;
-  color: #9997ab;
+  color: var(--muted);
   margin-bottom: 28px;
 }
 .lesson-title {
@@ -521,7 +536,7 @@
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   font-size: 13px;
-  color: #a8a2c2;
+  color: var(--accent);
 }
 .lesson-prose {
   max-width: 820px;
@@ -532,16 +547,16 @@
 }
 .lesson-prose p {
   margin-top: 13px;
-  color: #bcbbc9;
+  color: var(--muted);
   font-size: 16px;
   line-height: 1.85;
 }
 .platform .formula {
   padding: 15px 18px;
   margin-top: 17px;
-  border-left: 2px solid #7b6ba9;
-  background: #1d1b25;
-  color: #d6c9fc;
+  border-left: 2px solid var(--tint-border);
+  background: var(--raised);
+  color: var(--accent-light);
   font:
     14px/1.7 "IBM Plex Mono",
     monospace;
@@ -572,16 +587,16 @@
   padding: 25px;
 }
 .exercise .eyebrow {
-  color: #b1a6d4;
+  color: var(--accent);
   display: block;
 }
 .exercise p {
-  color: #b1afc0;
+  color: var(--muted);
   margin-top: 12px;
 }
 .platform summary {
   cursor: pointer;
-  color: #bbb0d8;
+  color: var(--accent);
   font-size: 13px;
 }
 .exercise details {
@@ -595,11 +610,11 @@
 }
 .lesson-source {
   font-size: 12px;
-  color: #888596;
+  color: var(--muted);
   margin: 24px 0 !important;
 }
 .lesson-source a {
-  color: #b8add8;
+  color: var(--accent);
 }
 .lesson-end {
   display: flex;
@@ -610,8 +625,8 @@
 }
 .search-field,
 .reference-search {
-  background: #1b1c22;
-  border: 1px solid #3b3b48;
+  background: var(--raised);
+  border: 1px solid var(--edge);
   border-radius: 7px;
   color: #e7e2f1;
   padding: 13px 15px;
@@ -620,7 +635,7 @@
 }
 .search-field::placeholder,
 .reference-search input::placeholder {
-  color: #8c899e;
+  color: var(--muted);
 }
 .lab-grid {
   display: grid;
@@ -629,8 +644,8 @@
 }
 .lab-card {
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #17181d;
+  border-radius: 7px;
+  background: var(--surface);
   padding: 23px;
   display: flex;
   flex-direction: column;
@@ -641,7 +656,7 @@
   border-color: #6a587c;
 }
 .lab-card-icon {
-  color: #b4a1dd;
+  color: var(--accent);
   margin-bottom: 16px;
 }
 .lab-card h2 {
@@ -649,28 +664,28 @@
   margin-top: 8px;
 }
 .lab-card p {
-  color: #a4a0b2;
+  color: var(--muted);
   font-size: 13px;
   margin: 12px 0 22px;
 }
 .lab-card-meta {
   margin-top: auto;
   font-size: 11px;
-  color: #9b8cb5;
+  color: var(--accent);
 }
 .quantum-banner {
   margin-top: 28px;
   padding: 27px;
   border: 1px solid #514260;
-  background: #211c2c;
-  border-radius: 8px;
+  background: var(--control);
+  border-radius: 7px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 24px;
 }
 .quantum-banner p {
-  color: #b0a7bf;
+  color: var(--muted);
   margin-top: 9px;
   font-size: 14px;
 }
@@ -691,7 +706,7 @@
   min-width: 0;
 }
 .reference-search:focus-within {
-  border-color: #b9aaf5;
+  border-color: var(--accent);
 }
 .reference-search-form > .button {
   min-height: 44px;
@@ -705,7 +720,7 @@
   min-width: 0;
 }
 .results-count {
-  color: #908b9e;
+  color: var(--muted);
   font-size: 12px;
   margin-bottom: 20px !important;
 }
@@ -719,7 +734,7 @@
 }
 .reference-list p {
   max-width: 830px;
-  color: #b3afbf;
+  color: var(--muted);
   line-height: 1.8;
 }
 .reference-list .markdown-with-math,
@@ -736,7 +751,7 @@
 .empty-state {
   text-align: center;
   padding: 80px 20px;
-  color: #a5a0b6;
+  color: var(--muted);
 }
 .empty-state h1,
 .empty-state h2 {
@@ -757,7 +772,7 @@
   padding: 22px;
 }
 .saved-card p {
-  color: #aba5b8;
+  color: var(--muted);
   font-size: 13px;
   margin: 6px 0 16px;
 }
@@ -765,7 +780,7 @@
   font-size: 19px;
 }
 .status-message {
-  color: #b9b1ce;
+  color: var(--muted);
   font-size: 13px;
   margin: 12px 0 !important;
   min-height: 0;
@@ -778,23 +793,23 @@
 .presentation-card {
   border: 1px solid var(--line);
   padding: 27px;
-  border-radius: 8px;
-  background: #1b1922;
+  border-radius: 7px;
+  background: var(--raised);
 }
 .presentation-card h2 {
   font-size: 21px;
   margin: 15px 0;
 }
 .presentation-card p {
-  color: #aba3bc;
+  color: var(--muted);
   margin-bottom: 22px;
   font-size: 14px;
 }
 .experiment-panel {
-  border: 1px solid #36323f;
-  border-radius: 9px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
   overflow: hidden;
-  background: #17161d;
+  background: var(--surface);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 286px;
 }
@@ -812,7 +827,7 @@
 }
 .panel-heading .eyebrow {
   margin: 0;
-  color: #958ba7;
+  color: var(--muted);
   font-size: 10px;
 }
 .panel-heading h3 {
@@ -820,10 +835,10 @@
 }
 .model-chip {
   font-size: 10px;
-  color: #aaa1ba;
-  background: #25212d;
+  color: var(--muted);
+  background: var(--control);
   padding: 3px 8px;
-  border: 1px solid #3c3247;
+  border: 1px solid var(--edge);
   border-radius: 20px;
 }
 .plot-wrap svg {
@@ -832,16 +847,16 @@
   height: auto;
 }
 .plot-wrap text {
-  fill: #9992ab;
+  fill: var(--muted);
   font-size: 11px;
-  font-family: "IBM Plex Sans Variable", sans-serif;
+  font-family: var(--mono);
 }
 .plot-wrap text.axis-label {
   font-size: 11px;
-  fill: #b5abc8;
+  fill: var(--muted);
 }
 .plot-gridline {
-  stroke: #302b3a;
+  stroke: var(--edge);
   stroke-width: 1;
 }
 .mini-scene {
@@ -851,7 +866,7 @@
   margin: 15px 0 25px;
 }
 .mini-scene text {
-  fill: #a8a1b8;
+  fill: var(--muted);
   font-size: 13px;
 }
 .plot-tools {
@@ -874,7 +889,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #9990ab;
+  color: var(--muted);
   font-size: 11px;
   margin-top: 20px;
 }
@@ -883,14 +898,14 @@
   min-width: 50px;
 }
 .plot-explanation {
-  color: #857c96;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.65;
   margin-top: 13px !important;
 }
 .experiment-settings {
-  background: #1b1921;
-  border-left: 1px solid #36323f;
+  background: var(--surface);
+  border-left: 1px solid var(--edge);
   padding: 23px;
 }
 .parameter {
@@ -908,14 +923,14 @@
 .parameter output {
   font-family: "IBM Plex Mono", monospace;
   white-space: nowrap;
-  color: #c6b4ed;
+  color: var(--accent);
 }
 .parameter small {
   font-size: 10px;
-  color: #9386a8;
+  color: var(--muted);
 }
 .platform input[type="range"] {
-  accent-color: #b5a0ed;
+  accent-color: var(--accent);
   width: 100%;
   cursor: pointer;
   height: 15px;
@@ -930,24 +945,24 @@
   margin-top: 4px;
 }
 .presets {
-  border-top: 1px solid #35303e;
+  border-top: 1px solid var(--edge);
   padding-top: 20px;
 }
 .presets .eyebrow {
   font-size: 10px;
-  color: #9688a9;
+  color: var(--muted);
 }
 .preset {
-  border: 1px solid #443a50;
+  border: 1px solid #424450;
   border-radius: 5px;
-  color: #bdb0ce;
-  background: #27212f;
+  color: var(--muted);
+  background: var(--control);
   padding: 5px 9px;
   margin: 0 5px 7px 0;
   font-size: 11px !important;
 }
 .preset:hover {
-  background: #393045;
+  background: var(--edge);
 }
 .experiment-settings .formula {
   font-size: 11px;
@@ -958,14 +973,14 @@
   margin-top: 19px;
 }
 .model-details p {
-  color: #9e91b0;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
   margin-top: 12px;
 }
 .experiment-actions {
   grid-column: 1/-1;
-  border-top: 1px solid #36323f;
+  border-top: 1px solid var(--edge);
   padding: 21px;
 }
 .compare-control {
@@ -974,12 +989,12 @@
   align-items: center;
   flex-wrap: wrap;
   font-size: 12px;
-  color: #a99bbd;
+  color: var(--muted);
   margin-top: 20px;
 }
 .platform select {
   border: 1px solid #4d405d;
-  background: #292130;
+  background: var(--control);
   color: #d9cce9;
   border-radius: 5px;
   padding: 7px 10px;
@@ -993,10 +1008,10 @@
   margin: 12px 0 !important;
 }
 .comparison-key span:first-child {
-  color: #b7a3e4;
+  color: var(--plot-main);
 }
 .comparison-key span:last-child {
-  color: #69ceb1;
+  color: var(--plot-comparison);
 }
 .data-table {
   overflow: auto;
@@ -1006,7 +1021,7 @@
   border-collapse: collapse;
   width: 100%;
   font-size: 12px;
-  color: #b6a8c8;
+  color: var(--muted);
 }
 .data-table caption {
   text-align: left;
@@ -1017,10 +1032,10 @@
 .data-table td {
   padding: 8px 12px;
   text-align: left;
-  border-bottom: 1px solid #39303f;
+  border-bottom: 1px solid var(--edge);
 }
 .data-table th {
-  color: #d4c2e6;
+  color: var(--accent);
   font-weight: 500;
 }
 @media (min-width: 1650px) {
@@ -1070,7 +1085,7 @@
       visibility 0.18s;
   }
   .platform .sidebar.is-open {
-    transition:transform 0.18s;
+    transition: transform 0.18s;
     transform: translateX(0);
     visibility: visible;
   }
@@ -1261,7 +1276,7 @@
   }
   .experiment-settings {
     border-left: 0;
-    border-top: 1px solid #36323f;
+    border-top: 1px solid var(--edge);
     padding: 22px 18px;
     width: 100%;
   }
@@ -1339,17 +1354,17 @@
 }
 .control-example {
   padding: 24px;
-  border-left: 2px solid #6c5a8b;
-  background: #1a1721;
+  border-left: 2px solid var(--tint-border);
+  background: var(--surface);
   margin: 24px 0;
-  color: #b8acc8;
+  color: var(--muted);
   line-height: 1.8;
 }
 .control-example .eyebrow {
   display: block;
 }
 .quantum-canvas-wrap {
-  border: 1px solid #39333f;
+  border: 1px solid var(--edge);
   border-radius: 6px;
   overflow: hidden;
   margin-bottom: 12px;
@@ -1360,7 +1375,7 @@
   aspect-ratio: 3/2;
   touch-action: none;
   cursor: crosshair;
-  background: #12141c;
+  background: var(--surface);
 }
 .quantum-axes {
   display: flex;
@@ -1368,7 +1383,7 @@
   font:
     11px "IBM Plex Mono",
     monospace;
-  color: #8e839e;
+  color: var(--muted);
   padding: 10px 12px;
 }
 .quantum-lab .plot-explanation {
@@ -1385,7 +1400,7 @@
 }
 .quantum-readings strong {
   display: block;
-  color: #d9c8ee;
+  color: var(--accent-light);
   font:
     18px "IBM Plex Mono",
     monospace;
@@ -1396,18 +1411,18 @@
   align-items: center;
   gap: 9px;
   font-size: 12px;
-  color: #b2a1c5;
+  color: var(--accent);
   margin-bottom: 24px;
 }
 .check-control input {
-  accent-color: #b1a3ff;
+  accent-color: var(--accent);
 }
 .experiment-settings button[aria-pressed="true"] {
-  border-color: #b1a3ff;
-  background: #382d48;
+  border-color: var(--accent);
+  background: var(--edge);
 }
 .lab-card .mark {
-  color: #b4a1dd;
+  color: var(--accent);
   margin-bottom: 10px;
 }
 .lesson-card .mark {
@@ -1419,11 +1434,11 @@
   gap: 15px;
   margin-top: 20px;
   font-size: 11px;
-  color: #9e90b1;
+  color: var(--muted);
 }
 .model-readings strong {
   display: block;
-  color: #c7b5df;
+  color: var(--accent);
   font:
     13px "IBM Plex Mono",
     monospace;
@@ -1442,16 +1457,16 @@
   border-bottom: 1px solid var(--line);
   padding: 16px 12px;
   font-size: 14px;
-  color: #b9b1c9;
+  color: var(--muted);
 }
 .lecture-show-list a:hover {
-  background: #211b2a;
+  background: var(--control);
 }
 .lecture-show-list a > span {
   font:
     12px "IBM Plex Mono",
     monospace;
-  color: #8e7ca7;
+  color: var(--tint-border);
 }
 .lecture-show-list .mark {
   margin-left: auto;
@@ -1464,21 +1479,28 @@
   margin: 0;
 }
 .platform .lesson-show-link > .button:first-child {
-  color: #141221;
-  background: #b6a5ff;
+  color: var(--surface);
+  background: var(--accent);
 }
 .platform .lesson-show-link > .button:first-child:hover {
-  background: #cdc2ff;
+  background: var(--accent);
 }
 .platform .lesson-show-link > .button[aria-pressed] {
   background: transparent;
   border-color: transparent;
-  color: #cabbfe;
+  color: var(--accent);
 }
 @media (max-width: 500px) {
-  .lesson-show-link {gap: 6px}
-  .platform .lesson-show-link .button {font-size:13px;padding:8px 10px}
-  .section-heading {gap:10px}
+  .lesson-show-link {
+    gap: 6px;
+  }
+  .platform .lesson-show-link .button {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  .section-heading {
+    gap: 10px;
+  }
 }
 .platform.projector-mode .sidebar,
 .platform.projector-mode .platform-header,
@@ -1505,7 +1527,7 @@
   padding: 20px 35px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
-  color: #aaa1ba;
+  color: var(--muted);
 }
 .projector-stage {
   width: 100%;
@@ -1520,7 +1542,7 @@
 .projector-text {
   font-size: 26px;
   line-height: 1.75;
-  color: #bcb4c9;
+  color: var(--muted);
   max-width: 1100px;
 }
 .projector-stage > .formula {
@@ -1537,7 +1559,7 @@
 }
 .projector-exercise {
   font-size: 22px;
-  color: #b4a3c8;
+  color: var(--accent);
 }
 .projector-footer {
   display: flex;
@@ -1549,7 +1571,7 @@
 }
 .projector-footer > span {
   font-size: 12px;
-  color: #8e7ca7;
+  color: var(--tint-border);
 }
 .projector .control-example {
   font-size: 21px;

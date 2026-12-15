@@ -9,24 +9,25 @@ import {
   type Course,
 } from "./courses";
 import { slidesAPI } from "./storage";
-export function usePublic<T>(route?: string) {
-  const [state, set] = useState<{ data?: T; error?: string }>({});
+export function usePublic<T>(route?: string, refresh: number | string = 0) {
+  const key = JSON.stringify([route, refresh]);
+  const [state, set] = useState<{ key?: string; data?: T; error?: string }>({});
   useEffect(() => {
     let live = true;
-    set({});
+    set({ key });
     if (!route) return;
     slidesAPI<T>(route)
       .then((data) => {
-        if (live) set({ data });
+        if (live) set({ key, data });
       })
       .catch((e) => {
-        if (live) set({ error: e.message });
+        if (live) set({ key, error: e.message });
       });
     return () => {
       live = false;
     };
-  }, [route]);
-  return state;
+  }, [route, key]);
+  return state.key === key ? state : {};
 }
 
 export function useProgram(courseId?: string) {

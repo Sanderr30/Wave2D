@@ -13,7 +13,21 @@ const proxy = {
 export default defineConfig({
   base: "./",
   plugins: [react()],
-  server: { proxy },
+  server: {
+    proxy,
+    fs: {
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem}",
+        "**/.git/**",
+        "**/private/**",
+        "**/tests/**",
+        "**/classroom/**",
+        "**/scripts/**",
+      ],
+    },
+  },
   preview: { proxy },
   build: {
     rollupOptions: {

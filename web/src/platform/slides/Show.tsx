@@ -1,6 +1,7 @@
-import { courseHref, fromCourse, testExit } from "./courses";
+import { Popup } from "../Popup";
+import { Feedback, notify } from "../Notices";
 import { SlidePicker } from "./SlidePicker";
-import { hostConfig, profileKey } from "../host";
+import { profileKey } from "../host";
 import { AccountButton } from "../HostTools";
 import { InlineMath } from "../MarkdownWithMath";
 import {
@@ -14,8 +15,8 @@ import { Classroom } from "../Classroom";
 import { saveRoomToken, pendingRoom } from "../classroomClient";
 import { Screen } from "./Fit";
 import { Canvas } from "./Canvas";
-import { type Deck, type Version, readDeck, validId } from "./deck";
-import { slidesAPI } from "./storage";
+import { type Deck, type Slide, validId } from "./deck";
+
 import { Icon, Modal } from "./Visuals";
 
 import {
@@ -64,12 +65,18 @@ export type LaunchPoll = (
   options: PollOptions,
 ) => Promise<{ code: string; teacherToken: string; storageKey: string }>;
 
-type PollSource = Source & { mutation?: string; dirty?: boolean };
-export function roomKey({ id, revision, dirty, mutation }: PollSource) {
-  // Unsaved edits share the previous server revision. A room always uses
-  // the exact question snapshot that was sent when it opened.
-  const suffix = mutation && (dirty || !revision) ? "." + mutation : "";
-  return profileKey("wave2d.poll." + id + "." + revision + suffix);
+type PollSource = {
+  id: string;
+  revision: number;
+  mutation?: string;
+  dirty?: boolean;
+};
+export function roomKey({ id, revision, mutation }: PollSource) {
+  // Draft mutations follow the content through an autosave or a checkpoint.
+  // Published views use the server revision and never get the mutation.
+  return profileKey(
+    "wave2d.poll." + id + "." + (mutation ? "draft." + mutation : revision),
+  );
 }
 export function savedRoom(d?: PollSource) {
   try {
@@ -82,7 +89,7 @@ export function savedRoom(d?: PollSource) {
 // Firefox can discard history.state on reload. The fragment must identify
 // projector mode even if all browser storage is gone. Keep credentials, slide
 // content, answer keys and invitation tickets out of this URL.
-type Projection = Source & { slideId: string; room: string };
+type Projection = PollSource & { slideId: string; room: string };
 function markProjection(value?: Projection) {
   let hash = "#author";
   if (value) {
@@ -163,7 +170,8 @@ export function Show({
   navigation,
   tools,
   session,
-  modeChoice = false,
+  editorPreview = false,
+  test,
   onPosition,
   close,
   source,
@@ -182,15 +190,25 @@ export function Show({
   };
   tools?: ReactNode;
   session?: string;
-  modeChoice?: boolean;
+  editorPreview?: boolean;
+  test?: {
+    source: Source;
+    seen: Record<string, boolean>;
+    open: (q: Slide) => void;
+    error: string;
+    expired: boolean;
+    restart: () => void;
+  };
   close: () => void;
   source?: PollSource;
   launch?: LaunchPoll;
 }) {
   const [toolbar, setToolbar] = useState<HTMLSpanElement | null>(null);
-  const attempt = useAttempt(deck, launch ? undefined : source, session);
+  const attempt = useAttempt(deck, test?.source, session);
   const [position, setPosition] = useState(
-    launch || navigation ? initial : attempt.position,
+    editorPreview || launch || navigation || (!test && deck.kind !== "test")
+      ? initial
+      : attempt.position,
   );
   const index = navigation ? initial : position;
   const move = (i: number) => {
@@ -201,7 +219,7 @@ export function Show({
     else {
       setPosition(target);
       attempt.remember(target);
-      if (room) onPosition?.(target);
+      onPosition?.(target);
     }
   };
   const [poll, toggle] = useState(!!initialPoll);
@@ -231,19 +249,29 @@ export function Show({
   const s = deck.slides[index];
   const atEnd = index === deck.slides.length - 1;
   const needsFinish =
+    !launch &&
+    deck.kind === "test" &&
     attempt.feedback === "end" &&
     attempt.total > 0 &&
     !attempt.finished &&
     !room;
-  const reviewing = attempt.summary || attempt.finishing;
+  const expired = test && (test.expired || attempt.expired);
+  const reviewing = expired || attempt.summary || attempt.finishing;
+  const missing = attempt.questions.find(
+    (q) => !Number.isInteger(attempt.choices[q.id]),
+  );
+  const waitingForPage =
+    test && s.kind === "question" && !Object.hasOwn(test.seen, s.id);
+  useEffect(() => {
+    if (waitingForPage && !reviewing) test?.open(s);
+  }, [s.id, reviewing, waitingForPage]);
   function advance() {
-    if (atEnd && needsFinish) attempt.finishPage(true);
-    else if (!atEnd) move(index + 1);
+    if (!atEnd) move(index + 1);
   }
 
   const stage = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (launch && source)
+    if (editorPreview && source)
       markProjection({
         id: source.id,
         revision: source.revision,
@@ -252,7 +280,7 @@ export function Show({
       });
   }, [room, source?.id, source?.revision, !!launch, s.id]);
   function exit() {
-    if (launch) markProjection();
+    if (editorPreview) markProjection();
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
     close();
@@ -262,12 +290,13 @@ export function Show({
       if (document.fullscreenElement) await document.exitFullscreen();
       else await stage.current?.requestFullscreen();
     } catch {
-      setError("Полный экран недоступен.");
+      notify("Полный экран недоступен.", "error");
     }
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
+        expired ||
         poll ||
         document.querySelector("dialog[open], [popover]:popover-open") ||
         e.altKey ||
@@ -297,9 +326,7 @@ export function Show({
     wait(true);
     setError("");
     const tickets = ticketed ? Number(count) : 0;
-    const request = pendingRoom(
-      [storage.current, source?.mutation, s.id, tickets].join("/"),
-    );
+    const request = pendingRoom([storage.current, s.id, tickets].join("/"));
     try {
       const result = await launch({
         tickets,
@@ -338,7 +365,7 @@ export function Show({
       <header className="studio-bar">
         <button className="studio-btn" onClick={exit}>
           <Icon name="back" />
-          {exitLabel ?? (launch ? "В редактор" : "К курсу")}
+          {exitLabel ?? (editorPreview ? "В редактор" : "К курсу")}
         </button>
         <strong>{deck.title}</strong>
         {navigation?.header}
@@ -367,6 +394,16 @@ export function Show({
           </button>
         )}
         <span className="scale-slot" ref={setToolbar} />
+        {tools && !attempt.summary && (
+          <Popup
+            label="Действия с тестом"
+            buttonClass="studio-icon-btn"
+            className="test-options"
+            trigger={<Icon name="more" />}
+          >
+            {tools}
+          </Popup>
+        )}
         <button
           className="studio-icon-btn"
           title="Во весь экран"
@@ -391,46 +428,53 @@ export function Show({
           </button>
         </div>
       )}
-      {((!reviewing && modeChoice) || (tools && !attempt.finishing)) && (
-        <div className="test-mode">
-          {modeChoice && !reviewing && (
-            <label>
-              Разбор
-              <select
-                aria-label="Когда показывать разбор"
-                value={attempt.feedback}
-                disabled={!!attempt.graded || attempt.busy}
-                onChange={(e) =>
-                  attempt.switchMode(e.target.value === "each" ? "each" : "end")
-                }
-              >
-                <option value="each">После вопроса</option>
-                <option value="end">В конце</option>
-              </select>
-            </label>
-          )}
-          {tools}
-        </div>
-      )}
       <Screen
         toolbar={toolbar}
         key={s.id + String(attempt.summary) + String(attempt.finishing)}
         review={reviewing}
       >
-        {attempt.summary ? (
+        {test && expired ? (
+          <section className="slide-paper page-loading" role="status">
+            <h1 className="slide-title">Попытка недоступна</h1>
+            <p>Срок попытки истёк или преподаватель обновил тест.</p>
+            <button
+              type="button"
+              className="studio-btn primary"
+              onClick={test.restart}
+            >
+              Начать заново
+            </button>
+            <button type="button" className="studio-link" onClick={close}>
+              {exitLabel}
+            </button>
+          </section>
+        ) : attempt.summary ? (
           <Results
+            tools={tools}
             attempt={attempt}
             go={(q) => move(deck.slides.indexOf(q))}
-            reset={() => move(deck.slides.indexOf(attempt.questions[0]))}
+            reset={
+              test?.restart ??
+              (() => move(deck.slides.indexOf(attempt.questions[0])))
+            }
           />
         ) : attempt.finishing ? (
           <FinishTest
             attempt={attempt}
             go={(q) => move(deck.slides.indexOf(q))}
           />
+        ) : waitingForPage && test ? (
+          <div className="slide-paper page-loading" role="status">
+            {test.error || "Загрузка вопроса…"}
+            {test.error && (
+              <button className="studio-btn" onClick={() => test.open(s)}>
+                Повторить
+              </button>
+            )}
+          </div>
         ) : (
           <Canvas key={s.id} slide={s}>
-            {s.kind === "question" && !(room && launch) ? (
+            {s.kind === "question" && !launch && deck.kind === "test" ? (
               <Question
                 slide={s}
                 attempt={attempt}
@@ -442,7 +486,7 @@ export function Show({
       </Screen>
       {reviewing ? (
         <footer className="slide-control review-nav">
-          {attempt.finishing && (
+          {attempt.finishing && !expired && (
             <button
               className="studio-btn"
               disabled={attempt.busy}
@@ -472,9 +516,16 @@ export function Show({
           {atEnd && needsFinish ? (
             <button
               className="studio-btn primary finish-button"
-              onClick={advance}
+              disabled={attempt.busy || !!waitingForPage || missing === s}
+              onClick={() =>
+                missing
+                  ? move(deck.slides.indexOf(missing))
+                  : attempt.finishPage(true)
+              }
             >
-              Завершить тест
+              {missing && missing !== s
+                ? "К пропущенному вопросу"
+                : "Завершить тест"}
             </button>
           ) : atEnd && attempt.finished ? (
             <button className="studio-btn" onClick={() => attempt.review(true)}>
@@ -493,7 +544,6 @@ export function Show({
               <Icon name="next" />
             </button>
           )}
-          {error && !poll && <span role="alert">{error}</span>}
         </footer>
       )}
       {poll && (
@@ -546,7 +596,7 @@ export function Show({
               onReset={() => {
                 try {
                   sessionStorage.removeItem(storage.current);
-                  if (launch && source)
+                  if (editorPreview && source)
                     markProjection({
                       id: source.id,
                       revision: source.revision,
@@ -586,7 +636,7 @@ export function Show({
                   />
                 </label>
               )}
-              {error && <p role="alert">{error}</p>}
+              <Feedback message={error} />
               <button className="studio-btn primary" disabled={busy}>
                 {busy ? "Открываем…" : "Открыть голосование"}
               </button>
@@ -594,61 +644,6 @@ export function Show({
           )}
         </Modal>
       )}
-    </div>
-  );
-}
-export function PublishedDeck({
-  id,
-  practice = false,
-}: {
-  id: string;
-  practice?: boolean;
-}) {
-  const [version, setVersion] = useState<Version>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    if (!validId.test(id)) {
-      setError("Лекция не найдена.");
-      return;
-    }
-    slidesAPI<Version>("public/" + id)
-      .then((v) => {
-        const deck = readDeck(v.deck);
-        if (practice)
-          deck.slides = deck.slides.filter((s) => s.kind === "question");
-        if (!deck.slides.length)
-          throw new Error("В этой лекции больше нет вопросов.");
-        if (live) setVersion({ ...v, deck });
-      })
-      .catch((e) => {
-        if (live) setError(e.message);
-      });
-    return () => {
-      live = false;
-    };
-  }, [id, practice]);
-  const from = fromCourse();
-  const back =
-    practice || version?.deck.kind === "test" || !version
-      ? testExit(practice || hostConfig().menuTests === true)
-      : from
-        ? { href: courseHref(from), label: "К курсу" }
-        : { href: "#course", label: "К курсам" };
-  return version ? (
-    <Show
-      source={version}
-      session={practice ? "questions" : "slides"}
-      exitLabel={back.label}
-      deck={version.deck}
-      close={() => {
-        location.hash = back.href;
-      }}
-    />
-  ) : (
-    <div className="studio-loading">
-      <p role="status">{error || "Открываем лекцию…"}</p>
-      <a href={back.href}>{back.label}</a>
     </div>
   );
 }

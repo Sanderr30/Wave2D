@@ -49,6 +49,8 @@ async function start() {
       PORT: String(port),
       WAVE2D_SLIDES_DIR: dir,
       WAVE2D_IDENTITY_KEY: secret,
+      WAVE2D_ADMIN_ISU: "100001",
+      WAVE2D_MOCK_ITMO: "0",
       WAVE2D_AI_PROVIDER: "off",
     },
   });
@@ -132,7 +134,11 @@ try {
       },
     ],
   };
-  assert.equal(await gateway(new Request(base + "api/slides/editor")), null);
+  await send("guest", "slides/editor", { status: 403 });
+  await send("learner", "slides/editor", { status: 403 });
+  assert.equal((await send("teacher", "slides/status")).role, "admin");
+  assert.equal((await send("learner", "slides/status")).role, "student");
+  assert.ok(Array.isArray(await send("teacher", "slides/editor")));
   await send("teacher", "slides/rooms", {
     body: create,
     origin: "https://another.example",

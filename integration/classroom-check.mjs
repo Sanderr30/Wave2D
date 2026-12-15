@@ -1,6 +1,7 @@
 // One class on a disposable local Wave2D deployment. Never takes a remote URL.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { request as httpsRequest } from "node:https";
 
 const port = Number(process.env.WAVE2D_TEST_PORT || 8080);
 if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -12,31 +13,82 @@ const origin = new URL(
     : "http://127.0.0.1:") + port,
 ).origin;
 const size = 250;
+const batch = Number(process.env.WAVE2D_TEST_BATCH || size);
+if (!Number.isInteger(batch) || batch < 1 || batch > size)
+  throw new Error("Invalid WAVE2D_TEST_BATCH");
 const participants = Array.from({ length: size }, (_, i) => ({
   clientId: randomUUID(),
   token: "",
   choice: i % 3,
 }));
 const timings = [];
-const editorKey = process.env.WAVE2D_TEST_KEY;
+const tickets = process.env.WAVE2D_TEST_TICKETS === "1";
+const adminPort = Number(process.env.WAVE2D_TEST_HOST_PORT || port);
+if (!Number.isInteger(adminPort) || adminPort < 1 || adminPort > 65535)
+  throw new Error("Invalid WAVE2D_TEST_HOST_PORT");
+const local = "http://127.0.0.1:" + adminPort;
+
+// In check-https.sh the runner shares the web container's network. Connect
+// to the Caddy service over the bridge, but verify the same localhost
+// certificate, SNI, Host and Origin as on the published port.
+function requestViaCaddy(url, options) {
+  const target = new URL(url);
+  assert.equal(target.origin, "https://localhost");
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      {
+        hostname: "https",
+        port: 443,
+        servername: target.hostname,
+        path: target.pathname,
+        method: options.method,
+        signal: options.signal,
+        headers: { ...options.headers, Host: target.host },
+      },
+      async (res) => {
+        try {
+          const data = [];
+          for await (const part of res) data.push(part);
+          resolve(
+            new Response(Buffer.concat(data), {
+              status: res.statusCode,
+              headers: res.headers,
+            }),
+          );
+        } catch (e) {
+          reject(e);
+        }
+      },
+    );
+    req.on("error", reject);
+    req.end(options.body);
+  });
+}
 
 async function request(
   path,
   {
     body,
     token,
+    lecturer = false,
     status = 200,
     scope = "classroom",
     method = body ? "POST" : "GET",
   } = {},
 ) {
   const started = performance.now();
-  const response = await fetch(origin + "/api/" + scope + "/" + path, {
+  const site = lecturer ? local : origin;
+  const send =
+    process.env.WAVE2D_TEST_DOCKER_TLS === "1" && !lecturer
+      ? requestViaCaddy
+      : fetch;
+  const response = await send(site + "/api/" + scope + "/" + path, {
     method,
     redirect: "error",
     signal: AbortSignal.timeout(8000),
     headers: {
-      Origin: origin,
+      Origin: site,
+      ...(lecturer ? { "X-Wave2D-Demo": "admin" } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
@@ -49,11 +101,10 @@ async function request(
   return data;
 }
 
-// With a temporary lecturer key, run the exact same class against questions
-// written through the real slide API. Keep the deck unpublished.
-async function startLecture(token) {
+// Use the loopback lecturer session for authoring and the public URL for students.
+async function startLecture() {
   const id = randomUUID();
-  const author = { scope: "slides", token };
+  const author = { scope: "slides", lecturer: true };
   const saved = await request("editor/" + id, {
     ...author,
     method: "PUT",
@@ -101,9 +152,10 @@ async function startLecture(token) {
 const service = await request("status");
 assert.equal(service.version, 1);
 assert.equal(service.available, true);
-const start = editorKey
-  ? await startLecture(editorKey)
+const start = tickets
+  ? await startLecture()
   : await request("rooms", {
+      lecturer: true,
       body: {
         modelId: "polarizers",
         questionId: "measure-filter",
@@ -113,7 +165,7 @@ const start = editorKey
       status: 201,
     });
 const room = "rooms/" + start.code;
-const instructor = { token: start.teacherToken };
+const instructor = { lecturer: true, token: start.teacherToken };
 const action = (body) => request(room + "/action", { ...instructor, body });
 const join = (clientId, status = 201, ticket) =>
   request(room + "/join", { body: { clientId, ticket }, status });
@@ -126,7 +178,15 @@ const answer = (student, round, status = 200) =>
 // Finish the whole batch even when a connection fails. Stopping at the first
 // rejection would cancel other clients and contaminate nginx's error counts.
 async function all(task) {
-  const results = await Promise.allSettled(participants.map(task));
+  const results = [];
+  for (let offset = 0; offset < size; offset += batch) {
+    const group = participants.slice(offset, offset + batch);
+    results.push(
+      ...(await Promise.allSettled(
+        group.map((student, i) => task(student, offset + i)),
+      )),
+    );
+  }
   const failures = results.filter((entry) => entry.status === "rejected");
   if (failures.length) {
     const codes = failures.map(
@@ -148,7 +208,7 @@ function checkTally(view, answered) {
   assert.deepEqual(view.counts, counts);
 }
 
-if (editorKey) await join(randomUUID(), 403);
+if (tickets) await join(randomUUID(), 403);
 await all(async (student, index) => {
   const { participantToken, room: view } = await join(
     student.clientId,
@@ -196,7 +256,7 @@ await answer(participants[0], 1, 409);
 const next = await action({
   round: 1,
   action: "next",
-  questionId: editorKey ? "spring" : "measure-symmetry",
+  questionId: tickets ? "spring" : "measure-symmetry",
 });
 checkTally(next, 0);
 assert.equal(next.round, 2);
@@ -224,7 +284,7 @@ assert.deepEqual(
   results.people.map((p) => p.number),
   Array.from({ length: size }, (_, i) => i + 1),
 );
-if (editorKey) {
+if (tickets) {
   assert.equal(new Set(results.people.map((p) => p.ticket)).size, size);
   for (const [index, p] of results.people.entries()) {
     assert.equal(results.rounds[0].answers[index], p.ticket % 3);
@@ -239,12 +299,13 @@ timings.sort((a, b) => a - b);
 const p95 = timings[Math.ceil(timings.length * 0.95) - 1];
 console.log(
   JSON.stringify({
-    access: editorKey ? "lecture-tickets" : "workshop",
+    access: tickets ? "lecture-tickets" : "workshop",
     participants: size,
+    batch,
     round1: first.counts,
     round2: last.counts,
     successful: timings.length,
-    expectedRejections: editorKey ? 5 : 4,
+    expectedRejections: tickets ? 5 : 4,
     p95ms: Math.ceil(p95),
     maxMs: Math.ceil(timings.at(-1)),
   }),

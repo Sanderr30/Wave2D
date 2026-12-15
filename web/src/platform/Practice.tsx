@@ -1,11 +1,21 @@
-import { useEffect, useRef, useState } from "react";
-import { quizById, gradeQuiz, type QuizSet } from "./quizData";
+import { Feedback } from "./Notices";
+import { AccountContext } from "./HostTools";
+import { TestSession } from "./slides/TestSession";
+import { useContext, useEffect, useRef, useState } from "react";
+import { quizById, gradeQuiz, type QuizSet, type QuizInfo } from "./assessment";
 import { generatePractice, useStudyAvailable } from "./study";
 import { Show } from "./slides/Show";
 import { quizDeck } from "./slides/templates";
 import { problem, readDeck } from "./slides/deck";
 import { MaterialList } from "./slides/MaterialList";
-import { catalog, testExit, withCourse } from "./slides/courses";
+import {
+  allCourses,
+  itemKey,
+  type Course,
+  catalog,
+  testExit,
+  withCourse,
+} from "./slides/courses";
 import { hostConfig } from "./host";
 import { usePublic } from "./slides/publicData";
 import type { Meta } from "./slides/deck";
@@ -123,10 +133,13 @@ export function QuizForm({
     </>
   );
 }
-function PracticeSet({ original }: { original: QuizSet }) {
+function PracticeSet({ original }: { original: QuizInfo }) {
   const available = useStudyAvailable();
   const pending = useRef<AbortController | null>(null);
-  const [attempt, setAttempt] = useState({ quiz: original, generation: 0 }),
+  const [attempt, setAttempt] = useState<{
+      quiz?: QuizSet;
+      generation: number;
+    }>({ generation: 0 }),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   useEffect(() => () => pending.current?.abort(), []);
@@ -157,51 +170,57 @@ function PracticeSet({ original }: { original: QuizSet }) {
     }
   };
   const back = testExit(hostConfig().menuTests === true);
+  const tools = (
+    <>
+      <a className="studio-link" href={withCourse(original.href)}>
+        Открыть опыт
+      </a>
+      {available && (
+        <button
+          className="studio-link"
+          disabled={busy}
+          onClick={() => void generate()}
+        >
+          {busy ? "Готовим вопросы…" : "Сгенерировать вариант"}
+        </button>
+      )}
+      {attempt.generation > 0 && (
+        <button
+          className="studio-link"
+          disabled={busy}
+          onClick={() => {
+            setAttempt({ generation: 0 });
+            setError("");
+          }}
+        >
+          Вопросы из курса
+        </button>
+      )}
+      <Feedback message={error} />
+    </>
+  );
+  if (!attempt.quiz)
+    return (
+      <TestSession
+        path={"practice/" + original.id}
+        title={original.title}
+        count={original.count}
+        feedback="end"
+        back={back}
+        tools={tools}
+      />
+    );
   const deck = quizDeck(attempt.quiz);
-  if (attempt.generation) deck.title += " · ИИ-вариант";
+  deck.title += " · ИИ-вариант";
   return (
     <Show
       key={attempt.generation}
       deck={deck}
-      session={attempt.generation ? undefined : "quiz." + original.id}
+      tools={tools}
+      exitLabel={back.label}
       close={() => {
         location.hash = back.href;
       }}
-      exitLabel={back.label}
-      modeChoice
-      tools={
-        <>
-          <a className="studio-link" href={withCourse(original.href)}>
-            Открыть опыт
-          </a>
-          {available && (
-            <button
-              className="studio-link"
-              disabled={busy}
-              onClick={() => void generate()}
-            >
-              {busy ? "Готовим вопросы…" : "Сгенерировать вариант"}
-            </button>
-          )}
-          {attempt.generation > 0 && (
-            <button
-              className="studio-link"
-              disabled={busy}
-              onClick={() => {
-                setAttempt({ quiz: original, generation: 0 });
-                setError("");
-              }}
-            >
-              Вопросы из курса
-            </button>
-          )}
-          {error && (
-            <span className="slide-error" role="alert">
-              {error}
-            </span>
-          )}
-        </>
-      }
     />
   );
 }
@@ -219,19 +238,28 @@ export function Practice({ id }: { id?: string }) {
   return <TestLibrary />;
 }
 function TestLibrary() {
+  const { canEdit } = useContext(AccountContext);
   const { data: decks } = usePublic<Meta[]>("public");
+  const { data: courses } = usePublic<Course[]>("courses");
+  const visible = new Set(
+    allCourses(courses).flatMap((c) => c.items.map(itemKey)),
+  );
   const materials = catalog(decks ?? []);
   const items = [
-    ...materials.filter((r) => r.kind === "practice"),
-    ...materials.filter((r) => r.kind === "deck" && !!r.questions),
+    ...materials.filter(
+      (r) => r.kind === "practice" && visible.has(itemKey(r)),
+    ),
+    ...materials.filter((r) => r.kind === "deck" && r.format === "test"),
   ];
   return (
     <>
       <header className="catalog-heading">
         <h1>Тесты</h1>
-        <a className="button primary" href="#author?new=test">
-          + Новый тест
-        </a>
+        {canEdit && (
+          <a className="button primary" href="#author?new=test">
+            + Новый тест
+          </a>
+        )}
       </header>
       <MaterialList items={items} tests />
     </>

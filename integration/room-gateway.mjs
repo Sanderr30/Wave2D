@@ -39,7 +39,7 @@ export function wave2dRoomGateway({
       return null;
     const path = url.pathname.slice(site.pathname.length);
     if (
-      !/^api\/(?:classroom\/rooms(?:\/[0-9A-F]{6}(?:\/(?:join|answer|action|results))?)?|slides\/(?:editor\/[a-z0-9-]{1,64}\/)?rooms)$/.test(
+      !/^api\/(?:classroom\/rooms(?:\/[0-9A-F]{6}(?:\/(?:join|answer|action|results))?)?|slides\/(?:status|rooms|editor-legacy|editor-example|(?:editor(?:-courses)?|public|courses|practice|present)(?:\/[a-z0-9-]{1,64}){0,3}))$/.test(
         path,
       )
     )
@@ -49,12 +49,18 @@ export function wave2dRoomGateway({
         { error },
         { status, headers: { "Cache-Control": "no-store" } },
       );
-    if (!["GET", "POST"].includes(request.method))
+    if (
+      !(
+        path.startsWith("api/slides/")
+          ? ["GET", "POST", "PUT", "DELETE"]
+          : ["GET", "POST"]
+      ).includes(request.method)
+    )
       return reject(405, "Метод не поддерживается.");
     const origin = request.headers.get("origin");
-    if ((origin || request.method === "POST") && origin !== site.origin)
+    if ((origin || request.method !== "GET") && origin !== site.origin)
       return reject(403, "Нужен запрос с сайта курса.");
-    const write = request.method === "POST";
+    const write = request.method !== "GET";
     if (
       write &&
       request.headers.get("content-type")?.split(";")[0].trim() !==
@@ -92,7 +98,7 @@ export function wave2dRoomGateway({
         ...(write ? { body: request.body, duplex: "half" } : {}),
       });
       if (!result.headers.get("content-type")?.startsWith("application/json"))
-        return reject(502, "Сервер голосования временно недоступен.");
+        return reject(502, "Сервис курса временно недоступен.");
       return new Response(result.body, {
         status: result.status,
         headers: {
@@ -102,7 +108,7 @@ export function wave2dRoomGateway({
         },
       });
     } catch {
-      return reject(503, "Сервер голосования временно недоступен.");
+      return reject(503, "Сервис курса временно недоступен.");
     }
   };
 }

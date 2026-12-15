@@ -62,25 +62,11 @@
   white-space: nowrap;
   min-width: 0;
 }
-.test-mode,
 .attempt-actions {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
   align-items: center;
-}
-.test-mode {
-  justify-content: center;
-  padding: 8px 18px;
-  font-size: 14px;
-  background: #1a1b24;
-  border-bottom: 1px solid #383842;
-}
-.test-mode label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--muted);
 }
 .attempt-actions {
   margin-top: 16px;
@@ -88,11 +74,11 @@
 }
 .attempt-actions > span {
   margin-right: auto;
-  color: #babace;
+  color: var(--muted);
 }
 .studio-mode .slide-choice:has(input:checked):not(.answer-error, .answer-key) {
-  border-color: #b5a2ff;
-  background: #35304c;
+  border-color: var(--accent);
+  background: #424450;
 }
 .studio-mode .slide-choice.answer-error {
   border-color: #f6a499;
@@ -105,12 +91,12 @@
   flex-direction: column;
   gap: 6px;
   margin-top: 18px;
-  border-radius: 8px;
+  border-radius: 7px;
   padding: 12px 14px;
-  border: 1px solid #454658;
+  border: 1px solid #424450;
 }
 .studio-mode .review-row:hover {
-  background: #242536;
+  background: var(--line);
 }
 .review-row.right > span:first-of-type {
   color: #8ce3c8;
@@ -137,17 +123,17 @@
 }
 .platform .catalog-switch :is(a, button) {
   padding: 9px 14px;
-  border: 1px solid #393944;
-  border-radius: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
   font-size: 14px;
-  background: #1d1e26;
+  background: var(--raised);
   color: #cdccdb;
 }
 .platform .catalog-switch :is([aria-pressed="true"], [aria-current="page"]),
 .platform .catalog-switch :is(a, button):hover {
-  background: #302b45;
-  border-color: #706392;
-  color: #d9ceff;
+  background: var(--edge);
+  border-color: var(--tint-border);
+  color: var(--accent-light);
 }
 .reference-heading {
   margin-bottom: 20px;
@@ -171,11 +157,6 @@
   }
   .slide-control .slide-picker {
     flex: 1;
-  }
-  .test-mode {
-    gap: 4px;
-    padding: 6px;
-    font-size: 13px;
   }
   .slide-show .studio-bar .studio-btn {
     padding-inline: 7px;
@@ -272,7 +253,7 @@
 }
 
 .platform .reference-search:focus-within {
-  border-color: #ac9ff1;
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px #ac9ff11a;
 }
 .platform .reference-search input:focus-visible {
@@ -308,17 +289,17 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 13px;
-  background: #1a1b22;
+  background: var(--raised);
   color: #e3e1f3;
-  border: 1px solid #363640;
-  border-radius: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
 }
 .platform.studio-mode .slide-control .slide-picker:hover {
-  background: #242331;
-  border-color: #8577b0;
+  background: var(--line);
+  border-color: var(--accent);
 }
 .slide-control .slide-picker svg {
-  color: #b4a7f3;
+  color: var(--accent);
   flex: none;
 }
 .slide-control .slide-picker span {
@@ -354,19 +335,19 @@
   background: transparent;
   border: 1px solid transparent;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: 7px;
   cursor: pointer;
   text-align: left;
   min-width: 0;
   color: #dadae7;
 }
 .studio-mode .jump-grid button:hover {
-  background: #232431;
+  background: var(--line);
 }
 .studio-mode .jump-grid button[aria-current] {
-  background: #2c293f;
-  border-color: #8473bd;
-  color: #d5c9ff;
+  background: var(--edge);
+  border-color: var(--accent);
+  color: var(--accent-light);
 }
 .studio-mode .jump-grid button:focus-visible {
   outline-offset: 1px;
@@ -374,7 +355,7 @@
 .studio-thumb > .studio-icon {
   width: 26%;
   height: auto;
-  color: #b1a3ff;
+  color: var(--accent);
   align-self: center;
 }
 .jump-grid .studio-thumb {
@@ -390,7 +371,7 @@
   line-height: 1.28;
 }
 .jump-caption b {
-  color: #aea3dc;
+  color: var(--accent);
   min-width: 1em;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -429,14 +410,14 @@
 
 .platform .scene-player .polarization.embedded-scene {
   display: block;
-  --instrument-bg: #171820;
-  --instrument-border: #343543;
-  background: #171820;
+  --instrument-bg: var(--surface);
+  --instrument-border: var(--edge);
+  background: var(--surface);
   color: #eeeef6;
   font:
     400 16px/1.35 "IBM Plex Sans Variable",
     sans-serif;
-  border-radius: 12px;
+  border-radius: 7px;
 }
 .platform .scene-player .polarization.embedded-scene .lecture-footer[hidden] {
   display: none;
@@ -447,7 +428,7 @@
   grid-template-rows: minmax(0, 1fr) auto;
 }
 .platform .scene-player .polarization.embedded-scene .polar-controls {
-  background: #12131c !important;
+  background: var(--surface) !important;
   padding: 14px 18px;
   gap: 20px;
   align-items: center;
@@ -457,7 +438,7 @@
   display: none;
 }
 .platform .polarization.embedded-scene :is(.wave-axis-label, .wave-end-label) {
-  color: #adaabe;
+  color: var(--muted);
   font-size: 13px;
   bottom: 9px;
 }
@@ -501,7 +482,7 @@
   margin: 0;
 }
 .platform .embedded-scene .polar-slider output {
-  color: #beadff;
+  color: var(--accent);
   font-family: inherit;
   font-weight: 550;
   font-variant-numeric: tabular-nums;
@@ -538,18 +519,18 @@
   padding: 8px;
   font-size: 14px;
   color: #d4d1e8;
-  border: 1px solid #3e3f4b;
+  border: 1px solid #424450;
   border-radius: 7px;
-  background: #1f2028;
+  background: var(--raised);
 }
 .platform
   .embedded-scene
   .polar-controls
   .segmented
   button[aria-pressed="true"] {
-  color: #ded6ff;
-  background: #352d4e;
-  border-color: #8273ad;
+  color: var(--accent-light);
+  background: var(--tint);
+  border-color: var(--accent);
 }
 @container (max-width:670px) {
   .platform .scene-player .polarization.embedded-scene .polar-controls {
@@ -614,7 +595,7 @@
   line-height: 1.35;
 }
 .finish-test .review-row span {
-  color: #cec3f9;
+  color: var(--accent);
 }
 .finish-test .review-row.unanswered {
   border-color: #9c7466;
@@ -719,7 +700,7 @@
 @media (min-width: 651px) {
   .slide-paper .plot-wrap:not(.plot-compact) text {
     font-size: 15px;
-    fill: #b5b3cc;
+    fill: var(--muted);
   }
   .slide-paper .plot-wrap:not(.plot-compact) text.axis-label {
     font-size: 17px;
@@ -780,7 +761,99 @@
     font-size: 12px;
     padding-inline: 5px;
   }
-  .studio-mode .question-actions:has(.launch-poll) {
-    gap: 4px;
+}
+
+.test-intro .studio-bar {
+  justify-content: space-between;
+}
+.test-intro-body {
+  overflow: auto;
+  display: flex;
+  padding: 20px;
+  flex: 1;
+}
+.test-start-card {
+  width: min(600px, 100%);
+  margin: auto;
+  padding: clamp(22px, 4vw, 48px);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--surface);
+  overflow: hidden;
+  position: relative;
+}
+.test-start-card .test-signal {
+  height: clamp(72px, 16vh, 156px);
+  display: flex;
+  gap: clamp(3px, 0.55vw, 7px);
+  align-items: end;
+  justify-content: center;
+  padding: 15px 20px 0;
+  background: var(--grid), var(--bg);
+  margin: calc(-1 * clamp(22px, 4vw, 48px)) calc(-1 * clamp(22px, 4vw, 48px))
+    32px;
+  border-bottom: 1px solid var(--line);
+}
+.test-signal i {
+  flex: 1;
+  max-width: 6px;
+  background: var(--accent);
+  border-radius: 1px;
+  opacity: 0.8;
+}
+.test-signal i:nth-child(-n + 15) {
+  background: var(--green);
+}
+.test-signal i:nth-child(n + 30) {
+  background: var(--action);
+}
+.test-kicker {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 500 13px/1.4 var(--mono);
+  color: var(--accent);
+}
+.platform .test-start-card h1 {
+  margin: 16px 0 12px;
+  font-size: clamp(25px, 3vw, 34px);
+  line-height: 1.18;
+  letter-spacing: -0.7px;
+  overflow-wrap: anywhere;
+}
+.platform .test-start-card p {
+  color: var(--muted);
+}
+.test-start-card .studio-doc-tools {
+  margin-top: 30px;
+  justify-content: start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.test-start-card .studio-doc-tools .primary {
+  min-height: 44px;
+  padding-inline: 20px;
+  font-size: 14px;
+}
+.test-intro-tools {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.platform .slide-paper.page-loading {
+  gap: 16px;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+@media (max-width: 540px) {
+  .test-intro-body {
+    padding: 12px;
+  }
+  .test-start-card .studio-doc-tools > button {
+    width: 100%;
   }
 }

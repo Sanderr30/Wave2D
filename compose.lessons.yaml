@@ -1,4 +1,6 @@
 services:
-  wave2d:
+  classroom:
+    environment:
+      WAVE2D_LEGACY_LESSONS: /legacy/lessons.json
     volumes:
-      - ./teacher:/usr/share/nginx/html/teacher:ro
+      - ./teacher:/legacy:ro

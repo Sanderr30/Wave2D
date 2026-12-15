@@ -1,6 +1,8 @@
+import { localRole } from "../tests/localRole";
+test.beforeEach(async ({ page }) => localRole(page, "admin"));
 import { test, expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { example } from "../src/platform/teacherLessons";
+import { example } from "../private/legacyExample";
 import { experiments } from "../src/platform/models";
 
 const btn = (page: Page, name: string) =>
@@ -28,6 +30,7 @@ const sample = JSON.stringify({
   ],
 });
 async function create(page: Page, name: string) {
+  await btn(page, "Материалы").click();
   await btn(page, "Новая лекция").click();
   const dialog = page.getByRole("dialog");
   const title = dialog.getByLabel("Название лекции");
@@ -122,18 +125,16 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await btn(page, "Показ").click();
   await expect(page.locator(".answer-key")).toHaveCount(0);
   await expect(page.getByText("Ватт измеряет мощность.")).toHaveCount(0);
-  await expect(btn(page, "Проверить ответ")).toBeDisabled();
-  await field(page, "Ватт").check();
-  await btn(page, "Проверить ответ").click();
-  await expect(page.locator(".slide-result")).toContainText(
-    "Неверно. Верный ответ — Джоуль. Ватт измеряет мощность.",
-  );
-  await btn(page, "Ещё раз").click();
-  await field(page, "Джоуль").check();
-  await btn(page, "Проверить ответ").click();
-  await expect(page.locator(".slide-result")).toContainText("Верно.");
+  await expect(btn(page, "Показать QR")).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.locator(".slide-choice")).toHaveText([
+    "Ватт",
+    "Джоуль",
+    "Ньютон",
+  ]);
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".slide-paper .katex")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(field(page, "Верный ответ 2")).toBeChecked();
@@ -217,7 +218,7 @@ test("the model library keeps the user title and one set of initial parameters",
   await page.goto("/#author");
   await btn(page, "Опыт").click();
   await expect(field(page, "Поиск опыта")).toBeFocused();
-  await btn(page,"На новый слайд").click();
+  await btn(page, "На новый слайд").click();
   const cards = page.locator(".model-card");
   await expect(cards).toHaveCount(experiments.length);
   await field(page, "Поиск опыта").fill("нет такого опыта");
@@ -232,18 +233,20 @@ test("the model library keeps the user title and one set of initial parameters",
   // A single visible frame is not enough to make this a stable click target.
   for (const height of [768, 800, 720]) {
     await page.setViewportSize({ width: 1280, height });
-    await expect.poll(() =>
-      btn(page, "Сменить опыт").evaluate(async (button) => {
-        await document.fonts.ready;
-        const positions = new Set<string>();
-        for (let i = 0; i < 10; i++) {
-          await new Promise(requestAnimationFrame);
-          const r = button.getBoundingClientRect();
-          positions.add([r.x, r.y, r.width, r.height].join(","));
-        }
-        return positions.size;
-      }),
-    ).toBe(1);
+    await expect
+      .poll(() =>
+        btn(page, "Сменить опыт").evaluate(async (button) => {
+          await document.fonts.ready;
+          const positions = new Set<string>();
+          for (let i = 0; i < 10; i++) {
+            await new Promise(requestAnimationFrame);
+            const r = button.getBoundingClientRect();
+            positions.add([r.x, r.y, r.width, r.height].join(","));
+          }
+          return positions.size;
+        }),
+      )
+      .toBe(1);
   }
   await btn(page, "Сменить опыт").click();
   await field(page, "Поиск опыта").fill("пружина");
@@ -274,7 +277,7 @@ test("a coherent packet moves independently of the marker without overwriting th
 }) => {
   await page.goto("/#author");
   await btn(page, "Опыт").click();
-  await btn(page,"На новый слайд").click();
+  await btn(page, "На новый слайд").click();
   await page
     .locator(".model-card")
     .filter({ hasText: "Гармонический осциллятор · волновой пакет" })
@@ -320,8 +323,13 @@ function entireControlIsReachable(el: Element) {
   if (!r.width || !r.height) return false;
   for (const selector of [".slide-paper", ".display-bounds", ".editor-stage"]) {
     const area = el.closest(selector)!.getBoundingClientRect();
-    if (r.left < area.left || r.right > area.right ||
-        r.top < area.top || r.bottom > area.bottom) return false;
+    if (
+      r.left < area.left ||
+      r.right > area.right ||
+      r.top < area.top ||
+      r.bottom > area.bottom
+    )
+      return false;
   }
   const x = (r.left + r.right) / 2;
   const y = (r.top + r.bottom) / 2;
@@ -397,9 +405,10 @@ test("important editor controls and the canvas fit small projectors, laptops and
   await field(page, "Вариант 2").fill("Б");
   await field(page, "Верный ответ 2").check();
   await btn(page, "Показ").click();
-  await field(page, "Б").check();
-  await btn(page, "Проверить ответ").click();
-  await expect(page.locator(".slide-result")).toContainText("Верно.");
+  await expect(page.locator(".slide-choice")).toHaveText(["A", "Б"]);
+  await expect(page.locator(".answer-key")).toHaveCount(0);
+  await expect(btn(page, "Показать QR")).toBeInViewport();
+  await expect(btn(page, "Вход по личным кодам")).toBeInViewport();
 });
 
 test("local writes from simultaneous tabs fork, without losing the first variant", async ({
@@ -409,6 +418,7 @@ test("local writes from simultaneous tabs fork, without losing the first variant
   await page.goto("/#author");
   await field(page, "Название лекции").fill("Общая");
   const second = await context.newPage();
+  await localRole(second);
   await second.goto("/#author");
   await expect(field(second, "Название лекции")).toHaveValue("Общая");
   await field(page, "Название лекции").fill("Первая вкладка");
@@ -427,7 +437,7 @@ test("a full local store visibly warns and offers an exact JSON fallback", async
   await page.addInitScript(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (name, value) {
-      if (name.startsWith("wave2d.slides.v1."))
+      if (name.includes("wave2d.slides.v1."))
         throw new DOMException("full", "QuotaExceededError");
       original.call(this, name, value);
     };
@@ -456,7 +466,7 @@ test("a v1 session draft imports into separate slide decks, old published URLs s
     (raw) => sessionStorage.setItem("wave2d.teacher.draft.v1", raw),
     sample,
   );
-  await page.route("**/teacher/lessons.json", (route) =>
+  await page.route("**/api/slides/editor-legacy", (route) =>
     route.fulfill({ contentType: "application/json", body: sample }),
   );
   await page.goto("/#author");
@@ -472,7 +482,7 @@ test("a v1 session draft imports into separate slide decks, old published URLs s
     .getByRole("button", { name: /^Единицы энергии/ })
     .click();
   await expect(field(page, "Верный ответ 2")).toBeChecked();
-  await page.goto("/#program");
+  await page.goto("/#teacher");
   await page.getByRole("link", { name: /Единицы энергии/ }).click();
   await expect(page).toHaveURL(/#teacher\/energy$/);
   await page.getByLabel("Джоуль").check();
@@ -480,7 +490,7 @@ test("a v1 session draft imports into separate slide decks, old published URLs s
   await expect(page.getByText("Верно 1 из 1")).toBeVisible();
   await expect(page.getByText("Ватт измеряет мощность.")).toBeVisible();
   await page.goto("/#practice");
-  await expect(page.locator('a[href="#teacher/energy"]')).toBeVisible();
+  await expect(page.locator('a[href="#teacher/energy"]')).toHaveCount(0);
 });
 
 test("slow publications never move a course link after the student starts scrolling", async ({
@@ -495,7 +505,17 @@ test("slow publications never move a course link after the student starts scroll
       async (route) => {
         await waiting;
         await route.fulfill({
-          json: [{ id: "old", title: "Семинар", count: 6, questions: 3 }],
+          json: [
+            {
+              id: "old",
+              title: "Семинар",
+              count: 6,
+              questions: listing === "practice" ? 3 : 0,
+              kind: listing === "practice" ? "test" : "lecture",
+              published: 1,
+              revision: 1,
+            },
+          ],
         });
       },
       { times: 1 },
@@ -523,7 +543,7 @@ test("slow publications never move a course link after the student starts scroll
     await expect(card).toBeInViewport();
     await expect(card).toHaveAttribute(
       "href",
-      listing === "practice" ? "#deck/old/questions" : "#plan/old",
+      listing === "practice" ? "#deck/old" : "#plan/old",
     );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -531,10 +551,11 @@ test("slow publications never move a course link after the student starts scroll
   }
 });
 test("bad teacher file leaves built-in lessons available", async ({ page }) => {
-  await page.route("**/teacher/lessons.json", (route) =>
+  await page.route("**/api/slides/editor-legacy", (route) =>
     route.fulfill({ body: "bad" }),
   );
-  await page.goto("/#program");
+  await page.goto("/#teacher");
   await expect(page.getByRole("alert")).toContainText("синтаксис");
+  await page.goto("/#program");
   await expect(page.locator(".course-materials .lectures")).toHaveCount(16);
 });

@@ -12,6 +12,7 @@ import "./platform/slides/player.css";
 import "./platform/slides/catalog.css";
 import "./platform/course-ui.css";
 import "./platform/room.css";
+import "./platform/controls.css";
 export function App() {
   const read = () => migrateHash(window.location.hash.slice(1));
   const [hash, setHash] = useState(read);

@@ -1,3 +1,100 @@
+# Проверка курса, редактора и доступа · 15 декабря 2026 года
+
+[Проверка физики](PHYSICS.md) · [Защита данных](SECURITY.md) · [Репетиция](DEMO.md#репетиция)
+
+Проверки выполнялись на изолированных копиях приложения с временными материалами и вымышленными профилями. Установка реального ITMO ID, внешнего ИИ и доступ с устройств в аудитории требуют проверки на площадке.
+
+## Что проверяем в текущей сборке
+
+- **Курс и публикация.** Администратор создаёт лекцию со страницы курса, сохраняет версию, публикует и скрывает её. Студент открывает курс и прямую ссылку в отдельном браузерном контексте. В проверку входят назначение опыта, изменение состава программы, повтор публикации и восстановление после конфликта.
+- **Вопросы в аудитории.** Ведущий открывает опубликованную лекцию и запускает QR. Второй браузер переходит по адресу, прочитанному с изображения. Третий открывает лекцию по обычной ссылке. Проверяются ответы, закрытие раунда, повторное подключение и права на скачивание ведомости. Отдельно проверяется неизменность вопроса при редактировании в другой вкладке.
+- **Тесты.** До старта браузер получает только метаданные. После старта проверяются выдача отдельных вопросов, пропуски и переход стрелками, оба режима разбора, явное завершение, потерянный ответ сервера и повторная попытка. Обновление активной вкладки восстанавливает тест. Новое посещение страницы предлагает продолжить.
+- **Сборка.** Автоматическая [проверка статики](web/scripts/check-public.ts) ищет в файлах `dist` закрытые формулировки и разборы, карту исходников и приватные файлы. Старая сборка или вручную скопированные материалы в отдельном CDN этой проверкой не охватываются.
+- **Сервер.** Проверяются права по ИСУ и списку администраторов, защита версий и дисковые ошибки, именные и гостевые комнаты, границы данных теста, повтор доставки, закрытие голосования и экспорт. В отдельном интеграционном прогоне процесс Go три раза аварийно останавливается и запускается заново.
+
+### Результаты текущей проверки
+
+На локальном стенде прошли 170 проверок приложения, 44 теста Go в четыре прохода с `-race`, `go vet` и 11 тестов Python. В Chromium и WebKit прошли по 86 сценариев приложения. Полный просмотр 408 слайдов ведущего в 32 лекциях выполнен при ширине 320, 390, 1366 и 1920 пикселей. В сборке Compose проверены по 38 сценариев редактора, курсов, тестов и QR в Chromium, WebKit и Firefox. Firefox запускался в Linux.
+
+Из чистого снимка репозитория прошли установка зависимостей, сборка, сверка сгенерированных файлов по SHA-256 и проверки Go, браузерного кода и провайдера. Автономный запуск проверен через `start-defense.sh`. После восстановления архива в пустой том все 109 файлов совпали по SHA-256. Попытка повторного восстановления поверх них отклонена. Архив старых материалов открывается только у администратора.
+
+Оба образа Go проверены через `govulncheck`, зависимости Node.js вместе с инструментами сборки проверены через `npm audit`. На момент проверки не найдено известных уязвимостей. Через Caddy с локальным центром сертификации проверены TLS 1.3, перенаправление, CSP, WebGL и Web Worker. Преподаватель открыл показ из публикации на локальном порту. Ссылка для студентов вела на HTTPS, откуда отдельный браузер принял участие в опросе.
+
+При одновременном запуске 250 клиентов через опубликованный порт Docker Desktop на macOS 9 подключений оборвались до установки TLS. Затем на опубликованном порту обе группы по 250 участников прошли оба раунда при входе партиями по 25 одновременных запросов. Внутри сети Compose с тем же Caddy и проверкой сертификата каждая группа прошла проверку с одновременным открытием всех 250 соединений. Серии проверены без повторных запросов при сетевых ошибках. В первом распределение составило 83, 84 и 83, во втором все 250 ответили одинаково. Пропускная способность публичной сети и Wi-Fi аудитории не измерялась.
+
+## Как повторить
+
+Используйте одноразовый проект Compose с пустым томом. Эти команды создают тестовые лекции и комнаты и перезапускают API. У каждого прогона должны быть собственные тома `lectures` и `rooms`. Нужны Docker Compose, Node.js 24, Go 1.27.5 или новее и Python с зависимостями курса.
+
+```sh
+npm --prefix web ci
+(cd web && npx playwright install chromium webkit firefox)
+npm --prefix web test
+npm --prefix web run test:e2e
+go -C api vet ./...
+go -C api test -race -count=4 ./...
+mkdir -p bin
+go -C api build -o ../bin/wave2d .
+node integration/provider-check.mjs
+node integration/room-recovery.mjs
+python3 -m venv sandbox/.venv
+. sandbox/.venv/bin/activate
+python -m pip install --upgrade 'pip>=26.2'
+python -m pip install -r sandbox/requirements.txt
+MPLBACKEND=Agg python -m pytest -q sandbox
+```
+
+В отдельной оболочке из корня репозитория запустите стенд на свободном порту. Пример использует 18880.
+
+```sh
+set -eu
+export COMPOSE_PROJECT_NAME="wave2d-qa-$$" COMPOSE_FILE=compose.yaml:compose.local.yaml
+unset WAVE2D_TEST_HTTPS WAVE2D_TEST_HOST_PORT WAVE2D_TEST_TICKETS WAVE2D_PUBLIC_URL
+export WAVE2D_BIND=127.0.0.1 WAVE2D_PORT=18880 WAVE2D_TEST_PORT=18880
+export WAVE2D_AI_PROVIDER=off WAVE2D_AI_KEY='' WAVE2D_IDENTITY_KEY='' WAVE2D_ADMIN_ISU=''
+docker compose --env-file /dev/null up -d --wait --wait-timeout 120 --build
+node integration/smoke.mjs http://127.0.0.1:18880/
+node integration/classroom-check.mjs
+WAVE2D_TEST_TICKETS=1 node integration/classroom-check.mjs
+docker compose --env-file /dev/null restart classroom
+docker compose --env-file /dev/null up -d --wait --no-build classroom
+authors='(editor|studio|feedback|access)\.spec\.ts'
+npm --prefix web run test:classroom -- --browser=chromium --grep="$authors"
+docker compose --env-file /dev/null restart classroom
+docker compose --env-file /dev/null up -d --wait --no-build classroom
+npm --prefix web run test:classroom -- --browser=chromium --grep-invert="$authors"
+docker compose --env-file /dev/null down -v
+```
+
+Последняя команда удаляет только временный проект и его тома. Для рабочих данных используйте [отдельный порядок обновления](DEPLOY.md).
+
+Каждый браузерный набор запускайте на отдельном временном проекте. Замените `--browser=chromium` в обеих командах на `--browser=webkit` или `--browser=firefox` для другого движка. Перезапуск API между частями прогона сбрасывает лимит в десять созданий комнаты за минуту с одного адреса и восстанавливает действующие комнаты из тома. [GitHub Actions](.github/workflows/check.yml) запускает проверки при обновлении основной ветки, включая стенды Chromium и Firefox. В [инструкции для рабочего сервера](DEPLOY.md) есть короткая проверка перед парой.
+
+## Как повторить проверку HTTPS
+
+В чистой копии проекта нужны Docker с Compose, Node.js 24 и Go 1.27.5 или новее. Используются только адреса loopback и свободные порты 18085, 18086 и 18446. Скрипт создаёт свой проект и удаляет его по завершении. Не указывайте рабочие ключи.
+
+```sh
+npm --prefix web ci
+npm --prefix web audit
+npm --prefix web audit --omit=dev
+(cd web && npx playwright install chromium)
+(cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -scan module)
+tools_dir="$(mktemp -d)"
+GOBIN="$tools_dir" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+WAVE2D_GOVULNCHECK="$tools_dir/govulncheck" sh integration/check-https.sh
+rm "$tools_dir/govulncheck"
+rmdir "$tools_dir"
+```
+
+Без Go на машине можно выполнить `sh integration/check-https.sh` после установки зависимостей браузера. Будут пропущены только проверки файлов через govulncheck. В [CI](.github/workflows/check.yml) они включены. Отдельно доступны [обычные браузерные проверки](#как-повторить) и [сравнение расчётов](PHYSICS.md#как-повторить).
+
+---
+
+# История проверок
+
+В предыдущих версиях отличались доступ, размещение материалов и команды запуска. Для текущей сборки используйте [инструкции выше](#как-повторить).
+
 # Проверка физики и развёртывания · 15 декабря 2026 года
 
 [Физические результаты, источники и ограничения](PHYSICS.md) · [Защита соединения](DEPLOY.md#защита-соединения) · [Проверка на своём сервере](DEMO.md#репетиция)
@@ -30,25 +127,6 @@
 - **Python.** [`pip-audit`](https://github.com/pypa/pip-audit) нашёл в старом окружении две записи для установщика pip 26.1.1, [PYSEC-2026-196](https://osv.dev/vulnerability/PYSEC-2026-196) и [PYSEC-2026-3721](https://osv.dev/vulnerability/PYSEC-2026-3721). После обновления до 26.3.1 проверка установленных версий прошла без замечаний. Python используется в отдельной численной демонстрации, контейнеры сайта запускаются без него.
 
 Проверки показывают состояние известных записей на дату прогона и работу перечисленных сценариев. Они не гарантируют отсутствие всех ошибок. Сертификат для публичного домена, администрирование сервера, защита резервных копий и интеграция с учётными записями зависят от места развёртывания.
-
-## Как повторить проверку HTTPS
-
-В чистой копии проекта нужны Docker с Compose, Node.js 24 и Go 1.27.5 или новее. Используются только адреса loopback и свободные порты 18086 и 18446. Скрипт создаёт свой проект и удаляет его по завершении. Не указывайте рабочие ключи.
-
-```sh
-npm --prefix web ci
-npm --prefix web audit
-npm --prefix web audit --omit=dev
-(cd web && npx playwright install chromium)
-(cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -scan module)
-tools_dir="$(mktemp -d)"
-GOBIN="$tools_dir" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-WAVE2D_GOVULNCHECK="$tools_dir/govulncheck" sh integration/check-https.sh
-rm "$tools_dir/govulncheck"
-rmdir "$tools_dir"
-```
-
-Без Go на машине можно выполнить `sh integration/check-https.sh` после установки зависимостей браузера. Будут пропущены только проверки файлов через govulncheck. В [CI](.github/workflows/check.yml) они включены. Отдельно доступны [обычные браузерные проверки](#как-повторить) и [сравнение расчётов](PHYSICS.md#как-повторить).
 
 ---
 
@@ -154,59 +232,6 @@ rmdir "$tools_dir"
 - Через опубликованный порт Docker Desktop на macOS изредка встречается `connect ECONNRESET`. При паузах 29,86 и 30,05 с между группами оба раунда прошли. При паузе 30,26 с у второй группы оборвались 28 из 250 подключений до отправки HTTP-запроса. В журнале nginx за этот вход 222 принятых участника и ни одной ошибки 5xx. При повторе с той же заданной паузой 30,2 с все участники вошли и ответили как через порт Mac, так и внутри Docker. Причину сбросов установить не удалось. При планировании занятия на 250 человек проверьте сеть и сервер аудитории отдельно.
 - На Linux при следующем массовом входе примерно через 30 секунд после первой группы девять запросов ответов завершились с ошибкой. В журнале nginx видны HTTP 502 и обрывы соединений с Go. Время совпало с закрытием простаивающих соединений на стороне Go. Для пула nginx теперь задано 10 секунд простоя при лимите Go в 30 секунд. Тест проверяет порядок тайм-аутов. На двух отдельных стендах через 16 секунд простоя до изменения оставалось 252 соединения с API, после изменения — 0. В повторной проверке на новой сборке обе группы по 250 участников прошли оба раунда. Голоса автоматически не переотправлялись.
 - В браузере проверены два разных сбоя входа. Если потерялось подтверждение уже принятого входа, повтор с тем же идентификатором возвращает прежнее место. Если подряд оборвались и первая попытка, и автоматический повтор, личный код остаётся в поле. После ручного входа двух студентов у преподавателя ровно два места. При обрыве до отправки голоса выбранный вариант остаётся на экране, отметки о принятии нет, счётчик преподавателя не меняется. Студент отправляет ответ вручную. Отказы по коду, голоса и действия преподавателя автоматически не повторяются.
-
-## Как повторить
-
-Используйте одноразовый проект Compose с пустым томом. Эти команды создают тестовые лекции и комнаты и перезапускают API. У каждого прогона должны быть собственные тома `lectures` и `rooms`. Нужны Docker Compose, Node.js 24, Go 1.27.5 или новее и Python с зависимостями курса.
-
-```sh
-npm --prefix web ci
-(cd web && npx playwright install chromium webkit firefox)
-npm --prefix web test
-npm --prefix web run test:e2e
-go -C api vet ./...
-go -C api test -race -count=4 ./...
-mkdir -p bin
-go -C api build -o ../bin/wave2d .
-node integration/provider-check.mjs
-node integration/room-recovery.mjs
-python3 -m venv sandbox/.venv
-. sandbox/.venv/bin/activate
-python -m pip install --upgrade 'pip>=26.2'
-python -m pip install -r sandbox/requirements.txt
-MPLBACKEND=Agg python -m pytest -q sandbox
-```
-
-В отдельной оболочке из корня репозитория запустите стенд на свободном порту. Пример использует 18880.
-
-```sh
-set -eu
-export COMPOSE_PROJECT_NAME="wave2d-qa-$" COMPOSE_FILE=compose.yaml
-unset WAVE2D_TEST_HTTPS
-export WAVE2D_BIND=127.0.0.1 WAVE2D_PORT=18880 WAVE2D_TEST_PORT=18880
-export WAVE2D_AI_PROVIDER=off WAVE2D_AI_KEY='' WAVE2D_EDITOR_KEY='' WAVE2D_IDENTITY_KEY=''
-docker compose --env-file /dev/null up -d --wait --wait-timeout 120 --build
-node integration/smoke.mjs http://127.0.0.1:18880/
-unset WAVE2D_TEST_KEY
-node integration/classroom-check.mjs
-WAVE2D_TEST_KEY="$(docker compose --env-file /dev/null exec -T classroom cat /lectures/editor.key)"
-test -n "$WAVE2D_TEST_KEY"
-export WAVE2D_TEST_KEY
-node integration/classroom-check.mjs
-docker compose --env-file /dev/null restart classroom
-docker compose --env-file /dev/null up -d --wait --no-build classroom
-authors='(editor|studio)\.spec\.ts'
-npm --prefix web run test:classroom -- --browser=chromium --grep="$authors"
-unset WAVE2D_TEST_KEY
-docker compose --env-file /dev/null restart classroom
-docker compose --env-file /dev/null up -d --wait --no-build classroom
-npm --prefix web run test:classroom -- --browser=chromium --grep-invert="$authors"
-docker compose --env-file /dev/null down -v
-```
-
-Последняя команда удаляет только временный проект и его том. Если перед стендом стоит второй nginx с [примером маршрута](integration/nginx-location.conf), до удаления можно повторить браузерные проверки через него. В команде `npm --prefix web run test:classroom` передайте `WAVE2D_TEST_PORT` с портом этого прокси и `WAVE2D_TEST_PREFIX=/wave2d/`. Ключ должен относиться к тому же тестовому тому. Проверка сравнивает адрес из QR с местом размещения приложения.
-
-Каждый браузерный набор запускайте на отдельном временном проекте. Замените `--browser=chromium` в обеих командах на `--browser=webkit` или `--browser=firefox` для другого движка. Перезапуск API между частями прогона сбрасывает лимит в десять созданий комнаты за минуту с одного адреса и восстанавливает действующие комнаты из тома. [GitHub Actions](.github/workflows/check.yml) запускает проверки при обновлении основной ветки, включая стенды Chromium и Firefox. В [инструкции для рабочего сервера](DEPLOY.md) есть короткая проверка перед парой.
 
 ## Физические проверки
 

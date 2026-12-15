@@ -1,3 +1,5 @@
+import { localRole } from "../tests/localRole";
+test.beforeEach(async ({ page }) => localRole(page, "teacher"));
 import { audienceRoute } from "../tests/audienceRoute";
 import { test, expect, type Page } from "@playwright/test";
 

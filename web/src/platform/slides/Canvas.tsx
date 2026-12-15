@@ -311,7 +311,7 @@ function QuestionEditor({
         value={s.explanation ?? ""}
         label="Разбор ответа"
         limit={2000}
-        placeholder="Разбор после голосования"
+        placeholder="Разбор ответа"
         style="slide-feedback"
         change={(explanation) => change({ explanation })}
       />

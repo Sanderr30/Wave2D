@@ -1,0 +1,11 @@
+# Isolated demo. Port 81 is always bound to the local computer.
+services:
+  wave2d:
+    ports: !override
+      - "127.0.0.1:${WAVE2D_PORT:-8080}:81"
+  classroom:
+    environment:
+      WAVE2D_MOCK_ITMO: "1"
+      WAVE2D_IDENTITY_KEY: ""
+      WAVE2D_ADMIN_ISU: ""
+      WAVE2D_PUBLIC_URL: "${WAVE2D_PUBLIC_URL:-}"

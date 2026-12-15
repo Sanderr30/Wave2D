@@ -1,14 +1,9 @@
+import { useNotice } from "./Notices";
 import { profileKey } from "./host";
 import { AccountContext } from "./HostTools";
-import { withCourse } from "./slides/courses";
 import { useContext, useEffect, useRef, useState } from "react";
-import {
-  workshopById,
-  workshopDefaults,
-  type Workshop,
-  type WorkshopId,
-} from "./workshops";
-import { investigations } from "./investigations";
+import { workshopById, workshopDefaults, type WorkshopId } from "./workshops";
+import { usePublic } from "./slides/publicData";
 import { resultsCSV, type RoomReport } from "./roomResults";
 import { Icon } from "./slides/Visuals";
 import {
@@ -31,7 +26,11 @@ import { experimentById } from "./models";
 const lectureRooms = new Map<string, string>();
 
 function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
-  const address = sharedLink("classroom/" + code + (lecture ? "/lecture" : ""));
+  const { publicURL } = useContext(AccountContext);
+  const address = sharedLink(
+    "classroom/" + code + (lecture ? "/lecture" : ""),
+    publicURL,
+  );
   const [qr, setQR] = useState("");
   useEffect(() => {
     let live = true;
@@ -79,12 +78,8 @@ function Invitation({ code, lecture }: { code: string; lecture: boolean }) {
         className="room-button copy-room"
       />
       {["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].includes(
-        location.hostname,
-      ) && (
-        <small>
-          Для входа с телефона откройте сайт по сетевому адресу компьютера.
-        </small>
-      )}
+        new URL(address).hostname,
+      ) && <small>Ссылка доступна только на этом компьютере.</small>}
     </div>
   );
 }
@@ -100,9 +95,12 @@ export function AudienceTask({
   editing?: boolean;
   roomScope: string;
 }) {
-  const { session } = useContext(AccountContext);
-  const learner = session.user?.role === "student";
-  const task = investigations[model].find((q) => q.id === question)!;
+  const { canPresent } = useContext(AccountContext);
+  const { data: task, error: loadError } = usePublic<{
+    prompt: string;
+    options: string[];
+    fixed: Record<string, number>;
+  }>(canPresent ? "present/audience/" + model + "/" + question : undefined);
   const roomKey = profileKey(
     "wave2d.lecture.room." + roomScope + "." + model + "." + question,
   );
@@ -115,6 +113,7 @@ export function AudienceTask({
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useNotice(error);
   const [paused, pause] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -132,7 +131,7 @@ export function AudienceTask({
   };
 
   const create = async () => {
-    if (controller.current) return;
+    if (controller.current || !task) return;
     const signal = new AbortController();
     controller.current = signal;
     setBusy(true);
@@ -166,7 +165,8 @@ export function AudienceTask({
     }
   };
 
-  if (code && !paused && !editing && !learner)
+  if (!canPresent) return null;
+  if (code && !paused && !editing)
     return (
       <div className="audience-live">
         <Classroom
@@ -181,6 +181,12 @@ export function AudienceTask({
         />
       </div>
     );
+  if (!task)
+    return (
+      <div className="audience-task" role="status">
+        {loadError || "Загрузка вопроса…"}
+      </div>
+    );
   return (
     <div className="audience-task">
       <strong>{workshopById(model)!.title}</strong>
@@ -193,15 +199,7 @@ export function AudienceTask({
           </li>
         ))}
       </ol>
-      {editing ? (
-        <span>
-          <Icon name="qr" /> Голосование
-        </span>
-      ) : learner ? (
-        <a className="studio-btn" href={withCourse("#sandbox/" + model)}>
-          Открыть опыт
-        </a>
-      ) : (
+      {!editing && (
         <button
           type="button"
           className="studio-btn primary"
@@ -211,11 +209,6 @@ export function AudienceTask({
           <Icon name="qr" />
           {busy ? "Открываем…" : code ? "Вернуться к QR" : "Показать QR"}
         </button>
-      )}
-      {error && (
-        <p role="alert" className="room-error">
-          {error}
-        </p>
       )}
     </div>
   );
@@ -387,7 +380,6 @@ export function Classroom({
           key={room.round}
           lecture={lecture}
           room={room}
-          workshop={workshop}
           online={online}
           token={token}
           onChange={accept}
@@ -410,7 +402,6 @@ export function Classroom({
 
 function Round({
   room,
-  workshop,
   token,
   online,
   onChange,
@@ -420,7 +411,6 @@ function Round({
 }: {
   room: Room;
   lecture: boolean;
-  workshop?: Workshop;
   token?: string;
   online: boolean;
   onChange: (next: Room) => void;
@@ -430,8 +420,7 @@ function Round({
   const { code } = room;
   const teacher = room.role === "teacher";
   const participant = room.role === "participant";
-  const experiments = workshop ? investigations[workshop.id] : [];
-  const tasks = workshop ? experiments : (room.questions ?? []);
+  const tasks = room.questions ?? [];
   const [ticket, setTicket] = useState("");
   const [nextQuestion, setNextQuestion] = useState(
     () =>
@@ -441,6 +430,7 @@ function Round({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useNotice(error);
   const [draft, setDraft] = useState<number | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
   const response = useRef<HTMLFormElement>(null);
@@ -527,7 +517,7 @@ function Round({
 
   const command = (action: "reveal" | "next") =>
     perform(async (signal) => {
-      const nextTask = experiments.find((q) => q.id === nextQuestion);
+      const nextTask = tasks.find((q) => q.id === nextQuestion);
       const body =
         action === "reveal"
           ? { round: room.round, action }
@@ -564,7 +554,13 @@ function Round({
     <div className="room-layout">
       <div className="room-prompt">
         <p>
-          <InlineMath text={room.question.prompt} />
+          {room.question.prompt ? (
+            <InlineMath text={room.question.prompt} />
+          ) : open ? (
+            "Войдите в комнату, чтобы увидеть вопрос"
+          ) : (
+            "Голосование закрыто"
+          )}
         </p>
         {room.question.text && <MarkdownWithMath text={room.question.text} />}
         {room.question.formula && <MathBlock value={room.question.formula} />}
@@ -675,7 +671,10 @@ function Round({
                   autoComplete="off"
                   maxLength={24}
                   value={ticket}
-                  onChange={(e) => setTicket(e.target.value)}
+                  onChange={(e) => {
+                    setTicket(e.target.value);
+                    setError("");
+                  }}
                 />
               </label>
             )}
@@ -713,7 +712,7 @@ function Round({
             )}
           </form>
         )}
-        {!open && (
+        {!open && !observer && (
           <div
             className="quiz-explanation room-explanation"
             ref={teacher ? undefined : result}
@@ -818,11 +817,6 @@ function Round({
               )}
             </div>
           </div>
-        )}
-        {error && (
-          <p className="room-error" role="alert">
-            {error}
-          </p>
         )}
       </section>
     </div>

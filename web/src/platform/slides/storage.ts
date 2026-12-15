@@ -1,4 +1,4 @@
-import { profileKey } from "../host";
+import { profileKey, demoHeaders } from "../host";
 import { uniqueId } from "../id";
 import {
   maxBytes,
@@ -11,8 +11,6 @@ import {
 
 const prefix = () => profileKey("wave2d.slides.v1.");
 const last = () => profileKey("wave2d.slides.last");
-const authKey = "wave2d.slides.session";
-const authOwner = authKey + ".owner";
 const inMemory = new Map<string, Draft>();
 function needsWarning() {
   return Array.from(inMemory.values()).some((d) => d.dirty);
@@ -59,36 +57,8 @@ export class SlideError extends Error {
   }
 }
 
-export function editorKey() {
-  try {
-    const key = sessionStorage.getItem(authKey) || "";
-    if (
-      key &&
-      (sessionStorage.getItem(authOwner) ?? authKey) !== profileKey(authKey)
-    ) {
-      rememberEditor("");
-      return "";
-    }
-    return key;
-  } catch {
-    return "";
-  }
-}
-export function rememberEditor(key: string) {
-  try {
-    sessionStorage.removeItem(authKey);
-    if (key) {
-      sessionStorage.setItem(authOwner, profileKey(authKey));
-      sessionStorage.setItem(authKey, key);
-    } else sessionStorage.removeItem(authOwner);
-  } catch {
-    /* Memory only when browser storage is disabled. */
-  }
-}
-
 export async function slidesAPI<T>(
   path: string,
-  key = "",
   body?: unknown,
   method = body === undefined ? "GET" : "POST",
 ): Promise<T> {
@@ -101,13 +71,12 @@ export async function slidesAPI<T>(
   try {
     const response = await fetch("./api/slides/" + path, {
       method,
-      credentials:
-        path === "rooms" || path.endsWith("/rooms") ? "same-origin" : "omit",
+      credentials: "same-origin",
       redirect: "error",
       cache: "no-store",
       headers: {
         Accept: "application/json",
-        ...(key ? { Authorization: "Bearer " + key } : {}),
+        ...demoHeaders(),
         ...(encoded ? { "Content-Type": "application/json" } : {}),
       },
       body: encoded,
@@ -127,15 +96,11 @@ export async function slidesAPI<T>(
 }
 // A response can be lost after the atomic rename. Verify the exact operation
 // before trying the next save, even across a reload or a change of connection.
-export async function recover(
-  d: Draft,
-  key: string,
-): Promise<Version | undefined> {
+export async function recover(d: Draft): Promise<Version | undefined> {
   if (!d.pending) return;
   try {
     const stored = await slidesAPI<Version>(
       "editor/" + d.id + "/" + (d.revision + 1),
-      key,
     );
     if (
       stored.id !== d.id ||
@@ -150,12 +115,12 @@ export async function recover(
   }
 }
 
-export async function saveDeck(d: Draft, key: string, mode: SaveMode) {
+export async function saveDeck(d: Draft, mode: SaveMode) {
   const v = await slidesAPI<Version>(
     "editor/" + d.id,
-    key,
     {
       base: d.revision,
+      courseId: d.courseId,
       mutation: d.mutation,
       mode,
       deck: d.deck,
@@ -164,7 +129,7 @@ export async function saveDeck(d: Draft, key: string, mode: SaveMode) {
   );
   if (
     v.id !== d.id ||
-    v.revision !== d.revision + 1 ||
+    v.revision !== d.revision + (v.unchanged ? 0 : 1) ||
     v.mutation !== d.mutation
   )
     throw new SlideError(0, "Сервер не подтвердил сохранение.");
@@ -182,7 +147,9 @@ export function acknowledged(
   return {
     ...current,
     revision: saved.revision,
+    courseId: current.courseId ?? saved.courseId,
     published: saved.published,
+    auto: saved.mode === "auto",
     pending: undefined,
     dirty: current.mutation !== (sent.pending?.localMutation ?? sent.mutation),
   };
@@ -213,7 +180,7 @@ export function getDraft(id: string): Draft | undefined {
     d.pending &&
     (!isId(d.pending.mutation) ||
       !isId(d.pending.localMutation) ||
-      !["draft", "publish", "unpublish"].includes(d.pending.mode))
+      !["draft", "auto", "publish", "unpublish"].includes(d.pending.mode))
   )
     throw new Error("Повреждён статус сохранения.");
   return { ...d, deck: readDeck(d.deck) };

@@ -1,10 +1,18 @@
+import { AccountContext } from "./HostTools";
+import { notify } from "./Notices";
 import { courseHref, fromCourse } from "./slides/courses";
 import { useExperimentLinks } from "./slides/publicData";
 import { ActionMenu } from "./Popup";
 import { copyText } from "./CopyLink";
 import { AssistantPanel } from "./AssistantPanel";
 import { workshopContext } from "./assistantContext";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { MathBlock } from "./MathBlock";
 import { PhysicsDrawing } from "./PhysicsDrawing";
 import { useSceneClock } from "./useSceneClock";
@@ -26,6 +34,7 @@ export function WorkshopScene({
   initial?: unknown;
   presentation?: boolean;
 }) {
+  const { publicURL } = useContext(AccountContext);
   const w = workshopById(id)!,
     [p, setP] = useState(() => workshopParameters(w, input)),
     clock = useSceneClock(false),
@@ -36,7 +45,6 @@ export function WorkshopScene({
       () => (input as { $inserted?: unknown } | null)?.$inserted !== false,
     ),
     [initial, setInitial] = useState(0),
-    [message, setMessage] = useState(""),
     [link, setLink] = useState<URL>(),
     address = useRef<HTMLInputElement>(null),
     [mobileTab, setMobileTab] = useState("scene");
@@ -47,7 +55,6 @@ export function WorkshopScene({
   }, [link]);
   useEffect(() => {
     setLink(undefined);
-    setMessage("");
   }, [p, source, inserted]);
   const reading = workshopReading(id, p, clock.time, source, inserted, initial);
   const links = useExperimentLinks(presentation ? "" : id, w.lesson);
@@ -78,15 +85,15 @@ export function WorkshopScene({
     return () => window.removeEventListener("keydown", key);
   }, [id]);
   const share = async (button: HTMLButtonElement) => {
-    const url = new URL(location.href);
+    const url = new URL(publicURL || location.href);
     url.search = "";
     url.hash = `sandbox/${id}?settings=${encodeURIComponent(JSON.stringify({ ...p, $source: source, $inserted: inserted }))}`;
     if (await copyText(button, url.href)) {
       setLink(undefined);
-      setMessage("Ссылка на начальные настройки скопирована.");
+      notify("Ссылка на начальные настройки скопирована.");
     } else {
       setLink(url);
-      setMessage("Скопируйте выделенную ссылку вручную.");
+      notify("Скопируйте выделенную ссылку вручную.");
     }
   };
   const exportCsv = () => {
@@ -97,7 +104,7 @@ export function WorkshopScene({
       time: clock.time,
     });
     download(`${id}.csv`, result.csv, "text/csv;charset=utf-8");
-    setMessage(result.description);
+    notify(result.description);
   };
   return (
     <section
@@ -275,7 +282,6 @@ export function WorkshopScene({
               value={link.href}
             />
           )}
-          <p role="status">{message}</p>
         </>
       )}
     </section>

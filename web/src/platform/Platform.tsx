@@ -1,6 +1,11 @@
+import { usePublic } from "./slides/publicData";
+import { Notices, useNotice } from "./Notices";
 import { Classroom } from "./Classroom";
 import {
   atomicId,
+  allCourses,
+  itemKey,
+  type Course,
   generalId,
   fromCourse,
   courseHref,
@@ -13,14 +18,16 @@ import { TeacherMaterials } from "./TeacherMaterials";
 import { Courses } from "./slides/Catalog";
 import { Manage } from "./slides/Manage";
 import { Editor } from "./slides/Editor";
-import { PublishedDeck } from "./slides/Show";
+import { PublishedDeck } from "./slides/PublishedDeck";
 import { Practice } from "./Practice";
 import { Reference } from "./Reference";
 import { sourceHref } from "./syllabus";
-import { editorKey, rememberEditor } from "./slides/storage";
 import { AccountButton, AccountContext } from "./HostTools";
 import {
   mockLoginEnabled,
+  clearOldAccess,
+  serverAccess,
+  type AccessStatus,
   bindSiteProfile,
   emitHostEvent,
   getHost,
@@ -71,10 +78,9 @@ const pageTitles = new Map([
 ]);
 
 export function Platform({ hash }: { hash: string }) {
-  const [mockEnabled] = useState(mockLoginEnabled);
-  const [session, setSession] = useState<Session>(() =>
-      mockEnabled ? readMockSession() : { user: null },
-    ),
+  const [access, setAccess] = useState<AccessStatus>();
+  const mockEnabled = !!access?.mock && mockLoginEnabled();
+  const [session, setSession] = useState<Session>({ user: null }),
     [hostStatus, setHostStatus] = useState(""),
     [progressReady, setProgressReady] = useState(false);
   const remote = useMemo(() => {
@@ -86,7 +92,7 @@ export function Platform({ hash }: { hash: string }) {
     }, []),
     sync = useRef(Promise.resolve()),
     remoteReady = useRef(false);
-  const [profileReady, setProfileReady] = useState(!remote);
+  const [profileReady, setProfileReady] = useState(false);
   const [menu, setMenu] = useState(false),
     [completed, setCompleted] = useState(
       () => readProgress(session.user?.id).completed,
@@ -98,6 +104,33 @@ export function Platform({ hash }: { hash: string }) {
   const title = pageTitles.get(active) ?? "Курс физики";
   const section =
     active === "lecture" ? new URLSearchParams(query).get("section") : null;
+  const canEdit = !!session.user && access?.role === "admin";
+  const canPresent = canEdit || (!!session.user && access?.role === "teacher");
+  // Recheck on entering a lecture or a test, not on every slide change.
+  const key =
+    active === "materials"
+      ? "lecture/atomic-" + Number(parts[1])
+      : active === "lecture"
+        ? "lecture/" + Number(parts[1])
+        : active === "show"
+          ? "lecture/" + parts[1]
+          : active === "practice" && parts[1]
+            ? "practice/" + parts[1]
+            : "";
+  const gate = !!key && !canPresent && !!access?.enabled;
+  const listing = usePublic<Course[]>(
+    gate ? "courses" : undefined,
+    active + key,
+  );
+  const scope = fromCourse();
+  const available =
+    !gate ||
+    allCourses(listing.data).some(
+      (c) =>
+        (!scope || c.id === scope) && c.items.some((i) => itemKey(i) === key),
+    );
+
+  const ready = profileReady && (!gate || (!!listing.data && available));
   const toggleButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   function closeMenu() {
@@ -124,11 +157,24 @@ export function Platform({ hash }: { hash: string }) {
     emitHostEvent({ type: "wave2d.ready" });
     const load = async () => {
       try {
+        clearOldAccess();
+        const grants = await serverAccess().catch(() => undefined);
+        if (!alive) return;
+        setAccess(grants);
         if (remote) {
-          const next = await remote.session();
+          const profile = await remote.session();
+          const next: Session = {
+            ...profile,
+            user: profile.user
+              ? {
+                  ...profile.user,
+                  role: grants?.isu ? grants.role : profile.user.role,
+                }
+              : null,
+          };
+
           if (!alive) return;
           bindSiteProfile(next);
-          editorKey(); // Drop a credential left in this tab by another site account.
           setSession(next);
           setProfileReady(true);
           setCompleted(readProgress(next.user?.id).completed);
@@ -143,11 +189,27 @@ export function Platform({ hash }: { hash: string }) {
               if (alive) setHostStatus((e as Error).message);
             }
           }
+        } else {
+          const next: Session =
+            grants?.mock && mockLoginEnabled()
+              ? readMockSession()
+              : grants?.isu
+                ? {
+                    user: {
+                      id: "isu-" + grants.isu,
+                      name: "ИСУ " + grants.isu,
+                      role: grants.role,
+                    },
+                  }
+                : { user: null };
+          if (grants?.isu) bindSiteProfile(next);
+          setSession(next);
+          setCompleted(readProgress(next.user?.id).completed);
+          setProfileReady(true);
         }
       } catch (e) {
         if (alive) {
           bindSiteProfile({ user: null });
-          rememberEditor("");
           setHostStatus((e as Error).message);
           setProfileReady(true);
         }
@@ -161,7 +223,7 @@ export function Platform({ hash }: { hash: string }) {
     };
   }, [remote]);
   useEffect(() => {
-    if (!progressReady) return;
+    if (!progressReady || !ready) return;
     const lesson = Number(parts[1]);
     if (
       !["lecture", "show"].includes(active) ||
@@ -182,13 +244,14 @@ export function Platform({ hash }: { hash: string }) {
       sync.current = sync.current
         .then(() => remote.saveProgress(p, session.csrfToken))
         .catch((e) => setHostStatus((e as Error).message));
-  }, [path, progressReady, completed, remote, session]);
+  }, [path, progressReady, completed, remote, session, ready]);
   useEffect(() => {
     setLanguage("ru");
   }, []);
   useEffect(() => {
     setMenu(false);
     document.title = `${title} · Wave2D`;
+    if (!ready) return;
     // Keep section navigation and the page reset in the same effect. A parent
     // reset after the lesson's own scroll would undo links from search.
     const target = section && document.getElementById(`section-${section}`);
@@ -212,7 +275,7 @@ export function Platform({ hash }: { hash: string }) {
     });
     observer.observe(target.closest("article") ?? target);
     return () => observer.disconnect();
-  }, [path, title, section, query]);
+  }, [path, title, section, query, ready]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape" && menu) closeMenu();
@@ -252,9 +315,12 @@ export function Platform({ hash }: { hash: string }) {
     }
   };
   const switchProfile = (role: Profile | null) => {
-    rememberEditor("");
+    clearOldAccess();
     const result = setMockSession(role);
     setSession(result.session);
+    setAccess((current) =>
+      current?.mock ? { ...current, role: role ?? "guest" } : current,
+    );
     setCompleted(readProgress(result.session.user?.id).completed);
     setHostStatus(
       result.saved
@@ -262,6 +328,7 @@ export function Platform({ hash }: { hash: string }) {
         : "Браузер запретил локальное хранение. Профиль действует до обновления страницы.",
     );
   };
+  useNotice(hostStatus);
   if (!profileReady)
     return (
       <main className="platform">
@@ -273,16 +340,79 @@ export function Platform({ hash }: { hash: string }) {
       key={mockEnabled ? (session.user?.id ?? "guest") : "host"}
       value={{
         session,
+        canEdit,
+        canPresent,
+        publicURL: access?.publicURL,
+        serverEnabled: !!access?.enabled,
+        legacyArchive: access?.legacyArchive,
         lessonId: active === "lecture" ? Number(parts[1]) : undefined,
         onSwitch: mockEnabled ? switchProfile : undefined,
       }}
     >
       <HostSessionContext.Provider value={session}>
+        <Notices />
         {renderPage()}
       </HostSessionContext.Provider>
     </AccountContext.Provider>
   );
   function renderPage() {
+    if (gate && (!listing.data || !available)) {
+      return (
+        <main className="platform studio-mode">
+          <header className="studio-bar">
+            <a
+              className="studio-btn"
+              href={scope ? courseHref(scope) : "#course"}
+            >
+              {scope ? "К курсу" : "К курсам"}
+            </a>
+            <AccountButton />
+          </header>
+          <section className="access-panel">
+            <h1 role="status">
+              {listing.error
+                ? "Не удалось загрузить курс"
+                : listing.data
+                  ? "Материал недоступен"
+                  : "Загрузка…"}
+            </h1>
+            {listing.error && (
+              <button className="studio-btn" onClick={() => location.reload()}>
+                Повторить
+              </button>
+            )}
+          </section>
+        </main>
+      );
+    }
+    if (
+      !canEdit &&
+      (active === "author" || active === "manage" || active === "teacher")
+    ) {
+      return (
+        <main className="platform studio-mode">
+          <header className="studio-bar">
+            <a className="studio-btn" href="#course">
+              К курсам
+            </a>
+            <AccountButton />
+          </header>
+          <section className="access-panel">
+            <Mark name="edit" />
+            <h1>
+              {access
+                ? "Редактор доступен администратору"
+                : "Не удалось проверить доступ"}
+            </h1>
+            {!access && (
+              <button className="studio-btn" onClick={() => location.reload()}>
+                Повторить
+              </button>
+            )}
+          </section>
+        </main>
+      );
+    }
     if (active === "manage")
       return (
         <main className="platform studio-mode">
@@ -315,11 +445,7 @@ export function Platform({ hash }: { hash: string }) {
           {active === "author" ? (
             <Editor query={query} />
           ) : (
-            <PublishedDeck
-              key={path}
-              id={parts[1] ?? ""}
-              practice={parts[2] === "questions"}
-            />
+            <PublishedDeck key={path} id={parts[1] ?? ""} />
           )}
         </main>
       );
@@ -398,7 +524,7 @@ export function Platform({ hash }: { hash: string }) {
                 ? [["practice", "check", "Тесты"]]
                 : []),
               ["saved", "save", "Сохранённое"],
-              ["author", "edit", "Редактор"],
+              ...(canEdit ? [["author", "edit", "Редактор"]] : []),
             ].map(([href, icon, label]) => (
               <a
                 key={href}
@@ -461,12 +587,6 @@ export function Platform({ hash }: { hash: string }) {
             <AccountButton />
           </header>
           <main id="platform-main" tabIndex={-1} className="platform-main">
-            {hostStatus &&
-              !["show", "classroom", "author"].includes(active) && (
-                <p role="status" className="host-status">
-                  {hostStatus} Результаты доступны на этом устройстве.
-                </p>
-              )}
             {(active === "sandbox" || active === "lab") &&
             !parts[1] &&
             !new URLSearchParams(query).has("run") ? (
@@ -510,7 +630,6 @@ export function Platform({ hash }: { hash: string }) {
             ) : active === "practice" ? (
               <>
                 <Practice id={parts[1]} />
-                <TeacherMaterials page="practice" />
               </>
             ) : active === "lecture" ? (
               section !== null ||

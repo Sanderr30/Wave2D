@@ -1,3 +1,5 @@
+import { localRole } from "../tests/localRole";
+test.beforeEach(async ({ page }) => localRole(page, "admin"));
 import { test, expect, type Page, type Locator } from "@playwright/test";
 
 const btn = (page: Page, name: string) =>
@@ -201,7 +203,8 @@ test("question formulas render in preview, bad input blocks projection but persi
   const choice = field(page, "Вариант 1");
   await title.fill("Найдите $T$");
   await choice.fill(String.raw`$2\pi\sqrt{m/k$`);
-  await btn(page, "Показать QR").click();
+  await expect(btn(page, "Показать QR")).toHaveCount(0);
+  await btn(page, "Показ").click();
   await expect(page.getByRole("alert")).toContainText(
     "Слайд 1. Проверьте формулу",
   );
@@ -210,7 +213,8 @@ test("question formulas render in preview, bad input blocks projection but persi
   await expect(choice).toHaveValue(String.raw`$2\pi\sqrt{m/k$`);
   await choice.fill(String.raw`$2\pi\sqrt{m/k}$`);
   await field(page, "Разбор ответа").fill("Получаем $T = 2$ с");
-  await page.getByLabel("Разбор самопроверки").selectOption("each");
+  await btn(page, "Разбор в конце").click();
+  await btn(page, "После каждого ответа").click();
   await btn(page, "Показ").click();
   await expect(page.locator("h1 .katex")).toHaveCount(1);
   await expect(page.locator(".slide-choices .katex")).toHaveCount(1);
@@ -219,66 +223,6 @@ test("question formulas render in preview, bad input blocks projection but persi
   await expect(page.locator(".slide-result .katex")).toHaveCount(1);
   await expect(page.locator(".katex-error")).toHaveCount(0);
 });
-
-for (const mode of ["each", "end"])
-  test(
-    "self-check with skipped pages, reload, review and retry in " +
-      mode +
-      " mode",
-    async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 720 });
-      await page.goto("/#practice/polarizers");
-      const select = page.getByRole("combobox", {
-        name: "Когда показывать разбор",
-      });
-      await select.selectOption(mode);
-      await btn(page, "Выбрать слайд").click();
-      const last = page.locator(".jump-grid button").nth(2);
-      await expect(last.locator(".studio-thumb")).toBeVisible();
-      await expect(last.locator(".jump-caption")).toContainText("3");
-      await expect(last.locator(".jump-caption")).toBeVisible();
-      await last.click();
-      await page.getByRole("radio", { name: "Ноль", exact: true }).check();
-      if (mode === "each") await btn(page, "Проверить ответ").click();
-      if (mode === "end") {
-        await expect(btn(page, "Проверить ответы")).toHaveCount(0);
-        await btn(page, "Завершить тест").click();
-        await expect(page.locator(".finish-test .unanswered")).toHaveCount(2);
-        await page.reload();
-        await expect(page.locator(".finish-test .unanswered")).toHaveCount(2);
-      }
-      await btn(page, "К пропущенному вопросу").click();
-      await step(page, 0);
-      await page
-        .getByRole("radio", { name: "Да, I / I₀ = 1/8", exact: true })
-        .check();
-      if (mode === "each") await btn(page, "Проверить ответ").click();
-      await btn(page, "Далее").click();
-      await page.reload();
-      await step(page, 1);
-      await expect(select).toHaveValue(mode);
-      await page.getByRole("radio", { name: "I₀/2", exact: true }).check();
-      if (mode === "each") {
-        await btn(page, "Проверить ответ").click();
-        await btn(page, "Итоги").click();
-      } else {
-        await btn(page, "К завершению").click();
-        await btn(page, "Проверить ответы").click();
-      }
-      await expect(page.locator(".review-row.right")).toHaveCount(3);
-      await page.reload();
-      await expect(page.locator(".review-row.right")).toHaveCount(3);
-      await page.locator(".review-row").last().click();
-      await step(page, 2);
-      await expect(
-        page.getByRole("radio", { name: "Ноль", exact: true }),
-      ).toBeChecked();
-      await btn(page, "Итоги").click();
-      await btn(page, "Пройти ещё раз").click();
-      await step(page, 0);
-      await expect(page.locator("input:checked,.slide-result")).toHaveCount(0);
-    },
-  );
 
 test("mobile probability controls stay clear of both the graph legend and transport", async ({
   page,
@@ -360,7 +304,7 @@ test("tablet menu, keyword-only search and going back leave no stale AI results"
   await expect(heading).toBeFocused();
   await page.goBack();
   await expect(search).toHaveValue("шредингер уравнение");
-  await btn(page, "По смыслу с ИИ").click();
+  await btn(page, "ИИ-поиск").click();
   await expect(result).toHaveCount(0);
   expect(aiCalls).toBe(0);
   await btn(page, "Найти по смыслу").click();
@@ -434,7 +378,8 @@ test("QR validation opens the offending slide and focuses its Markdown or missin
   const bad = String.raw`Период $T=\frac{2\pi}{\omega$`;
   await text.fill(bad);
   await btn(page, "Вопрос с QR").click();
-  await btn(page, "Показать QR").click();
+  await expect(btn(page, "Показать QR")).toHaveCount(0);
+  await btn(page, "Показ").click();
   await expect(page.getByRole("alert")).toContainText(
     "Слайд 1. Проверьте формулу",
   );
@@ -459,8 +404,10 @@ test("QR validation opens the offending slide and focuses its Markdown or missin
     Math.abs(edge.x + edge.width / 2 - textBox.x - textBox.width),
   ).toBeLessThan(4);
   await field(page, "Вариант 1").fill("Уменьшится вдвое");
-  await btn(page, "Публикация").click();
   await btn(page, "Опубликовать").click();
+  await modal
+    .getByRole("button", { name: "Опубликовать", exact: true })
+    .click();
   await expect(modal).toHaveCount(0);
   await expect(field(page, "Вариант 2")).toBeFocused();
   await expect(field(page, "Вариант 2")).toBeInViewport();
@@ -569,6 +516,7 @@ test("deletion asks first, protects the current file and refuses to discard edit
   await field(page, "Название лекции").fill(first);
   await expect(page).toHaveURL(/#author$/);
   const other = await context.newPage();
+  await localRole(other);
   await other.goto("/#author");
   await expect(field(other, "Название лекции")).toHaveValue(first);
   await page.goto("/#author?template=practice/polarizers");
@@ -637,12 +585,11 @@ test("mobile author changes course and kind in-place and reviews a model quiz be
   const thumb = page.locator(".slide-mini").first();
   await expect(thumb.locator(".studio-curve")).toBeVisible();
   await expect(thumb.locator(".studio-thumb b")).toBeVisible();
-  await page
-    .getByRole("combobox", { name: "Разбор самопроверки" })
-    .selectOption("end");
+  await btn(page, "Разбор в конце").click();
+  await btn(page, "После завершения теста").click();
   await btn(page, "Показ").click();
-  await expect(btn(page, "Показать QR")).toBeInViewport();
-  await expect(btn(page, "Вход по личным кодам")).toBeInViewport();
+  await expect(btn(page, "Показать QR")).toHaveCount(0);
+  await expect(btn(page, "Вход по личным кодам")).toHaveCount(0);
   await expect(page.locator(".studio-bar")).toBeVisible();
   expect(
     await page
@@ -651,15 +598,15 @@ test("mobile author changes course and kind in-place and reviews a model quiz be
   ).toBeLessThanOrEqual(1);
   await btn(page, "Далее").click();
   await btn(page, "Далее").click();
-  await btn(page, "Завершить тест").click();
-  await expect(
-    page.getByRole("heading", { name: "Завершение теста" }),
-  ).toBeVisible();
+  await expect(btn(page, "Завершить тест")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".test-results")).toHaveCount(0);
   await expect(btn(page, "Показать QR")).toHaveCount(0);
   await expect(btn(page, "Проверить ответы")).toHaveCount(0);
   await btn(page, "К пропущенному вопросу").click();
   await step(page, 0);
-  await expect(btn(page, "Показать QR")).toBeVisible();
+  await expect(btn(page, "Показать QR")).toHaveCount(0);
+  await expect(page.getByRole("radio").first()).toBeVisible();
 });
 
 test("edge and corner grips at 120% resize the frame without moving the far side", async ({

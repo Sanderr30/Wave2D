@@ -32,7 +32,7 @@ func TestProxyRetiresIdleAPIConnectionsFirst(t *testing.T) {
 
 func testServer(t *testing.T, cfg settings) *classroom {
 	t.Helper()
-	raw, err := os.ReadFile("../web/public/classroom-catalog.json")
+	raw, err := os.ReadFile("../web/private/classroom-catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,6 +40,11 @@ func testServer(t *testing.T, cfg settings) *classroom {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		t.Fatal(err)
 	}
+	cfg.mockITMO = cfg.identityKey == ""
+	if cfg.origins == nil {
+		cfg.origins = map[string]bool{}
+	}
+	cfg.origins["https://rooms.example.test"] = true
 	return newClassroom(c, cfg)
 }
 
@@ -47,6 +52,11 @@ const testCreate = `{"modelId":"polarizers","parameters":{"middle":45,"analyzer"
 
 func call(s http.Handler, method, path, body, token, origin string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, "http://rooms.example.test/api/classroom"+path, strings.NewReader(body))
+	if c, ok := s.(*classroom); ok && c.mockITMO {
+		r.Host = "localhost"
+		r.RemoteAddr = "127.0.0.1:54321"
+		r.Header.Set("X-Wave2D-Demo", "teacher")
+	}
 	if method == "POST" {
 		r.Header.Set("Content-Type", "application/json")
 	}

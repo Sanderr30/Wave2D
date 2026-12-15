@@ -10,8 +10,7 @@ import { audienceRoute } from "../tests/audienceRoute";
 const port = Number(process.env.WAVE2D_HTTPS_PORT);
 const httpPort = Number(process.env.WAVE2D_HTTP_PORT);
 const ca = readFileSync(process.env.NODE_EXTRA_CA_CERTS!);
-const editorKey = readFileSync(0, "utf8").trim();
-assert.ok(editorKey.length >= 24, "Missing temporary editor key");
+const presenter = "http://127.0.0.1:" + Number(process.env.WAVE2D_PORT) + "/";
 const base = "https://localhost:" + port + "/";
 const socket = connect({
   host: "127.0.0.1",
@@ -63,13 +62,13 @@ for (const part of [
 assert.ok(!csp.includes("unsafe-eval"));
 const problems: string[] = [];
 const api = new Set<string>();
-async function observe(page: Page) {
+async function observe(page: Page, local = false) {
   page.setDefaultTimeout(15000);
   page.on("websocket", () => problems.push("unexpected WebSocket"));
   page.on("request", (req) => {
     const url = new URL(req.url());
     if (url.protocol === "data:" || url.protocol === "blob:") return;
-    if (url.origin !== new URL(base).origin)
+    if (url.origin !== new URL(local ? presenter : base).origin)
       problems.push("unexpected origin " + url.origin);
     if (url.pathname.startsWith("/api/classroom/rooms"))
       api.add(req.method() + " " + url.pathname.split("/").at(-1));
@@ -97,7 +96,7 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const page = await browser.newPage({ reducedMotion: "reduce" });
+  let page = await browser.newPage({ reducedMotion: "reduce" });
   await observe(page);
   for (const [route, selector] of [
     ["polarization/pulse", ".polar-wave canvas"],
@@ -158,13 +157,26 @@ try {
     "t = 0,001",
   );
   console.log("Web Worker OK");
-  await page.goto(base + audienceRoute(14));
+  await page.goto(base + "#author");
+  await expect(page.locator(".access-panel")).toBeVisible();
+  await page.getByRole("button", { name: "Аккаунт" }).click();
+  await expect(page.getByRole("button", { name: "Администратор" })).toHaveCount(
+    0,
+  );
+  await page.close();
+  page = await browser.newPage({ reducedMotion: "reduce" });
+  await observe(page, true);
+  await page.goto(presenter + "#course");
+  await page.getByRole("button", { name: "Аккаунт" }).click();
+  await page.getByRole("button", { name: "Администратор" }).click();
+  await expect(page.getByRole("link", { name: "Редактор" })).toBeVisible();
+  await page.goto(presenter + audienceRoute(14));
   // The client has an 8s network deadline. Verify the actual response to
   // distinguish a backend failure from time spent mounting the new slide.
   const [created] = await Promise.all([
     page.waitForResponse(
       (response) =>
-        response.url() === base + "api/classroom/rooms" &&
+        response.url() === presenter + "api/classroom/rooms" &&
         response.request().method() === "POST",
     ),
     page.getByRole("button", { name: "Показать QR" }).click(),
@@ -194,29 +206,63 @@ try {
   for (const op of ["POST join", "POST answer", "POST action"])
     assert.ok(api.has(op), op);
   console.log("HTTPS classroom OK");
-  await page.goto(base + "#author");
+  await page.goto(presenter + "#author");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
+  await click("Материалы");
   await click("Новая лекция");
   const form = page.getByRole("dialog");
   const title = "Свободные колебания";
   await form.getByLabel("Название лекции").fill(title);
   await click("Создать");
+  const prompt =
+    "Что произойдёт с периодом пружинного маятника при увеличении массы в четыре раза при той же жёсткости?";
+  await click("Вопрос с QR");
+  await page.getByLabel("Текст вопроса", { exact: true }).fill(prompt);
+  await page.getByLabel("Вариант 1").fill("Увеличится вдвое");
+  await page.getByLabel("Вариант 2").fill("Уменьшится вдвое");
+  await page.getByLabel("Верный ответ 1").check();
+  await expect(page.getByRole("button", { name: "Показать QR" })).toHaveCount(
+    0,
+  );
   await click("Сохранить");
-  await form.getByLabel("Ключ преподавателя").fill(editorKey);
-  await click("Продолжить");
-  await expect(page.locator(".studio-state")).toHaveText("На сервере · v1");
+  await expect(page.locator(".studio-state")).toHaveText("Черновик сохранён");
   await page.reload();
-  await expect(page.locator(".studio-state")).toHaveText("На сервере · v1");
-  await click("Публикация");
+  await expect(page.locator(".studio-state")).toHaveText("Черновик сохранён");
   await click("Опубликовать");
+  await form.getByRole("button", { name: "Опубликовать", exact: true }).click();
   const published = form.locator('a[href*="#deck/"]');
   await expect(published).toBeVisible();
   const deck = (await published.getAttribute("href"))!;
   assert.equal(deck.split("#")[0], base);
   await student.goto(deck);
   await expect(student.getByRole("heading", { level: 1 })).toHaveText(title);
-  console.log("HTTPS editor, reload and publication OK");
+  await expect(student.locator(".slide-counter")).toHaveText("1 / 1");
+  await expect(student.getByText(prompt)).toHaveCount(0);
+  await expect(
+    student.getByRole("button", { name: "Показать QR" }),
+  ).toHaveCount(0);
+
+  await click("Открыть показ");
+  await expect(page.locator(".slide-counter")).toHaveText("1 / 2");
+  assert.ok(page.url().startsWith(presenter + "#deck/"));
+  await click("Далее");
+  await expect(page.getByRole("heading", { name: prompt })).toBeVisible();
+  await click("Показать QR");
+  await expect(link).toBeVisible({ timeout: 10000 });
+  const publishedInvitation = (await link.getAttribute("href"))!;
+  assert.ok(publishedInvitation.startsWith(base + "#classroom/"));
+  assert.notEqual(publishedInvitation, href);
+  await student.goto(publishedInvitation);
+  await student.getByRole("button", { name: "Участвовать" }).click();
+  await student.getByRole("radio").first().check();
+  await student.getByRole("button", { name: "Отправить ответ" }).click();
+  await expect(page.locator(".vote-count")).toHaveText(["1", "0"], {
+    timeout: 10000,
+  });
+  console.log(
+    "Loopback editor, reload, private presentation and public HTTPS QR OK",
+  );
 } finally {
   await browser.close();
   assert.deepEqual([...new Set(problems)], []);

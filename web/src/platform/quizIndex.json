@@ -1,0 +1,85 @@
+{
+  "tests": [
+    {
+      "id": "induction",
+      "title": "Рамка пересекает границу поля",
+      "topic": 3,
+      "href": "#sandbox/induction",
+      "count": 3
+    },
+    {
+      "id": "rl",
+      "title": "Катушка после переключения",
+      "topic": 4,
+      "href": "#sandbox/rl",
+      "count": 3
+    },
+    {
+      "id": "resonance",
+      "title": "Раскачайте пружину",
+      "topic": 6,
+      "href": "#sandbox/resonance",
+      "count": 3
+    },
+    {
+      "id": "coherence",
+      "title": "Почему исчезают полосы",
+      "topic": 9,
+      "href": "#sandbox/coherence",
+      "count": 3
+    },
+    {
+      "id": "polarizers",
+      "title": "Третий поляризатор",
+      "topic": 12,
+      "href": "#sandbox/polarizers",
+      "count": 3
+    },
+    {
+      "id": "superposition",
+      "title": "Два состояния в одной яме",
+      "topic": 14,
+      "href": "#sandbox/superposition",
+      "count": 3
+    },
+    {
+      "id": "selector",
+      "title": "Селектор скоростей",
+      "topic": 1,
+      "href": "#sandbox/selector",
+      "count": 3
+    },
+    {
+      "id": "quantum",
+      "title": "Волновой пакет и потенциальный барьер",
+      "topic": 15,
+      "href": "#sandbox/quantum",
+      "count": 4
+    }
+  ],
+  "audience": {
+    "polarizers": [
+      "measure-filter",
+      "measure-symmetry"
+    ],
+    "coherence": [
+      "measure-spacing",
+      "measure-contrast"
+    ],
+    "induction": [
+      "measure-emf"
+    ],
+    "rl": [
+      "measure-current"
+    ],
+    "resonance": [
+      "measure-resonance"
+    ],
+    "superposition": [
+      "measure-phase"
+    ],
+    "selector": [
+      "measure-selector"
+    ]
+  }
+}

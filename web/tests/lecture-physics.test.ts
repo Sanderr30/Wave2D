@@ -7,8 +7,8 @@ import {
   sanitizeParameters,
   readings,
 } from "../src/platform/models";
-import { investigations } from "../src/platform/investigations";
-import { quizzes } from "../src/platform/quizData";
+import { investigations } from "../private/investigations";
+import { quizzes } from "../private/quizData";
 import { quizDeck } from "../src/platform/slides/templates";
 import { projections } from "../src/atomic/physics";
 
@@ -26,13 +26,7 @@ test("worked examples and model limits refer to their own experiment and units",
     ["standing", 2 / 3, 0, "м", "м"],
     ["interference", 0, 0, "мм", ""],
     ["rings", Math.sqrt(550e-9) * 1e3, 0, "мм", ""],
-    [
-      "diffraction",
-      (Math.asin(550e-9 / 8e-6) * 180) / Math.PI,
-      0,
-      "°",
-      "",
-    ],
+    ["diffraction", (Math.asin(550e-9 / 8e-6) * 180) / Math.PI, 0, "°", ""],
     ["malus", 60, 1 / 4, "°", ""],
     ["spectrum", 2, -13.60569312299 / 4, "", "эВ"],
     ["box", 0.5, 2, "нм", "нм⁻¹"],

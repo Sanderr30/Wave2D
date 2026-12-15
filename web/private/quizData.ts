@@ -1,17 +1,81 @@
-import { workshops } from "./workshops";
-export type QuizQuestion = {
-  id: string;
-  prompt: string;
-  options: string[];
-  correct: number;
-  explanation: string;
-};
-export type QuizSet = {
-  id: string;
-  title: string;
-  topic: number;
-  href: string;
-  questions: QuizQuestion[];
+import { workshops } from "../src/platform/workshops";
+import type { QuizQuestion, QuizSet } from "../src/platform/assessment";
+export type { QuizQuestion, QuizSet } from "../src/platform/assessment";
+const predictions: Record<string, QuizQuestion> = {
+  induction: {
+    id: "predict",
+    prompt:
+      "Жёсткая рамка движется поступательно внутри однородного постоянного магнитного поля. Возникает ли ЭДС индукции?",
+    options: ["Да, ведь рамка движется", "Нет, поток не меняется"],
+    correct: 1,
+    explanation:
+      "При постоянной площади перекрытия поток постоянен. На входе и выходе ЭДС ненулевая и имеет противоположные знаки.",
+  },
+  rl: {
+    id: "predict",
+    prompt:
+      "Через катушку течёт ток. Источник отключили, оставив катушку и резистор в замкнутом контуре. Как изменится ток?",
+    options: ["Ток сразу равен нулю", "Ток постепенно затухает"],
+    correct: 1,
+    explanation:
+      "Начальный ток сохраняется в момент переключения, затем энергия магнитного поля превращается в тепло в резисторе.",
+  },
+  resonance: {
+    id: "predict",
+    prompt:
+      "При частоте внешней силы Ω = ω₀ и ненулевом вязком трении амплитуда растёт без ограничения?",
+    options: [
+      "Нет, потери ограничивают отклик",
+      "Да, при резонансе всегда бесконечность",
+    ],
+    correct: 0,
+    explanation:
+      "В установившемся режиме средняя мощность внешней силы компенсирует потери. Максимум амплитуды смещения при ζ < 1/√2 лежит ниже собственной частоты.",
+  },
+  coherence: {
+    id: "predict",
+    prompt: "При γ = 0 и двух открытых щелях свет на экране исчезнет?",
+    options: [
+      "Да, интерференция погасит свет",
+      "Нет, останется сумма интенсивностей",
+    ],
+    correct: 1,
+    explanation:
+      "Исчезает средний интерференционный член. У одинаково поляризованных пучков равной интенсивности видность равна γ. Средняя по периоду полос интенсивность равна сумме интенсивностей пучков.",
+  },
+  polarizers: {
+    id: "predict",
+    prompt:
+      "На идеальные скрещённые поляризаторы падает неполяризованный свет. Между ними добавили третий под 45°. Свет пройдёт?",
+    options: [
+      "Да, I / I₀ = 1/8",
+      "Нет, дополнительный фильтр только затемняет",
+    ],
+    correct: 0,
+    explanation:
+      "После первого фильтра остаётся I₀/2. Две следующие проекции под 45° дают ещё по множителю 1/2: на выходе I₀/8.",
+  },
+  superposition: {
+    id: "predict",
+    prompt:
+      "В чистом состоянии n = 1 плотность вероятности меняется со временем?",
+    options: ["Да, вместе с фазой ψ", "Нет, меняется только общая фаза"],
+    correct: 1,
+    explanation:
+      "Для одного собственного состояния фазовый множитель исчезает в |ψ|². В когерентной суперпозиции состояний с разными энергиями интерференционный член зависит от времени.",
+  },
+  selector: {
+    id: "predict",
+    prompt:
+      "Частица летит вправо, поле E направлено вверх, B — к наблюдателю. При E = vB зависит ли отклонение от знака заряда?",
+    options: [
+      "Нет, обе силы всё равно компенсируются",
+      "Да, отрицательная частица отклонится",
+    ],
+    correct: 0,
+    explanation:
+      "Обе силы содержат один и тот же множитель q. При E = vB их сумма равна нулю для обоих знаков заряда.",
+  },
 };
 const q = (
   id: string,
@@ -151,10 +215,7 @@ export const quizzes: QuizSet[] = workshops.map((w) => ({
   title: w.title,
   topic: w.lesson,
   href: `#sandbox/${w.id}`,
-  questions: [
-    q("predict", w.question, [...w.choices], w.correct, w.explanation),
-    ...extra[w.id],
-  ],
+  questions: [predictions[w.id], ...extra[w.id]],
 }));
 quizzes.push({
   id: "quantum",
@@ -209,20 +270,3 @@ quizzes.push({
   ],
 });
 export const quizById = (id: string) => quizzes.find((q) => q.id === id);
-export function gradeQuiz(
-  quiz: Pick<QuizSet, "questions">,
-  answers: Record<string, number>,
-) {
-  const answered = quiz.questions.filter(
-    (q) =>
-      Number.isInteger(answers[q.id]) &&
-      answers[q.id] >= 0 &&
-      answers[q.id] < q.options.length,
-  ).length;
-  return {
-    answered,
-    total: quiz.questions.length,
-    correct: quiz.questions.filter((q) => answers[q.id] === q.correct).length,
-    complete: answered === quiz.questions.length,
-  };
-}

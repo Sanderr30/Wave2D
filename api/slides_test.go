@@ -14,31 +14,32 @@ import (
 )
 
 // All stores, credentials and participant identities in this file are disposable.
-const testEditor = "test-only-editor-access-credentials"
+const testAdmin = "admin"
 const lessonDeck = `{"title":"Волны","slides":[{"id":"one","kind":"cover","title":"Груз"},{"id":"mass","kind":"question","title":"Масса вчетверо","options":["Период вдвое больше","Период вдвое меньше"],"correct":0,"explanation":"Корень из массы"},{"id":"spring","kind":"question","title":"Жёсткость вчетверо","options":["Период вдвое больше","Период вдвое меньше"],"correct":1,"explanation":"Обратная зависимость"}]}`
 
-func lectureStore(t *testing.T, dir, key string) *slideStore {
+func lectureStore(t *testing.T, dir string) *slideStore {
 	t.Helper()
 	var data catalog
-	raw, err := os.ReadFile("../web/public/classroom-catalog.json")
+	raw, err := os.ReadFile("../web/private/classroom-catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = json.Unmarshal(raw, &data); err != nil {
 		t.Fatal(err)
 	}
-	s, err := openSlides(dir, key, data, newClassroom(data, settings{}))
+	s, err := openSlides(dir, data, newClassroom(data, settings{mockITMO: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
 func lectureCall(s *slideStore, method, path, body, key string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, "http://course.test/api/slides/"+path, strings.NewReader(body))
+	r := httptest.NewRequest(method, "http://localhost/api/slides/"+path, strings.NewReader(body))
+	r.RemoteAddr = "127.0.0.1:12345"
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("Origin", "https://course.test")
+	r.Header.Set("Origin", "http://localhost")
 	if key != "" {
-		r.Header.Set("Authorization", "Bearer "+key)
+		r.Header.Set("X-Wave2D-Demo", key)
 	}
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
@@ -58,14 +59,18 @@ func expectStatus(t *testing.T, w *httptest.ResponseRecorder, want int) {
 }
 func TestEditorAccessAndPrivateStorage(t *testing.T) {
 	dir := t.TempDir()
-	disabled := lectureStore(t, "", "")
+	disabled := lectureStore(t, "")
 	if got := decode(t, lectureCall(disabled, "GET", "status", "", ""), 200); got["enabled"] != false {
 		t.Error("disabled storage reported active")
 	}
-	expectStatus(t, lectureCall(disabled, "GET", "public", "", ""), 503)
-	if _, err := openSlides(dir, "short", catalog{}, nil); err == nil {
-		t.Error("accepted a short key")
+	for _, endpoint := range []string{"public", "courses"} {
+		list := lectureCall(disabled, "GET", endpoint, "", "")
+		expectStatus(t, list, 200)
+		if strings.TrimSpace(list.Body.String()) != "[]" {
+			t.Errorf("standalone %s list should be empty", endpoint)
+		}
 	}
+	expectStatus(t, lectureCall(disabled, "GET", "public/absent", "", ""), 503)
 	web := filepath.Join(dir, "web")
 	if err := os.MkdirAll(web, 0700); err != nil {
 		t.Fatal(err)
@@ -83,25 +88,18 @@ func TestEditorAccessAndPrivateStorage(t *testing.T) {
 	if err := checkPrivateStore(web, store); err != nil {
 		t.Fatal(err)
 	}
-	s := lectureStore(t, store, "")
+	s := lectureStore(t, store)
 	name := filepath.Join(store, "editor.key")
-	raw, err := os.ReadFile(name)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(name); !os.IsNotExist(err) {
+		t.Error("legacy credential was created")
 	}
-	token := strings.TrimSpace(string(raw))
-	if len(token) != 64 {
-		t.Fatal("missing automatic editor key")
-	}
-	if info, err := os.Stat(name); err != nil || info.Mode().Perm()&0077 != 0 {
-		t.Fatal("insecure key mode")
-	}
+	token := testAdmin
 	for _, key := range []string{"", "wrong"} {
 		for _, path := range []string{"editor", "editor/deck", "editor/deck/history", "editor/deck/1"} {
-			expectStatus(t, lectureCall(s, "GET", path, "", key), 401)
+			expectStatus(t, lectureCall(s, "GET", path, "", key), 403)
 		}
-		expectStatus(t, lectureCall(s, "PUT", "editor/deck", lectureEdit(0, "publish", lessonDeck), key), 401)
-		expectStatus(t, lectureCall(s, "POST", "editor/deck/rooms", "{}", key), 401)
+		expectStatus(t, lectureCall(s, "PUT", "editor/deck", lectureEdit(0, "publish", lessonDeck), key), 403)
+		expectStatus(t, lectureCall(s, "POST", "editor/deck/rooms", "{}", key), 403)
 	}
 	r := httptest.NewRequest("GET", "http://course.test/api/slides/editor", nil)
 	r.Header.Set("Origin", "https://elsewhere.test")
@@ -111,27 +109,25 @@ func TestEditorAccessAndPrivateStorage(t *testing.T) {
 	expectStatus(t, w, 403)
 	w = lectureCall(s, "PUT", "editor/deck", lectureEdit(0, "draft", lessonDeck), token)
 	expectStatus(t, w, 200)
-	if strings.Contains(w.Body.String(), token) {
-		t.Fatal("key in response")
-	}
-	s = lectureStore(t, store, "")
+
+	s = lectureStore(t, store)
 	expectStatus(t, lectureCall(s, "GET", "editor/deck", "", token), 200)
 	expectStatus(t, lectureCall(s, "GET", "public/deck", "", ""), 404)
 	expectStatus(t, lectureCall(s, "GET", "public/deck/history", "", ""), 404)
 	if info, err := os.Stat(versionPath(filepath.Join(store, "deck"), 1)); err != nil || info.Mode().Perm()&0077 != 0 {
 		t.Fatal("insecure deck file mode")
 	}
-	s = lectureStore(t, store, testEditor)
-	expectStatus(t, lectureCall(s, "GET", "editor/deck", "", token), 401)
-	expectStatus(t, lectureCall(s, "GET", "editor/deck", "", testEditor), 200)
+	s = lectureStore(t, store)
+	expectStatus(t, lectureCall(s, "GET", "editor/deck", "", "old-key"), 403)
+	expectStatus(t, lectureCall(s, "GET", "editor/deck", "", testAdmin), 200)
 }
 
 func TestSlideHistoryRetryPublicationAndRecovery(t *testing.T) {
 	dir := t.TempDir()
-	s := lectureStore(t, dir, testEditor)
+	s := lectureStore(t, dir)
 	write := func(body string, status int) {
 		t.Helper()
-		expectStatus(t, lectureCall(s, "PUT", "editor/d", body, testEditor), status)
+		expectStatus(t, lectureCall(s, "PUT", "editor/d", body, testAdmin), status)
 	}
 	first := lectureEdit(0, "publish", lessonDeck)
 	write(first, 200)
@@ -141,14 +137,14 @@ func TestSlideHistoryRetryPublicationAndRecovery(t *testing.T) {
 	write(lectureEdit(0, "draft", lessonDeck), 409)
 	second := strings.Replace(lessonDeck, "Волны", "Черновик", 1)
 	for base := 1; base <= keepVersions+4; base++ {
-		write(lectureEdit(base, "draft", second), 200)
+		write(lectureEdit(base, "draft", strings.Replace(second, "Черновик", fmt.Sprintf("Черновик %d", base), 1)), 200)
 	}
 	// Neither incomplete writes nor process restarts may expose a draft to a reader.
 	path := filepath.Join(dir, "d")
 	if err := os.WriteFile(filepath.Join(path, ".saving-partial"), []byte("{"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	s = lectureStore(t, dir, testEditor)
+	s = lectureStore(t, dir)
 	w := lectureCall(s, "GET", "public/d", "", "")
 	view := decode(t, w, 200)
 	if view["title"] != "Волны" || view["revision"] != float64(1) {
@@ -160,14 +156,14 @@ func TestSlideHistoryRetryPublicationAndRecovery(t *testing.T) {
 		}
 	}
 	for _, route := range []string{"public", "editor"} {
-		w = lectureCall(s, "GET", route, "", testEditor)
+		w = lectureCall(s, "GET", route, "", testAdmin)
 		expectStatus(t, w, 200)
 		if strings.Contains(w.Body.String(), "Черновик") != (route == "editor") {
 			t.Error("wrong list visibility")
 		}
 	}
 	history := func() []deckMeta {
-		w := lectureCall(s, "GET", "editor/d/history", "", testEditor)
+		w := lectureCall(s, "GET", "editor/d/history", "", testAdmin)
 		expectStatus(t, w, 200)
 		var list []deckMeta
 		if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
@@ -179,8 +175,8 @@ func TestSlideHistoryRetryPublicationAndRecovery(t *testing.T) {
 	if len(h) != keepVersions+1 || h[0].Revision != keepVersions+5 || h[len(h)-1].Revision != 1 {
 		t.Fatalf("wrong revision retention: %+v", h)
 	}
-	expectStatus(t, lectureCall(s, "GET", "editor/d/2", "", testEditor), 404)
-	original := decode(t, lectureCall(s, "GET", "editor/d/1", "", testEditor), 200)["deck"]
+	expectStatus(t, lectureCall(s, "GET", "editor/d/2", "", testAdmin), 404)
+	original := decode(t, lectureCall(s, "GET", "editor/d/1", "", testAdmin), 200)["deck"]
 	body, _ := json.Marshal(original)
 	write(lectureEdit(h[0].Revision, "unpublish", string(body)), 200)
 	expectStatus(t, lectureCall(s, "GET", "public/d", "", ""), 404)
@@ -194,8 +190,8 @@ func TestSlideHistoryRetryPublicationAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(lectureEdit(h[0].Revision, "draft", lessonDeck), 503)
-	expectStatus(t, lectureCall(s, "GET", "editor/d", "", testEditor), 503)
-	index := lectureCall(s, "GET", "editor", "", testEditor)
+	expectStatus(t, lectureCall(s, "GET", "editor/d", "", testAdmin), 503)
+	index := lectureCall(s, "GET", "editor", "", testAdmin)
 	expectStatus(t, index, 200)
 	var items []deckMeta
 	if err := json.Unmarshal(index.Body.Bytes(), &items); err != nil || len(items) != 1 || !items[0].Damaged || items[0].Revision != h[1].Revision {
@@ -205,14 +201,14 @@ func TestSlideHistoryRetryPublicationAndRecovery(t *testing.T) {
 		t.Fatal("unreadable file hid valid history")
 	}
 	expectStatus(t, lectureCall(s, "GET", "public/d", "", ""), 503)
-	expectStatus(t, lectureCall(s, "GET", fmt.Sprintf("editor/d/%d", h[1].Revision), "", testEditor), 200)
+	expectStatus(t, lectureCall(s, "GET", fmt.Sprintf("editor/d/%d", h[1].Revision), "", testAdmin), 200)
 }
 
 func TestSlideValidationAndIncompleteDrafts(t *testing.T) {
-	s := lectureStore(t, t.TempDir(), testEditor)
+	s := lectureStore(t, t.TempDir())
 	put := func(body string, status int) {
 		t.Helper()
-		expectStatus(t, lectureCall(s, "PUT", "editor/new", body, testEditor), status)
+		expectStatus(t, lectureCall(s, "PUT", "editor/new", body, testAdmin), status)
 	}
 	for _, invalid := range []string{`{}`, "{", `null`, `[]`, `{"unexpected":1}`, lectureEdit(0, "wrong", lessonDeck), lectureEdit(-1, "draft", lessonDeck), lectureEdit(0, "draft", lessonDeck) + "{}"} {
 		put(invalid, 400)
@@ -245,11 +241,11 @@ func TestSlideValidationAndIncompleteDrafts(t *testing.T) {
 		put(lectureEdit(i+1, "publish", data), 400)
 		put(lectureEdit(i+1, "draft", data), 200)
 	}
-	expectStatus(t, lectureCall(s, "POST", "editor/new/rooms", `{"revision":5,"slideId":"mass","requestId":"temporary-request-1234567"}`, testEditor), 400)
+	expectStatus(t, lectureCall(s, "POST", "editor/new/rooms", `{"revision":5,"slideId":"mass","requestId":"temporary-request-1234567"}`, testAdmin), 400)
 }
 
 func TestSimultaneousSlideChanges(t *testing.T) {
-	s := lectureStore(t, t.TempDir(), testEditor)
+	s := lectureStore(t, t.TempDir())
 	const n = 20
 	results := make(chan int, n)
 	var wg sync.WaitGroup
@@ -258,7 +254,7 @@ func TestSimultaneousSlideChanges(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			edit := lectureEdit(0, "draft", strings.Replace(lessonDeck, "Волны", fmt.Sprint(i), 1))
-			results <- lectureCall(s, "PUT", "editor/concurrent", edit, testEditor).Code
+			results <- lectureCall(s, "PUT", "editor/concurrent", edit, testAdmin).Code
 		}()
 	}
 	wg.Wait()
@@ -273,23 +269,18 @@ func TestSimultaneousSlideChanges(t *testing.T) {
 }
 
 func TestLectureRoomTicketsAndServerGrading(t *testing.T) {
-	s := lectureStore(t, t.TempDir(), testEditor)
-	expectStatus(t, lectureCall(s, "PUT", "editor/d", lectureEdit(0, "publish", lessonDeck), testEditor), 200)
+	s := lectureStore(t, t.TempDir())
+	expectStatus(t, lectureCall(s, "PUT", "editor/d", lectureEdit(0, "publish", lessonDeck), testAdmin), 200)
 	check := func(body string, status int) map[string]any {
 		t.Helper()
 		return decode(t, lectureCall(s, "POST", "public/d/check", body, ""), status)
 	}
 	const correct = `{"revision":1,"slideId":"mass","choice":0}`
-	if check(correct, 200)["isCorrect"] != true {
-		t.Error("wrong answer key")
-	}
-	for _, bad := range []string{`"choice":null`, `"choice":2`, `"choice":1,"isCorrect":true`, `"choice":1,"score":1`} {
-		check(strings.Replace(correct, `"choice":0`, bad, 1), 400)
-	}
-	check(strings.Replace(correct, `"revision":1`, `"revision":2`, 1), 409)
+	check(correct, 404)
+	check(strings.Replace(correct, `"choice":0`, `"choice":0,"isCorrect":true`, 1), 400)
 	start := func(body string, status int) map[string]any {
 		t.Helper()
-		return decode(t, lectureCall(s, "POST", "editor/d/rooms", body, testEditor), status)
+		return decode(t, lectureCall(s, "POST", "editor/d/rooms", body, testAdmin), status)
 	}
 	const open = `{"revision":1,"slideId":"mass","requestId":"lecture-test-request-001","tickets":2}`
 	start(strings.Replace(open, `"tickets":2`, `"tickets":251`, 1), 400)
@@ -307,7 +298,7 @@ func TestLectureRoomTicketsAndServerGrading(t *testing.T) {
 	teacher := ct["teacherToken"].(string)
 	url := "/rooms/" + ct["code"].(string)
 	c := s.classroom
-	check(correct, 409)
+	check(correct, 404)
 	read := func(token string) map[string]any { return decode(t, call(c, http.MethodGet, url, "", token, ""), 200) }
 	post := func(op, body, token string, status int) map[string]any {
 		t.Helper()
@@ -373,7 +364,7 @@ func TestLectureRoomTicketsAndServerGrading(t *testing.T) {
 		t.Error("counted multiple answers from one participant")
 	}
 	// Republishing during voting must never change this room's question or key.
-	expectStatus(t, lectureCall(s, "PUT", "editor/d", lectureEdit(1, "publish", strings.Replace(lessonDeck, `"correct":0`, `"correct":1`, 1)), testEditor), 200)
+	expectStatus(t, lectureCall(s, "PUT", "editor/d", lectureEdit(1, "publish", strings.Replace(lessonDeck, `"correct":0`, `"correct":1`, 1)), testAdmin), 200)
 	post("action", reveal, teacher, 200)
 	if got := read(a); got["correct"] != float64(0) || got["isCorrect"] != true {
 		t.Errorf("lost original key: %v", got)
@@ -387,11 +378,41 @@ func TestLectureRoomTicketsAndServerGrading(t *testing.T) {
 	if got := read(a); got["isCorrect"] != false || got["correct"] != float64(1) {
 		t.Error("second round not graded by server")
 	}
-	if check(`{"revision":2,"slideId":"mass","choice":0}`, 200)["isCorrect"] != false {
-		t.Error("new public key not applied")
-	}
+	check(`{"revision":2,"slideId":"mass","choice":0}`, 404)
 	now := time.Now().Add(3 * time.Hour)
 	c.now = func() time.Time { return now }
 	decode(t, call(c, "GET", url, "", teacher, ""), 404)
 	post("join", join(1, tickets[0].(string)), "", 404)
+}
+
+func TestStandaloneServesOnlyPublicCourseFiles(t *testing.T) {
+	dir := t.TempDir()
+	web := filepath.Join(dir, "dist")
+	if err := os.MkdirAll(filepath.Join(web, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"dist/index.html", "dist/assets/course.js", "dist/assets/course.js.map", "dist/classroom-catalog.json", "outside.json"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("file"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(dir, "outside.json"), filepath.Join(web, "assets", "link.js")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(web)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if checkPrivatePath(web, filepath.Join(web, "classroom-catalog.json")) == nil {
+		t.Fatal("public catalog")
+	}
+	handler := publicFiles(root)
+	for _, path := range []string{"/", "/assets/course.js", "/assets/", "/assets/link.js", "/classroom-catalog.json", "/assets/course.js.map", "/teacher/lessons.json"} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if (path == "/" || path == "/assets/course.js") != (w.Code == 200) {
+			t.Fatalf("static response %s: %d", path, w.Code)
+		}
+	}
 }

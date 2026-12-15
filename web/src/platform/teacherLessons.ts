@@ -1,5 +1,5 @@
 import { experimentById } from "./models";
-import type { QuizQuestion } from "./quizData";
+import type { QuizQuestion } from "./assessment";
 
 export type TeacherLesson = {
   id: string;
@@ -10,29 +10,6 @@ export type TeacherLesson = {
 };
 
 export const lessonLimit = 1024 * 1024;
-export const example: TeacherLesson = {
-  id: "spring-period",
-  title: "От чего зависит период пружины?",
-  text: String.raw`Пружина жёсткостью $k=4$ Н/м удерживает груз. Отключите затухание и измерьте время между двумя соседними максимумами.
-
-$$T = 2\pi\sqrt{m/k}$$
-
-1. Сравните результаты для 1 и 4 кг.
-2. Удвойте начальное смещение. Изменился ли период?`,
-  experiment: "oscillator",
-  questions: [
-    {
-      id: "q1",
-      prompt:
-        "Что произойдёт с периодом, если увеличить массу в четыре раза при прежней жёсткости?",
-      options: ["Удвоится", "Увеличится в четыре раза", "Не изменится"],
-      correct: 0,
-      explanation:
-        "Период пропорционален квадратному корню из массы. При переходе от 1 к 4 кг он вырастет с π до 2π секунд.",
-    },
-  ],
-};
-
 // Reconstruct only allowed fields. Never render a path, component or script from JSON.
 export function parseLessons(source: string): TeacherLesson[] {
   if (new TextEncoder().encode(source).length > lessonLimit)

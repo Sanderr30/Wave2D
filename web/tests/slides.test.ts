@@ -1,10 +1,10 @@
+import { exampleDeck } from "../private/example";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { experiments } from "../src/platform/models";
-import { example } from "../src/platform/teacherLessons";
+import { example } from "../private/legacyExample";
 import {
   blankSlide,
-  exampleDeck,
   importDecks,
   maxBackupBytes,
   newDraft,

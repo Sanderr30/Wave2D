@@ -27,10 +27,10 @@ func restoredClass(t *testing.T, dir string, config settings) *classroom {
 
 func TestTemporaryQuestionsAreIsolatedFromStoredDecks(t *testing.T) {
 	for _, dir := range []string{"", t.TempDir()} {
-		s := lectureStore(t, dir, testEditor)
+		s := lectureStore(t, dir)
 		launch := func(body string, status int) map[string]any {
 			t.Helper()
-			return decode(t, lectureCall(s, "POST", "rooms", body, ""), status)
+			return decode(t, lectureCall(s, "POST", "rooms", body, testAdmin), status)
 		}
 		made := launch(localQuestions, 200)
 		if launch(localQuestions, 200)["teacherToken"] != made["teacherToken"] {
@@ -58,8 +58,8 @@ func TestTemporaryQuestionsAreIsolatedFromStoredDecks(t *testing.T) {
 			if err != nil || len(entries) != 0 {
 				t.Fatal("temporary room changed lecture files")
 			}
-			decode(t, lectureCall(s, "GET", "editor", "", ""), 401)
-			decode(t, lectureCall(s, "POST", "editor/other/rooms", localQuestions, ""), 401)
+			decode(t, lectureCall(s, "GET", "editor", "", ""), 403)
+			decode(t, lectureCall(s, "POST", "editor/other/rooms", localQuestions, ""), 403)
 		}
 	}
 }
@@ -70,12 +70,12 @@ func TestPollSurvivesProcessRestartWithRosterAndReport(t *testing.T) {
 	cfg := settings{now: func() time.Time { return clock }}
 	restart := func() *slideStore {
 		t.Helper()
-		s := lectureStore(t, "", "")
+		s := lectureStore(t, "")
 		s.classroom = restoredClass(t, dir, cfg)
 		return s
 	}
 	s := restart()
-	ct := decode(t, lectureCall(s, "POST", "rooms", localQuestions, ""), 200)
+	ct := decode(t, lectureCall(s, "POST", "rooms", localQuestions, testAdmin), 200)
 	code := ct["code"].(string)
 	path := "/rooms/" + code
 	owner := ct["teacherToken"].(string)
@@ -93,7 +93,7 @@ func TestPollSurvivesProcessRestartWithRosterAndReport(t *testing.T) {
 		t.Fatal("room not written privately")
 	}
 	s = restart()
-	replay := decode(t, lectureCall(s, "POST", "rooms", localQuestions, ""), 200)
+	replay := decode(t, lectureCall(s, "POST", "rooms", localQuestions, testAdmin), 200)
 	if replay["code"] != code || replay["teacherToken"] != owner {
 		t.Fatal("retry after crash did not return the same session")
 	}
@@ -156,7 +156,7 @@ func TestPollSurvivesProcessRestartWithRosterAndReport(t *testing.T) {
 
 func TestRoomStorageFailureDoesNotAnnounceChanges(t *testing.T) {
 	dir := t.TempDir()
-	s := lectureStore(t, "", "")
+	s := lectureStore(t, "")
 	c := s.classroom
 	if err := c.restoreRooms(dir); err != nil {
 		t.Fatal(err)
@@ -166,12 +166,12 @@ func TestRoomStorageFailureDoesNotAnnounceChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.dir = broken
-	decode(t, lectureCall(s, "POST", "rooms", localQuestions, ""), 503)
+	decode(t, lectureCall(s, "POST", "rooms", localQuestions, testAdmin), 503)
 	if len(c.rooms) != 0 || len(c.creations) != 0 {
 		t.Fatal("phantom room")
 	}
 	c.dir = dir
-	made := decode(t, lectureCall(s, "POST", "rooms", localQuestions, ""), 200)
+	made := decode(t, lectureCall(s, "POST", "rooms", localQuestions, testAdmin), 200)
 	path := "/rooms/" + made["code"].(string)
 	owner := made["teacherToken"].(string)
 	ticket := made["room"].(map[string]any)["tickets"].([]any)[0]
@@ -373,16 +373,6 @@ func TestIdentityIsOptInServerVerifiedAndBoundToTheRoom(t *testing.T) {
 		t.Fatal("trusted ID missing")
 	}
 	for _, h := range []http.Handler{student, wrong, c} {
-		anonymous := decode(t, call(h, "POST", "/rooms", strings.Replace(testCreate, "creation-id-", "public-room-", 1), "", ""), 201)
-		if anonymous["room"].(map[string]any)["identified"] != nil {
-			t.Fatal("untrusted owner collected IDs")
-		}
-		url := "/rooms/" + anonymous["code"].(string)
-		decode(t, call(student, "POST", url+"/join", subject, "", ""), 201)
-		host := anonymous["teacherToken"].(string)
-		decode(t, call(h, "POST", url+"/action", closeFirst, host, ""), 200)
-		if strings.Contains(call(h, "GET", url+"/results", "", host, "").Body.String(), studentID) {
-			t.Fatal("unexpected student identity disclosure")
-		}
+		decode(t, call(h, "POST", "/rooms", testCreate, "", ""), 403)
 	}
 }
