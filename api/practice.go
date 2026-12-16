@@ -179,7 +179,7 @@ func (s *slideStore) testRequest(w http.ResponseWriter, r *http.Request, parts [
 		checked := make([]gradedChoice, 0, len(a.checked))
 		ordinal := 0
 		for _, p := range v.Deck.Slides {
-			if p.Kind == "question" {
+			if p.hasQuestion() {
 				ordinal++
 				if choice, ok := a.checked[p.ID]; ok && p.Correct != nil {
 					checked = append(checked, gradedChoice{practiceResult{p.ID, choice == *p.Correct, *p.Correct, p.Explanation}, choice})
@@ -198,7 +198,7 @@ func (s *slideStore) testRequest(w http.ResponseWriter, r *http.Request, parts [
 	}
 	items := map[string]slide{}
 	for _, p := range v.Deck.Slides {
-		if p.Kind == "question" {
+		if p.hasQuestion() {
 			items[p.ID] = p
 		}
 	}

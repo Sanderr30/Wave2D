@@ -4,7 +4,7 @@ import { Feedback } from "../Notices";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { AccountButton } from "../HostTools";
 import { profileKey } from "../host";
-import { type Deck, type Slide, readDeck } from "./deck";
+import { type Deck, type Slide, readDeck, hasQuestion } from "./deck";
 import { type Source } from "./attempt";
 import { Show } from "./Show";
 import { SlideError, slidesAPI } from "./storage";
@@ -222,7 +222,7 @@ function RunningTest({
       });
       const page = readDeck({ title: deck.title, slides: [next] }).slides[0];
       if (
-        page.kind !== "question" ||
+        !hasQuestion(page) ||
         page.id !== q.id ||
         page.correct !== undefined
       )

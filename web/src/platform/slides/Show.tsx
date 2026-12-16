@@ -15,7 +15,7 @@ import { Classroom } from "../Classroom";
 import { saveRoomToken, pendingRoom } from "../classroomClient";
 import { Screen } from "./Fit";
 import { Canvas } from "./Canvas";
-import { type Deck, type Slide, validId } from "./deck";
+import { type Deck, type Slide, validId, hasQuestion, questionPrompt } from "./deck";
 
 import { Icon, Modal } from "./Visuals";
 
@@ -261,7 +261,7 @@ export function Show({
     (q) => !Number.isInteger(attempt.choices[q.id]),
   );
   const waitingForPage =
-    test && s.kind === "question" && !Object.hasOwn(test.seen, s.id);
+    test && hasQuestion(s) && !Object.hasOwn(test.seen, s.id);
   useEffect(() => {
     if (waitingForPage && !reviewing) test?.open(s);
   }, [s.id, reviewing, waitingForPage]);
@@ -369,7 +369,7 @@ export function Show({
         </button>
         <strong>{deck.title}</strong>
         {navigation?.header}
-        {launch && !reviewing && !room && s.kind === "question" && !poll && (
+        {launch && !reviewing && !room && hasQuestion(s) && !poll && (
           <PollButtons
             open={(mode) => {
               setError("");
@@ -478,7 +478,7 @@ export function Show({
             slide={s}
             audienceScope={source ? roomKey(source) : undefined}
           >
-            {s.kind === "question" && !launch && deck.kind === "test" ? (
+            {hasQuestion(s) && !launch && deck.kind === "test" ? (
               <Question
                 slide={s}
                 attempt={attempt}
@@ -571,7 +571,7 @@ export function Show({
             <Classroom
               key={room}
               code={room}
-              preferredQuestion={s.kind === "question" ? s.id : undefined}
+              preferredQuestion={hasQuestion(s) ? s.id : undefined}
               lecture
               onReturn={() => toggle(false)}
               onQuestion={(id, open) => {
@@ -586,7 +586,7 @@ export function Show({
                 }
               }}
               onRestart={
-                s.kind === "question"
+                hasQuestion(s)
                   ? () => {
                       try {
                         sessionStorage.removeItem(storage.current);
@@ -616,7 +616,7 @@ export function Show({
                 autoStart.current = false;
                 setRoom("");
                 setVoting(undefined);
-                if (s.kind !== "question") toggle(false);
+                if (!hasQuestion(s)) toggle(false);
               }}
             />
           ) : (
@@ -628,7 +628,7 @@ export function Show({
               }}
             >
               <h3>
-                <InlineMath text={s.title} />
+                <InlineMath text={questionPrompt(s) ?? ""} />
               </h3>
               {ticketed && (
                 <label>

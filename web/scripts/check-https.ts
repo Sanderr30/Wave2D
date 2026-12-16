@@ -262,10 +262,14 @@ try {
   ).toHaveCount(0);
 
   await click("Открыть показ");
-  await expect(page.locator(".slide-counter")).toHaveText("1 / 2");
+  await expect(page.locator(".slide-counter")).toHaveText("1 / 1");
   assert.ok(page.url().startsWith(presenter + "#deck/"));
-  await click("Далее");
-  await expect(page.getByRole("heading", { name: prompt })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: title, exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: prompt, exact: true }),
+  ).toBeVisible();
   await click("Аккаунт");
   await page.getByRole("switch", { name: "Демо для аудитории" }).click();
   await page.keyboard.press("Escape");

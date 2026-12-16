@@ -1,12 +1,13 @@
 package main
 
 import (
+	"maps"
 	"net/http"
 	"strings"
 )
 
-// Public lists and plans never serialize a QR slide, including built-in
-// visuals. Tests have metadata only until a learner starts an attempt.
+// Public plans omit live questions. Tests have metadata only until a learner
+// starts an attempt.
 func studentView(v deckVersion) deckVersion {
 	v.Mutation, v.Digest, v.Mode, v.CourseID = "", "", "", ""
 	pages := []slide{}
@@ -14,6 +15,12 @@ func studentView(v deckVersion) deckVersion {
 		for _, p := range v.Deck.Slides {
 			if p.Kind == "question" || strings.Contains(p.Visual, "/audience/") {
 				continue
+			}
+			if p.Question != nil {
+				p.Question, p.Options, p.Correct, p.Explanation = nil, nil, nil, ""
+				p.Layout = maps.Clone(p.Layout)
+				delete(p.Layout, "question")
+				delete(p.Layout, "answers")
 			}
 			pages = append(pages, p)
 		}

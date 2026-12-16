@@ -14,11 +14,15 @@ export function minimumWidth(id: string, width: number) {
 
 // Small displays may need more than the authored fraction of the canvas.
 // Preserve the anchor and keep this display adjustment out of the saved deck.
-export function fittedLayout(boxes: Layout | undefined, width: number) {
+export function fittedLayout(
+  boxes: Layout | undefined,
+  width: number,
+  models: readonly string[] = [],
+) {
   if (!boxes || width <= 0) return boxes;
   let result = boxes;
   for (const [id, b] of Object.entries(boxes)) {
-    const w = minimumWidth(id, width);
+    const w = minimumWidth(models.includes(id) ? "model" : id, width);
     if (b.w >= w) continue;
     if (result === boxes) result = { ...boxes };
     result[id] = { ...b, w, x: Math.round((b.x * (1000 - w)) / (1000 - b.w)) };
@@ -114,9 +118,12 @@ export function removeBlock(slide: Slide, key: string): Partial<Slide> {
     case "visual":
       return { ...patch, visual: undefined };
     case "answers":
+      delete layout.question;
       return {
         ...patch,
-        kind: "text",
+        layout: Object.keys(layout).length ? layout : undefined,
+        kind: slide.kind === "question" ? "text" : slide.kind,
+        question: undefined,
         options: undefined,
         correct: undefined,
         explanation: undefined,

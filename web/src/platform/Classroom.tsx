@@ -641,9 +641,6 @@ function Round({
               active={showModel}
               key={room.code + "-" + room.round}
               slide={{
-                id: room.question.id,
-                kind: "experiment",
-                title: room.question.prompt,
                 experiment: room.question.experiment,
                 parameters: room.question.parameters,
               }}
@@ -657,6 +654,11 @@ function Round({
             </MediaScope.Provider>
           ) : e.kind === "formula" ? (
             <MathBlock key={e.id} value={e.value} />
+          ) : e.kind === "experiment" ? (
+            <details className="studio-mode poll-experiment" key={room.question.id + "/" + e.id}>
+              <summary>{experimentById(e.value)?.title || "Опыт"}</summary>
+              <Model slide={{ experiment: e.value, parameters: e.parameters }} />
+            </details>
           ) : (
             <MarkdownWithMath key={e.id} text={e.value} />
           ),

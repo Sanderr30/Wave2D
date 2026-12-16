@@ -397,7 +397,6 @@ test("QR validation opens the offending slide and focuses its Markdown or missin
   await expect(text).toBeFocused();
   await expect(text).toHaveValue(bad);
   await text.fill(String.raw`Период $T=\frac{2\pi}{\omega}$`);
-  await page.getByRole("button", { name: /^Слайд 2\./ }).click();
   const question = field(page, "Текст вопроса");
   await question.fill("Период");
   const singleLine = (await question.boundingBox())!;
@@ -672,7 +671,7 @@ test("edge and corner grips at 120% resize the frame without moving the far side
 test("tools stay on the slide and narrow questions reflow on phones without rewriting desktop geometry", async ({
   page,
 }) => {
-  const desktop = { width: 1280, height: 660 };
+  const desktop = { width: 1280, height: 740 };
   await page.setViewportSize(desktop);
   await page.goto("/#author?template=practice/polarizers");
   await page.locator(".slide-mini").nth(1).click();
@@ -702,14 +701,23 @@ test("tools stay on the slide and narrow questions reflow on phones without rewr
   const answers = page.locator("[data-block=answers]");
   const model = page.locator("[data-block=model]");
   await field(page, "Вариант 2").click();
-  const original = (await answers.boundingBox())!;
+  // Answer wrapping can change the sheet height and trigger a refit.
+  const geometry = () =>
+    answers.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const slide = el.parentElement!.getBoundingClientRect();
+      return {
+        screenWidth: box.width,
+        width: (1000 * box.width) / slide.width,
+        right: (1000 * (box.right - slide.left)) / slide.width,
+      };
+    });
+  const original = await geometry();
   const grip = btn(page, "Левая граница · Варианты ответа");
-  await drag(page, grip, original.width - 35, 0);
-  const narrow = (await answers.boundingBox())!;
+  await drag(page, grip, original.screenWidth - 35, 0);
+  const narrow = await geometry();
   expect(narrow.width).toBeLessThan(original.width - 50);
-  expect(
-    Math.abs(narrow.x + narrow.width - original.x - original.width),
-  ).toBeLessThan(3);
+  expect(Math.abs(narrow.right - original.right)).toBeLessThan(3);
   const widths = async () =>
     Promise.all(
       [model, answers].map((block) =>

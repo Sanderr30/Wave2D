@@ -116,7 +116,7 @@ export function ImageDialog({
   }
   return (
     <Modal
-      title={previous ? "Изображение" : "Добавить изображение"}
+      title={previous ? "Заменить изображение" : "Добавить изображение"}
       close={dismiss}
     >
       <form

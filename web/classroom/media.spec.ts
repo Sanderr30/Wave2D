@@ -71,7 +71,8 @@ test("edit, resize, replace, delete and undo a picture, then open a GIF and a fo
 }) => {
   const name = await enter(page);
   await add(page, still);
-  await btn(page, "Изменить изображение · " + caption).click();
+  await editable(page).first().click();
+  await btn(page, "Заменить изображение · " + caption).click();
   await input(page).setInputFiles(animation);
   await btn(page, "Применить").click();
   const picture = editable(page);
@@ -190,7 +191,8 @@ test("incomplete ZIP, a bare manifest and invalid images leave the current slide
   await page.keyboard.press("Escape");
   await expect(title(page)).toHaveValue(name);
   await expect(editable(page)).toHaveCount(1);
-  await btn(page, "Изменить изображение · " + caption).click();
+  await editable(page).first().click();
+  await btn(page, "Заменить изображение · " + caption).click();
   await input(page).setInputFiles({
     ...animation,
     buffer: Buffer.from("invalid file"),

@@ -532,6 +532,7 @@ test("ticketed voting on an authored slide, reveal and student privacy before an
     await request.get("./api/slides/public/" + id)
   ).json();
   expect(snapshot.deck.slides).toHaveLength(1);
+  expect(snapshot.deck.slides[0].text).toContain("Увеличим массу");
   expect(JSON.stringify(snapshot)).not.toContain(
     "Во сколько раз возрастёт период?",
   );
@@ -586,6 +587,7 @@ test("ticketed voting on an authored slide, reveal and student privacy before an
     await expect(reader.locator(".slide-counter")).toHaveText(/^1 \/ 1/);
     await expect(btn(reader, "Далее")).toBeDisabled();
     await expect(btn(reader, "Показать QR")).toHaveCount(0);
+    await expect(reader.getByText(/Увеличим массу/)).toBeVisible();
     await expect(reader.getByText(feedback)).toHaveCount(0);
     for (const p of [student, peer]) {
       await p.goto(room);
@@ -708,5 +710,56 @@ test("ticketed voting on an authored slide, reveal and student privacy before an
     await expect(reader.getByRole("status")).toContainText("не опубликована");
   } finally {
     await Promise.all([student.close(), peer.close(), reader.close()]);
+  }
+});
+
+test("an open QR room uses the inline prompt and tallies a vote", async ({ page, browser }) => {
+  await create(page, unique());
+  await page.getByLabel("Текст слайда", { exact: true }).fill("Сравним колебания двух грузов.");
+  await btn(page, "Вопрос с QR").click();
+  await page.getByLabel("Текст вопроса", { exact: true }).fill("Во сколько раз изменится период?");
+  await page.getByLabel("Вариант 1", { exact: true }).fill("В два");
+  await page.getByLabel("Вариант 2", { exact: true }).fill("В четыре");
+  await page.getByRole("radio", { name: "Верный ответ 1" }).check();
+
+  await btn(page, "Показ").click();
+  await btn(page, "Показать QR").click();
+  const invite = page.getByRole("link", { name: "Ссылка для участников" });
+  await expect(invite).toBeVisible();
+  const phone = await browser.newPage({ viewport: { width: 375, height: 740 } });
+  try {
+    await phone.goto((await invite.getAttribute("href"))!);
+    await btn(phone, "Участвовать").click();
+    await expect(phone.locator(".room-prompt > p")).toHaveText("Во сколько раз изменится период?");
+    await expect(phone.getByText("Сравним колебания двух грузов.")).toBeVisible();
+    await phone.getByRole("radio", { name: "В два", exact: true }).check();
+    await btn(phone, "Отправить ответ").click();
+    await expect(page.getByText("Участников: 1 · Ответов: 1")).toBeVisible();
+  } finally {
+    await phone.close();
+  }
+});
+
+test("a slide with two authored experiments keeps both after publication", async ({ page, browser }) => {
+  await create(page, unique());
+  for (const title of ["Гармонический осциллятор · пружина", "Щель и дифракционная решётка"]) {
+    await btn(page, "Опыт").click();
+    await page.getByRole("dialog").locator(".model-card")
+      .filter({ has: page.getByText(title, { exact: true }) }).click();
+  }
+  await page.getByRole("slider", { name: "Масса", exact: true }).fill("4");
+  await btn(page, "Опубликовать").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Опубликовать", exact: true }).click();
+  const link = dialog.locator('a[href*="#deck/"]');
+  await expect(link).toBeVisible();
+  const reader = await browser.newPage();
+  try {
+    await reader.goto((await link.getAttribute("href"))!);
+    await expect(reader.getByRole("slider", { name: "Масса", exact: true })).toHaveValue("4");
+    await expect(reader.getByRole("group", { name: "Щель и дифракционная решётка" })).toBeVisible();
+    await expect(reader.locator(".slide-counter")).toHaveText("1 / 1");
+  } finally {
+    await reader.close();
   }
 });

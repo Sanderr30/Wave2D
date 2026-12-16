@@ -2,7 +2,7 @@ import { Feedback } from "../Notices";
 import { profileKey } from "../host";
 import { InlineMath } from "../MarkdownWithMath";
 import { useEffect, useState, type ReactNode } from "react";
-import type { Slide, Deck } from "./deck";
+import { hasQuestion, questionPrompt, type Slide, type Deck } from "./deck";
 import { SlideError, slidesAPI } from "./storage";
 export type Source = {
   id: string;
@@ -36,7 +36,7 @@ function restore(key: string, deck: Deck) {
     const stored = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (!stored) return empty;
     for (const s of deck.slides) {
-      if (s.kind !== "question") continue;
+      if (!hasQuestion(s)) continue;
       const choice = stored.choices?.[s.id];
       if (
         Number.isInteger(choice) &&
@@ -58,7 +58,7 @@ function restore(key: string, deck: Deck) {
       empty.feedback === "end" &&
       !empty.submitted.length &&
       deck.slides.every(
-        (s) => s.kind !== "question" || Number.isInteger(empty.choices[s.id]),
+        (s) => !hasQuestion(s) || Number.isInteger(empty.choices[s.id]),
       );
   } catch {
     /* Storage may be disabled or damaged. */
@@ -125,7 +125,7 @@ function dict<T>(...values: Record<string, T>[]): Record<string, T> {
   return Object.assign(Object.create(null), ...values);
 }
 export function useAttempt(deck: Deck, source?: Source, session?: string) {
-  const questions = deck.slides.filter((s) => s.kind === "question");
+  const questions = deck.slides.filter(hasQuestion);
   const storage = source
     ? "wave2d.practice.deck." +
       source.id +
@@ -473,7 +473,7 @@ export function FinishTest({
               onClick={() => go(q)}
             >
               <b>
-                {i + 1}. <InlineMath text={q.title} />
+                {i + 1}. <InlineMath text={questionPrompt(q) ?? ""} />
               </b>
               <span>
                 {answered ? (
@@ -530,7 +530,7 @@ export function Results({
               onClick={() => go(q)}
             >
               <b>
-                {i + 1}. <InlineMath text={q.title} />
+                {i + 1}. <InlineMath text={questionPrompt(q) ?? ""} />
               </b>
               <span>
                 {r.isCorrect ? "Верно" : "Неверно"} ·{" "}
