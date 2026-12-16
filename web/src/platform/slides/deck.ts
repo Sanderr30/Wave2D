@@ -19,8 +19,16 @@ export type Picture = {
   value: string;
   alt?: string;
 };
+export type ExtraExperiment = {
+  id: string;
+  kind: "experiment";
+  value: string;
+  parameters?: Parameters;
+};
 export type Extra =
-  { id: string; kind: "text" | "formula"; value: string } | Picture;
+  | { id: string; kind: "text" | "formula"; value: string }
+  | Picture
+  | ExtraExperiment;
 export const mediaId = /^[0-9a-f]{64}$/;
 export function imageIDs(deck: Deck) {
   return [
@@ -46,10 +54,17 @@ export type Slide = {
   formula?: string;
   experiment?: string;
   parameters?: Parameters;
+  question?: string;
   options?: string[];
   correct?: number;
   explanation?: string;
 };
+export function questionPrompt(slide: Slide) {
+  return slide.kind === "question" ? slide.title : slide.question;
+}
+export function hasQuestion(slide: Slide) {
+  return questionPrompt(slide) !== undefined;
+}
 export type Deck = {
   kind?: "lecture" | "test";
   feedback?: "each" | "end";
@@ -203,7 +218,11 @@ export function readDeck(input: unknown): Deck {
     };
     if (raw.text !== undefined) p.text = string(raw.text, 8000);
     if (raw.formula !== undefined) p.formula = string(raw.formula, 1000);
-    if (p.kind === "question") {
+    if (raw.question !== undefined) {
+      if (p.kind === "question") throw error;
+      p.question = string(raw.question, 1000);
+    }
+    if (hasQuestion(p)) {
       if (
         !Array.isArray(raw.options) ||
         raw.options.length < 2 ||
@@ -223,22 +242,23 @@ export function readDeck(input: unknown): Deck {
       if (raw.explanation !== undefined)
         p.explanation = string(raw.explanation, 2000);
     }
+    function modelParameters(id: string, input: unknown) {
+      const model = experimentById(id);
+      if (!model) throw error;
+      const parameters = sanitizeParameters(model, input ?? defaults(model));
+      for (const c of model.controls) {
+        const ticks = (parameters[c.key] - c.min) / c.step;
+        if (Math.abs(ticks - Math.round(ticks)) > 1e-6) throw error;
+      }
+      return parameters;
+    }
     if (
       p.kind === "experiment" ||
       raw.experiment !== undefined ||
       raw.parameters !== undefined
     ) {
-      const model = experimentById(raw.experiment || "");
-      if (!model) throw error;
-      p.experiment = model.id;
-      p.parameters = sanitizeParameters(
-        model,
-        raw.parameters ?? defaults(model),
-      );
-      for (const c of model.controls) {
-        const ticks = (p.parameters[c.key] - c.min) / c.step;
-        if (Math.abs(ticks - Math.round(ticks)) > 1e-6) throw error;
-      }
+      p.parameters = modelParameters(raw.experiment ?? "", raw.parameters);
+      p.experiment = raw.experiment;
     }
     for (const key of ["noTitle", "noText", "noArt", "reveal"] as const) {
       if (raw[key] !== undefined && typeof raw[key] !== "boolean") throw error;
@@ -260,7 +280,8 @@ export function readDeck(input: unknown): Deck {
     if (!p.noText) keys.add("text");
     if (p.visual) keys.add("visual");
     if (p.experiment) keys.add("model");
-    if (p.kind === "question") keys.add("answers");
+    if (p.question !== undefined) keys.add("question");
+    if (hasQuestion(p)) keys.add("answers");
     if (raw.extras !== undefined) {
       if (!Array.isArray(raw.extras) || raw.extras.length > 10) throw error;
       p.extras = raw.extras.map((e) => {
@@ -269,10 +290,20 @@ export function readDeck(input: unknown): Deck {
           typeof e.id !== "string" ||
           !validId.test(e.id) ||
           keys.has("extra-" + e.id) ||
-          !["text", "formula", "image"].includes(e.kind)
+          !["text", "formula", "image", "experiment"].includes(e.kind)
         )
           throw error;
         keys.add("extra-" + e.id);
+        if (e.kind === "experiment") {
+          if ("alt" in e) throw error;
+          return {
+            id: e.id,
+            kind: e.kind,
+            value: e.value,
+            parameters: modelParameters(e.value, e.parameters),
+          };
+        }
+        if ("parameters" in e) throw error;
         if (e.kind === "image") {
           if (typeof e.value !== "string" || !mediaId.test(e.value))
             throw error;
@@ -371,7 +402,7 @@ export function problem(deck: Deck): DeckIssue | undefined {
           ? "Введите название теста."
           : "Введите название лекции.",
     };
-  if (deck.kind === "test" && !deck.slides.some((s) => s.kind === "question"))
+  if (deck.kind === "test" && !deck.slides.some(hasQuestion))
     return {
       index: 0,
       block: "new-question",
@@ -399,6 +430,7 @@ export function problem(deck: Deck): DeckIssue | undefined {
           return error("Проверьте изображение.", key);
         continue;
       }
+      if (entry.kind === "experiment") continue;
       if (!entry.value.trim())
         return error("Заполните или удалите пустой блок.", key);
       if (
@@ -408,8 +440,11 @@ export function problem(deck: Deck): DeckIssue | undefined {
       )
         return error(math, key);
     }
-    if (s.kind === "question") {
-      if (!s.title.trim()) return error("Введите вопрос.", "title");
+    const prompt = questionPrompt(s);
+    if (prompt !== undefined) {
+      const key = s.kind === "question" ? "title" : "question";
+      if (!prompt.trim()) return error("Введите вопрос.", key);
+      if (!validInlineMath(prompt)) return error(math, key);
       const labels = new Set<string>();
       for (const [i, option] of s.options!.entries()) {
         const label = option.trim().replace(/\s+/g, " ").toLowerCase();

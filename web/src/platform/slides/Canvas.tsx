@@ -1,5 +1,4 @@
 import { SlideImage } from "./SlideImage";
-import type { Picture } from "./deck";
 import {
   useState,
   useMemo,
@@ -22,7 +21,13 @@ import { visuals } from "./templates";
 import { StepVisual } from "./StepVisual";
 import { BlockPlane, type ContentBlock } from "./BlockPlane";
 import { CoverArt, Icon } from "./Visuals";
-import { optionRemoved, validFormula, type Slide } from "./deck";
+import {
+  hasQuestion,
+  optionRemoved,
+  validFormula,
+  type Picture,
+  type Slide,
+} from "./deck";
 
 type Change = (update: Partial<Slide>) => void;
 function Write({
@@ -88,10 +93,12 @@ export function Model({
   change,
   choose,
   active = true,
+  labeled = false,
 }: {
   active?: boolean;
-  slide: Slide;
-  change?: Change;
+  labeled?: boolean;
+  slide: Pick<Slide, "experiment" | "parameters">;
+  change?: (patch: { parameters: Parameters }) => void;
   choose?: () => void;
 }) {
   const e = experimentById(slide.experiment!)!;
@@ -136,8 +143,9 @@ export function Model({
       ? "Остановить эволюцию"
       : "Изменять время";
   return (
-    <div className="slide-model">
+    <div className="slide-model" role="group" aria-label={e.title}>
       <div className="slide-plot">
+        {labeled && <h3 className="slide-model-title">{e.title}</h3>}
         {choose && (
           <button className="studio-link change-model" onClick={choose}>
             <Icon name="experiment" />
@@ -524,6 +532,7 @@ export function Canvas({
   children,
   choose,
   editImage,
+  copyBlock,
   showFormula = false,
   hideFormula,
 }: {
@@ -531,18 +540,24 @@ export function Canvas({
   change?: Change;
   audienceScope?: string;
   children?: ReactNode;
-  choose?: () => void;
+  choose?: (block: string) => void;
   editImage?: (item: Picture) => void;
+  copyBlock?: (block: string) => void;
   showFormula?: boolean;
   hideFormula?: () => void;
 }) {
   const [answer, setAnswer] = useState(false);
   const title = s.kind === "question" ? "Текст вопроса" : "Заголовок слайда";
   const blocks: ContentBlock[] = [];
+  const extraExperiments: ContentBlock[] = [];
+  const multipleExperiments =
+    (s.experiment ? 1 : 0) +
+    (s.extras?.filter((item) => item.kind === "experiment").length ?? 0) > 1;
   if (!s.noTitle && (s.title || change)) {
     blocks.push({
       id: "title",
       name: title,
+      copyable: !!s.title,
       required: s.kind === "question",
       node: change ? (
         <Write
@@ -586,6 +601,7 @@ export function Canvas({
     blocks.push({
       id: "text",
       name: "Текст слайда",
+      copyable: !!s.text,
       node: s.reveal ? (
         <div className="step-reading">
           {change ? (
@@ -614,6 +630,7 @@ export function Canvas({
     blocks.push({
       id: "formula",
       name: "Формула",
+      copyable: !!s.formula,
       node: (
         <Equation
           key={s.id}
@@ -637,30 +654,58 @@ export function Canvas({
       ),
     });
   s.extras?.forEach((item, i) => {
-    const update = change
-      ? (value: string) =>
-          change({
-            extras: s.extras!.map((e) =>
-              e.id === item.id ? { ...e, value } : e,
-            ),
-          })
-      : undefined;
+    const update =
+      change && (item.kind === "text" || item.kind === "formula")
+        ? (value: string) =>
+            change({
+              extras: s.extras!.map((e) =>
+                e.id === item.id ? { ...item, value } : e,
+              ),
+            })
+        : undefined;
+    const id = "extra-" + item.id;
     const name =
       (item.kind === "image"
         ? "Изображение"
         : item.kind === "formula"
           ? "Формула"
-          : "Текст") +
+          : item.kind === "experiment"
+            ? "Опыт"
+            : "Текст") +
       " · блок " +
       (i + 1);
-    blocks.push({
-      id: "extra-" + item.id,
+    const target = item.kind === "experiment" ? extraExperiments : blocks;
+    target.push({
+      id,
       name,
+      copyable: !!item.value,
+      experiment: item.kind === "experiment",
+      action:
+        item.kind === "image" && editImage
+          ? {
+              label: "Заменить изображение · " + (item.alt || "Иллюстрация"),
+              run: () => editImage(item),
+            }
+          : undefined,
       node:
         item.kind === "image" ? (
-          <SlideImage
-            picture={item}
-            edit={editImage ? () => editImage(item) : undefined}
+          <SlideImage picture={item} selectable={!!editImage} />
+        ) : item.kind === "experiment" ? (
+          <Model
+            key={item.value}
+            slide={{ experiment: item.value, parameters: item.parameters }}
+            choose={choose ? () => choose(id) : undefined}
+            labeled={multipleExperiments}
+            change={
+              change
+                ? ({ parameters }) =>
+                    change({
+                      extras: s.extras!.map((e) =>
+                        e.id === item.id ? { ...item, parameters } : e,
+                      ),
+                    })
+                : undefined
+            }
           />
         ) : item.kind === "formula" ? (
           <Equation
@@ -684,16 +729,40 @@ export function Canvas({
     blocks.push({
       id: "model",
       name: "Опыт",
+      copyable: true,
+      experiment: true,
       node: (
         <Model
           key={s.id + "/" + s.experiment}
           slide={s}
           change={change}
-          choose={choose}
+          choose={choose ? () => choose("model") : undefined}
+          labeled={multipleExperiments}
         />
       ),
     });
-  if (s.kind === "question") {
+  blocks.push(...extraExperiments);
+  if (s.question !== undefined) {
+    blocks.push({
+      id: "question",
+      name: "Текст вопроса",
+      required: true,
+      node: change ? (
+        <Write
+          label="Текст вопроса"
+          style="slide-title inline-question"
+          value={s.question}
+          change={(question) => change({ question })}
+          limit={1000}
+        />
+      ) : (
+        <h2 className="slide-title inline-question">
+          <InlineMath text={s.question} />
+        </h2>
+      ),
+    });
+  }
+  if (hasQuestion(s)) {
     blocks.push({
       id: "answers",
       name: "Варианты ответа",
@@ -717,24 +786,27 @@ export function Canvas({
       ),
     });
   }
+  const hasExperiment = blocks.some((block) => block.experiment);
   const figure =
-    !s.experiment && s.visual && visuals.get(s.visual)?.step.kind === "text";
+    !hasExperiment && s.visual && visuals.get(s.visual)?.step.kind === "text";
   return (
     <section
       className={
         "slide-paper type-" +
         s.kind +
-        (s.experiment ? " has-experiment" : "") +
+        (hasExperiment ? " has-experiment" : "") +
+        (multipleExperiments ? " multiple-experiments" : "") +
         (change ? " editable" : " presenting") +
         (s.layout ? " free-slide" : "")
       }
       aria-label="Слайд"
     >
-      {s.kind === "cover" && !s.noArt && !s.experiment && <CoverArt />}
+      {s.kind === "cover" && !s.noArt && !hasExperiment && <CoverArt />}
       <BlockPlane
         slide={s}
         blocks={blocks}
         change={change}
+        copyBlock={copyBlock}
         hideFormula={hideFormula}
         figure={!!figure}
       />

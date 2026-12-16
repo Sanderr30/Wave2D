@@ -9,7 +9,7 @@ import {
   type Experiment,
   type Parameters,
 } from "../models";
-import type { Slide } from "./deck";
+import { hasQuestion, type Slide } from "./deck";
 
 const paths = {
   grid: "M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Zm11 0h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2V5q0-2 2-2ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2Zm11 0h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z",
@@ -37,6 +37,7 @@ const paths = {
   history: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
   undo: "M9 5l-6 6 6 6M3 11h10q8 0 8 8",
   redo: "M15 5l6 6-6 6m6-6H11q-8 0-8 8",
+  paste: "M9 5H6v16h12V5h-3M9 3h6v4H9zM9 13h6m-3-3v6",
   copy: "M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2",
   duplicate:
     "M11 8h7q3 0 3 3v7q0 3-3 3h-7q-3 0-3-3v-7q0-3 3-3Zm3.5 3.5v6m-3-3h6M15 5q0-2-2-2H5Q3 3 3 5v8q0 2 2 2",
@@ -131,7 +132,7 @@ export const CoverArt = memo(function CoverArt() {
     <svg
       className="cover-art"
       viewBox="0 0 900 280"
-      preserveAspectRatio="none"
+      preserveAspectRatio="xMidYMax meet"
       aria-hidden="true"
     >
       <path d="M0 142H900" stroke="#42424e" strokeDasharray="3 7" />
@@ -234,7 +235,8 @@ export const templateName = {
   question: "Вопрос",
 };
 export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
-  const model = experimentById(s.experiment || "");
+  const extraModel = s.extras?.find((e) => e.kind === "experiment");
+  const model = experimentById(s.experiment ?? extraModel?.value ?? "");
   const picture = s.extras?.find((e) => e.kind === "image");
   return (
     <span
@@ -245,10 +247,10 @@ export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
         (model && !picture ? " with-model" : "")
       }
     >
-      <b>{s.title || templateName[s.kind]}</b>
+      <b>{s.title || s.question || templateName[s.kind]}</b>
       {picture && <SlideImage picture={picture} thumbnail />}
       {s.kind === "cover" && !model && !s.noArt && !picture && <CoverArt />}
-      {model && !picture && <Curve model={model} parameters={s.parameters} />}
+      {model && !picture && <Curve model={model} parameters={s.experiment ? s.parameters : extraModel?.parameters} />}
       {s.visual?.includes("/audience/") ? (
         <Icon name="qr" />
       ) : (
@@ -268,7 +270,7 @@ export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
           </span>
         ))
       )}
-      {s.kind === "question" && !picture && (
+      {hasQuestion(s) && !picture && (
         <span className="thumb-options">
           {s.options?.slice(0, 4).map((_, i) => (
             <i key={i} />

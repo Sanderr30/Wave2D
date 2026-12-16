@@ -29,6 +29,7 @@ type slide struct {
 	Formula     string                     `json:"formula,omitempty"`
 	Experiment  string                     `json:"experiment,omitempty"`
 	Parameters  map[string]json.RawMessage `json:"parameters,omitempty"`
+	Question    *string                    `json:"question,omitempty"`
 	Options     []string                   `json:"options,omitempty"`
 	Correct     *int                       `json:"correct,omitempty"`
 	Explanation string                     `json:"explanation,omitempty"`
@@ -40,6 +41,18 @@ type slide struct {
 	Extras      []slideExtra               `json:"extras,omitempty"`
 	Layout      map[string]blockBox        `json:"layout,omitempty"`
 }
+
+func (p slide) hasQuestion() bool {
+	return p.Kind == "question" || p.Question != nil
+}
+
+func (p slide) questionPrompt() string {
+	if p.Question != nil {
+		return *p.Question
+	}
+	return p.Title
+}
+
 type deck struct {
 	Kind     string  `json:"kind,omitempty"`
 	Title    string  `json:"title"`

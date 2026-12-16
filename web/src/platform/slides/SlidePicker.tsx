@@ -16,7 +16,7 @@ export function slideLabel(s: Slide) {
       (list.length > 1 ? " · " + (list.indexOf(step.question) + 1) : "")
     );
   }
-  return s.title || s.text?.split("\n")[0] || "Слайд";
+  return s.title || s.question || s.text?.split("\n")[0] || "Слайд";
 }
 export function SlidePicker({
   slides,

@@ -88,7 +88,7 @@ func (s *slideStore) canReadImage(in mediaAccess, access identity) bool {
 			return false
 		}
 		for _, p := range v.Deck.Slides {
-			if (p.Kind != "question" || a.seen[p.ID]) && containsImage(p.Extras, in.ID) {
+			if (!p.hasQuestion() || a.seen[p.ID]) && containsImage(p.Extras, in.ID) {
 				return true
 			}
 		}

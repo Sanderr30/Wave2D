@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -34,37 +35,31 @@ func (s *slideStore) validate(d deck, complete bool) error {
 		if p.Kind == "question" {
 			maxTitle = 1000
 		}
-		if utf8.RuneCountInString(p.Title) > maxTitle || utf8.RuneCountInString(p.Text) > 8000 || utf8.RuneCountInString(p.Formula) > 1000 || utf8.RuneCountInString(p.Explanation) > 2000 {
+		if utf8.RuneCountInString(p.Title) > maxTitle || utf8.RuneCountInString(p.questionPrompt()) > 1000 || utf8.RuneCountInString(p.Text) > 8000 || utf8.RuneCountInString(p.Formula) > 1000 || utf8.RuneCountInString(p.Explanation) > 2000 {
 			return bad("Слишком длинный текст.")
 		}
-		if p.Kind != "question" && (len(p.Options) > 0 || p.Correct != nil || p.Explanation != "") {
+		if p.Kind == "question" && p.Question != nil {
+			return bad("На слайде может быть один вопрос.")
+		}
+		if !p.hasQuestion() && (len(p.Options) > 0 || p.Correct != nil || p.Explanation != "") {
 			return bad("Варианты ответа допустимы только в вопросе.")
 		}
 		if p.Experiment != "" || p.Kind == "experiment" || len(p.Parameters) > 0 {
-			graph, ok := s.graphs[p.Experiment]
-			if !ok {
-				return bad("Выберите опыт из библиотеки.")
-			}
-			if len(p.Parameters) > 0 {
-				if len(p.Parameters) != len(graph.controls) {
-					return bad("Укажите все параметры опыта.")
-				}
-				if _, err := graph.parameters(p.Parameters); err != nil {
-					return bad("Проверьте параметры опыта.")
-				}
+			if err := s.checkExperiment(p.Experiment, p.Parameters); err != "" {
+				return bad(err)
 			}
 		}
 		switch p.Kind {
-		case "text", "cover", "experiment":
-			if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" && p.Visual == "" && p.Experiment == "" && !p.hasExtraContent() {
-				return bad("Заполните или удалите пустой слайд.")
-			}
-		case "question":
+		case "text", "cover", "experiment", "question":
+		default:
+			return bad("Неизвестный тип слайда.")
+		}
+		if p.hasQuestion() {
 			hasQuestion = true
 			if len(p.Options) < 2 || len(p.Options) > 6 || (p.Correct != nil && (*p.Correct < 0 || *p.Correct >= len(p.Options))) {
 				return bad("Нужно от двух до шести вариантов ответа.")
 			}
-			if complete && (strings.TrimSpace(p.Title) == "" || p.Correct == nil) {
+			if complete && (strings.TrimSpace(p.questionPrompt()) == "" || p.Correct == nil) {
 				return bad("Введите вопрос и отметьте правильный ответ.")
 			}
 			options := map[string]bool{}
@@ -75,12 +70,28 @@ func (s *slideStore) validate(d deck, complete bool) error {
 				}
 				options[value] = true
 			}
-		default:
-			return bad("Неизвестный тип слайда.")
+		} else if complete && strings.TrimSpace(p.Title+p.Text+p.Formula) == "" && p.Visual == "" && p.Experiment == "" && !p.hasExtraContent() {
+			return bad("Заполните или удалите пустой слайд.")
 		}
 	}
 	if complete && d.Kind == "test" && !hasQuestion {
 		return apiError{400, "Добавьте в тест хотя бы один вопрос."}
 	}
 	return nil
+}
+
+func (s *slideStore) checkExperiment(id string, parameters map[string]json.RawMessage) string {
+	graph, ok := s.graphs[id]
+	if !ok {
+		return "Выберите опыт из библиотеки."
+	}
+	if len(parameters) > 0 {
+		if len(parameters) != len(graph.controls) {
+			return "Укажите все параметры опыта."
+		}
+		if _, err := graph.parameters(parameters); err != nil {
+			return "Проверьте параметры опыта."
+		}
+	}
+	return ""
 }

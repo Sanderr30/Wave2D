@@ -13,6 +13,8 @@ import { uniqueId } from "../id";
 import {
   type Slide,
   type Picture,
+  type Extra,
+  hasQuestion,
   imageIDs,
   type DeckIssue,
   type Draft,
@@ -26,6 +28,7 @@ import {
   replaceExperiment,
   validId,
 } from "./deck";
+import { defaults, experimentById } from "../models";
 import { slidesAPI } from "./storage";
 import { useDraft } from "./useDraft";
 import { templates } from "./templates";
@@ -59,6 +62,9 @@ type Dialog =
   | "share"
   | "remove"
   | null;
+type EditorClipboard = { slide: Slide } | { block: Extra };
+const textField = "input,textarea,select,[contenteditable=true]";
+
 export function Editor({ query = "" }: { query?: string }) {
   const { data, error } = usePublic<Deck>("editor-example");
   if (!data && !error)
@@ -92,6 +98,8 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
   }
 
   const [dialog, open] = useState<Dialog>(null);
+  const [clipboard, setClipboard] = useState<EditorClipboard>();
+  const [replacingModel, setReplacingModel] = useState("");
   const [picture, setPicture] = useState<{
     previous?: Picture;
     initial?: File;
@@ -126,6 +134,8 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
   };
   const last = deck.slides.length - 1,
     full = last + 1 >= maxSlides;
+  const hasExperiment =
+    !!slide.experiment || !!slide.extras?.some((e) => e.kind === "experiment");
   const blocked = saving || adding || d.conflict;
 
   useEffect(() => {
@@ -147,12 +157,18 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     );
     const changedExtra =
       field === "extras" && patch.extras?.length === slide.extras?.length
-        ? patch.extras?.find(
-            (entry, i) => entry.value !== slide.extras?.[i].value,
-          )
+        ? patch.extras?.find((entry, i) => {
+            const previous = slide.extras?.[i];
+            if (entry.kind === "image") return false;
+            if (entry.kind === "experiment")
+              return previous?.kind === "experiment" &&
+                entry.value === previous.value &&
+                entry.parameters !== previous.parameters;
+            return entry.value !== previous?.value;
+          })
         : undefined;
     const group =
-      changedExtra && changedExtra.kind !== "image"
+      changedExtra
         ? slide.id + "extra-" + changedExtra.id
         : patch.options?.length !== slide.options?.length && patch.options
           ? ""
@@ -160,6 +176,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                 "text",
                 "formula",
                 "title",
+                "question",
                 "explanation",
                 "parameters",
                 "options",
@@ -226,14 +243,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
       focusBlock("formula");
       return;
     }
-    const extras = slide.extras ?? [];
-    if (extras.length >= 10) {
-      tell("На слайде уже десять дополнительных блоков.");
-      return;
-    }
-    const id = uniqueId();
-    changeSlide({ extras: [...extras, { id, kind, value: "" }] });
-    focusBlock("extra-" + id);
+    appendBlock({ id: uniqueId(), kind, value: "" });
   }
   function pictureDialog(previous?: Picture, initial?: File) {
     if (!previous && (slide.extras?.length ?? 0) >= 10) {
@@ -252,20 +262,111 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     close();
     focusBlock("extra-" + item.id);
   }
+  function copySlide(source: Slide) {
+    setClipboard({ slide: source });
+    tell("Слайд скопирован");
+  }
+  function copyBlock(id: string): boolean {
+    const extra = slide.extras?.find((e) => "extra-" + e.id === id);
+    if (extra?.value) {
+      setClipboard({ block: extra });
+    } else if (id === "model" && slide.experiment) {
+      setClipboard({
+        block: {
+          id,
+          kind: "experiment",
+          value: slide.experiment,
+          parameters: slide.parameters,
+        },
+      });
+    } else if (id === "title" || id === "text" || id === "formula") {
+      const value = slide[id];
+      if (!value) return false;
+      setClipboard({
+        block: { id, kind: id === "formula" ? "formula" : "text", value },
+      });
+    } else {
+      return false;
+    }
+    tell("Блок скопирован");
+    return true;
+  }
+  function pasteSelection() {
+    if (!clipboard) return;
+    if ("slide" in clipboard) {
+      if (full) {
+        tell("В материале уже 60 слайдов.");
+        return;
+      }
+      insert({ ...clipboard.slide, id: uniqueId() });
+      return;
+    }
+    const block = clipboard.block;
+    if (block.kind === "text" && !slide.text) {
+      changeSlide({ text: block.value, noText: undefined });
+      focusBlock("text");
+    } else if (block.kind === "text" && block.value.length > 2000) {
+      tell("Для вставки длинного текста выберите слайд со свободным основным текстом.");
+    } else {
+      appendBlock({ ...block, id: uniqueId() });
+    }
+  }
+  function appendBlock(block: Extra) {
+    const extras = slide.extras ?? [];
+    if (extras.length >= 10) {
+      tell("На слайде уже десять дополнительных блоков.");
+      return;
+    }
+    changeSlide({ extras: [...extras, block] });
+    if (block.kind === "experiment") {
+      requestAnimationFrame(() =>
+        stage.current
+          ?.querySelector('[data-block="extra-' + block.id + '"]')
+          ?.scrollIntoView({ block: "nearest" }),
+      );
+    } else {
+      focusBlock("extra-" + block.id);
+    }
+  }
   useEffect(() => {
     if (show || dialog) return;
-    const take = (files?: FileList) => {
-      if (files?.length === 1) pictureDialog(undefined, files[0]);
-      else if (files?.length)
-        notify("Вставляйте по одному изображению.", "error");
+    const copy = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        target.closest(textField) ||
+        window.getSelection()?.toString()
+      )
+        return;
+      const block = target.closest<HTMLElement>("[data-block]")?.dataset.block;
+      if (block) {
+        if (!copyBlock(block)) return;
+      } else {
+        copySlide(slide);
+      }
+      event.clipboardData?.setData("application/x-wave2d-editor", "1");
+      event.preventDefault();
     };
     const paste = (event: ClipboardEvent) => {
-      if (!event.clipboardData?.files.length) return;
-      event.preventDefault();
-      take(event.clipboardData.files);
+      const files = event.clipboardData?.files;
+      if (files?.length) {
+        event.preventDefault();
+        if (files.length === 1) pictureDialog(undefined, files[0]);
+        else notify("Вставляйте по одному изображению.", "error");
+      } else if (
+        clipboard &&
+        !(event.target instanceof Element && event.target.closest(textField))
+      ) {
+        event.preventDefault();
+        pasteSelection();
+      }
     };
+    window.addEventListener("copy", copy);
     window.addEventListener("paste", paste);
-    return () => window.removeEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("copy", copy);
+      window.removeEventListener("paste", paste);
+    };
   });
   function insert(s: Slide) {
     if (full) return;
@@ -277,6 +378,49 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
   function add(kind: Slide["kind"]) {
     if (kind === "experiment") open("gallery");
     else insert(blankSlide(kind));
+  }
+  function addQuestion() {
+    if (deck.kind === "test") {
+      add("question");
+      return;
+    }
+    if (!hasQuestion(slide)) changeSlide({ question: "", options: ["", ""] });
+    focusBlock(slide.kind === "question" ? "title" : "question");
+  }
+  function addExperiment(id: string) {
+    const model = experimentById(id)!;
+    if (hasExperiment) {
+      appendBlock({
+        id: uniqueId(),
+        kind: "experiment",
+        value: id,
+        parameters: defaults(model),
+      });
+    } else {
+      changeSlide({ experiment: id, parameters: defaults(model) });
+      requestAnimationFrame(() =>
+        stage.current
+          ?.querySelector('[data-block="model"]')
+          ?.scrollIntoView({ block: "nearest" }),
+      );
+    }
+  }
+  function changeExperiment(id: string) {
+    if (replacingModel === "model") {
+      const patch = replaceExperiment(slide, id);
+      if (patch) changeSlide(patch);
+      return;
+    }
+    const current = slide.extras?.find((e) => "extra-" + e.id === replacingModel);
+    if (current?.kind !== "experiment" || current.value === id) return;
+    const model = experimentById(id)!;
+    changeSlide({
+      extras: slide.extras?.map((e) =>
+        e.id === current.id
+          ? { ...current, value: id, parameters: defaults(model) }
+          : e,
+      ),
+    });
   }
   function move(from: number, to: number) {
     if (from < 0 || to < 0 || from > last || to > last || from === to) return;
@@ -370,7 +514,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     const storageKey = roomKey(draft);
     // A retry after an autosave must use the same route and immutable
     // question set as the first attempt, even if the draft got a revision.
-    const questions = deck.slides.filter((slide) => slide.kind === "question");
+    const questions = deck.slides.filter(hasQuestion);
     await syncImages({ ...deck, slides: questions });
     const result = await slidesAPI<Created>("rooms", {
       ...options,
@@ -390,13 +534,13 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     function keydown(e: KeyboardEvent) {
       if (show || dialog) return;
       const cmd = e.metaKey || e.ctrlKey,
-        field = (e.target as Element)?.closest("input,textarea,select");
+        target = e.target as Element;
       if (cmd && e.code === "KeyS") {
         e.preventDefault();
         if (!blocked) void save();
         return;
       }
-      if (field) return;
+      if (target?.closest(textField)) return;
       if (cmd && e.code === "KeyZ") {
         e.preventDefault();
         d.undo(!e.shiftKey);
@@ -624,7 +768,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                     "Слайд " +
                     (i + 1) +
                     ". " +
-                    (entry.title || templateName[entry.kind])
+                    (entry.title || entry.question || templateName[entry.kind])
                   }
                   onClick={() => d.select(i)}
                   draggable
@@ -658,6 +802,25 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                     <Icon name="plus" />
                     Вставить слайд
                   </button>
+                  <button
+                    className="studio-btn"
+                    aria-keyshortcuts="Control+C Meta+C"
+                    onClick={() => copySlide(entry)}
+                  >
+                    <Icon name="copy" />
+                    Копировать слайд
+                  </button>
+                  {clipboard && "slide" in clipboard && (
+                    <button
+                      className="studio-btn"
+                      disabled={full}
+                      aria-keyshortcuts="Control+V Meta+V"
+                      onClick={pasteSelection}
+                    >
+                      <Icon name="paste" />
+                      Вставить скопированный слайд
+                    </button>
+                  )}
                   <button
                     className="studio-btn"
                     disabled={full}
@@ -766,12 +929,22 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
               <button
                 className="studio-btn"
                 ref={newQuestion}
-                disabled={full}
-                onClick={() => add("question")}
+                disabled={deck.kind === "test" && full}
+                onClick={addQuestion}
               >
                 <Icon name={deck.kind === "test" ? "plus" : "qr"} />
                 {deck.kind === "test" ? "Вопрос" : "Вопрос с QR"}
               </button>
+              {clipboard && "block" in clipboard && (
+                <button
+                  className="studio-btn"
+                  aria-keyshortcuts="Control+V Meta+V"
+                  onClick={pasteSelection}
+                >
+                  <Icon name="paste" />
+                  Вставить блок
+                </button>
+              )}
             </div>
             <div className="studio-tool-group">
               {deck.kind === "test" && (
@@ -834,8 +1007,12 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
               key={slide.id}
               slide={slide}
               change={changeSlide}
-              choose={() => open("replace")}
+              choose={(block) => {
+                setReplacingModel(block);
+                open("replace");
+              }}
               editImage={(item) => pictureDialog(item)}
+              copyBlock={copyBlock}
               showFormula={form === slide.id}
               hideFormula={() => setForm("")}
             />
@@ -873,22 +1050,16 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
           close={close}
           placement={
             dialog === "attach"
-              ? { hasModel: !!slide.experiment, full }
+              ? { slideFull: hasExperiment && (slide.extras?.length ?? 0) >= 10, full }
               : undefined
           }
           choose={(id, separate) => {
             if (dialog === "gallery" || separate)
               insert(blankSlide("experiment", id));
             else {
-              const patch = replaceExperiment(slide, id);
-              if (patch) changeSlide(patch);
               close();
-              if (!slide.experiment)
-                requestAnimationFrame(() =>
-                  stage.current
-                    ?.querySelector('[data-block="model"]')
-                    ?.scrollIntoView({ block: "nearest" }),
-                );
+              if (dialog === "replace") changeExperiment(id);
+              else addExperiment(id);
             }
           }}
         />

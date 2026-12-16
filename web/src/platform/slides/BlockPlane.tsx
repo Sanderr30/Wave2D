@@ -28,6 +28,9 @@ export type ContentBlock = {
   name: string;
   node: ReactNode;
   required?: boolean;
+  experiment?: boolean;
+  action?: { label: string; run: () => void };
+  copyable?: boolean;
 };
 const handles = {
   n: "Верхняя граница",
@@ -57,12 +60,14 @@ export function BlockPlane({
   slide,
   blocks,
   change,
+  copyBlock,
   hideFormula,
   figure,
 }: {
   slide: Slide;
   blocks: ContentBlock[];
   change?: (patch: Partial<Slide>) => void;
+  copyBlock?: (id: string) => void;
   hideFormula?: () => void;
   figure?: boolean;
 }) {
@@ -80,9 +85,15 @@ export function BlockPlane({
     return () => observer.disconnect();
   }, []);
   const authored = moving ?? slide.layout;
+  const modelBlocks = useMemo(
+    () => (slide.extras ?? []).flatMap((e) => e.kind === "experiment" ? ["extra-" + e.id] : []),
+    [slide.extras],
+  );
+  const minWidth = (id: string) =>
+    minimumWidth(modelBlocks.includes(id) ? "model" : id, canvasWidth);
   const layout = useMemo(
-    () => fittedLayout(authored, canvasWidth),
-    [authored, canvasWidth],
+    () => fittedLayout(authored, canvasWidth, modelBlocks),
+    [authored, canvasWidth, modelBlocks],
   );
   // Moving one block on a phone must not overwrite neighbouring positions
   // with the wider, temporarily stacked layout needed by that device.
@@ -311,7 +322,7 @@ export function BlockPlane({
           dy * d.scale,
           d.handle,
           d.heights,
-          minimumWidth(d.key, canvasWidth),
+          minWidth(d.key),
         ),
       };
       if (commit) change?.({ layout: keepOthers(d.key, result) });
@@ -347,7 +358,7 @@ export function BlockPlane({
           dy,
           handle,
           heights,
-          minimumWidth(id, canvasWidth),
+          minWidth(id),
         ),
       }),
     });
@@ -395,6 +406,7 @@ export function BlockPlane({
           <div
             key={id}
             data-block={id}
+            data-experiment={block.experiment ? "" : undefined}
             className={
               "slide-block" +
               (b ? " placed" : "") +
@@ -443,6 +455,28 @@ export function BlockPlane({
                 aria-label={"Действия · " + name}
               >
                 {handle(block, "move")}
+                {block.action && (
+                  <button
+                    type="button"
+                    className="studio-icon-btn"
+                    title={block.action.label}
+                    aria-label={block.action.label}
+                    onClick={block.action.run}
+                  >
+                    <Icon name="image" />
+                  </button>
+                )}
+                {block.copyable && copyBlock && (
+                  <button
+                    type="button"
+                    className="studio-icon-btn"
+                    title={"Копировать блок · " + name}
+                    aria-label={"Копировать блок · " + name}
+                    onClick={() => copyBlock(id)}
+                  >
+                    <Icon name="copy" />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="studio-icon-btn"

@@ -12,12 +12,12 @@ export function SlideImage({
   picture,
   thumbnail = false,
   zoomable = true,
-  edit,
+  selectable = false,
 }: {
   picture: Picture;
   thumbnail?: boolean;
   zoomable?: boolean;
-  edit?: () => void;
+  selectable?: boolean;
 }) {
   const { canEdit } = useContext(AccountContext);
   const { room, deck, token } = useContext(MediaScope);
@@ -71,12 +71,12 @@ export function SlideImage({
         />
       ) : thumbnail ? null : failed ? (
         <span className="image-failed">
-          {caption} · {edit ? "Заменить изображение" : "Изображение недоступно"}
+          {caption} · Изображение недоступно
         </span>
       ) : (
         <span role="status">Загрузка…</span>
       )}
-      {failed && !thumbnail && !edit && (
+      {failed && !thumbnail && !selectable && (
         <button
           type="button"
           className="studio-btn"
@@ -87,7 +87,7 @@ export function SlideImage({
       )}
     </span>
   );
-  if (zoomable && !edit && !thumbnail && src && !failed) {
+  if (zoomable && !selectable && !thumbnail && src && !failed) {
     return (
       <>
         <button
@@ -116,13 +116,11 @@ export function SlideImage({
       </>
     );
   }
-  return edit ? (
+  return selectable ? (
     <button
       type="button"
       className="image-edit"
-      aria-label={"Изменить изображение · " + caption}
-      title="Заменить изображение или изменить описание"
-      onClick={edit}
+      aria-label={"Выбрать изображение · " + caption}
     >
       {content}
     </button>

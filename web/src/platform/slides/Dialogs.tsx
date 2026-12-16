@@ -10,6 +10,7 @@ import { experiments } from "../models";
 import { Curve, Icon, Modal, Thumb, templateName } from "./Visuals";
 import {
   blankSlide,
+  hasQuestion,
   newDraft,
   type Meta,
   type Version,
@@ -32,9 +33,9 @@ export function Library({
   placement,
 }: Close & {
   choose: (id: string, separate: boolean) => void;
-  placement?: { hasModel: boolean; full: boolean };
+  placement?: { full: boolean; slideFull: boolean };
 }) {
-  const [separate, onNewSlide] = useState(false);
+  const [separate, onNewSlide] = useState(!!placement?.slideFull && !placement.full);
   const [query, search] = useState("");
   const [category, group] = useState("");
   const match = matchTerms(query);
@@ -54,9 +55,10 @@ export function Library({
           <button
             className="studio-btn"
             aria-pressed={!separate}
+            disabled={placement.slideFull}
             onClick={() => onNewSlide(false)}
           >
-            {placement.hasModel ? "Заменить на слайде" : "На этот слайд"}
+            На этот слайд
           </button>
           <button
             className="studio-btn"
@@ -94,6 +96,7 @@ export function Library({
           <button
             className="model-card"
             key={e.id}
+            disabled={placement?.full && placement.slideFull}
             onClick={() => choose(e.id, separate)}
           >
             <Curve model={e} />
@@ -691,7 +694,7 @@ export function History({
               </div>
               <div className="version-preview" key={revision + "." + index}>
                 <Canvas slide={slide} />
-                {slide.kind === "question" && slide.correct !== undefined && (
+                {hasQuestion(slide) && slide.correct !== undefined && (
                   <p>
                     Верный ответ —{" "}
                     <InlineMath text={slide.options?.[slide.correct]} />.{" "}

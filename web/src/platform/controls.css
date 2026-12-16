@@ -691,15 +691,9 @@ body > .toast-stack:has(.toast-action) {
   border-color: var(--edge);
   color: var(--muted);
 }
-.platform .slide-paper.type-cover > .cover-art {
-  max-height: 23cqw;
-}
 @container (max-width:600px) {
   .platform .slide-paper.type-cover .slide-content:not(.arranged) {
     padding-bottom: 28cqw;
-  }
-  .platform .slide-paper.type-cover > .cover-art {
-    max-height: 24cqw;
   }
 }
 @media (max-width: 1050px) {

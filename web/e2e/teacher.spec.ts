@@ -148,9 +148,7 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
     "Джоуль",
     "Ньютон",
   ]);
-  await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".slide-paper .katex")).toBeVisible();
-  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(field(page, "Верный ответ 2")).toBeChecked();
@@ -161,8 +159,8 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   expect(data.deck.slides.map((s: { kind: string }) => s.kind)).toEqual([
     "cover",
     "text",
-    "question",
   ]);
+  expect(data.deck.slides[1].question).toBe("В чём измеряется энергия в СИ?");
   await create(page, "Другая лекция");
   await btn(page, "Материалы").click();
   const picker = page.getByRole("dialog").locator('input[type="file"]');
@@ -175,8 +173,8 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await expect(page.locator(".studio-name")).toHaveValue("Другая лекция");
   await picker.setInputFiles(await file.path());
   await expect(field(page, "Название лекции")).toHaveValue("Сила и энергия");
-  await expect(page.locator(".slide-mini")).toHaveCount(3);
-  await btn(page, "Слайд 3. В чём измеряется энергия в СИ?").click();
+  await expect(page.locator(".slide-mini")).toHaveCount(2);
+  await btn(page, "Слайд 2. Упругая сила").click();
   await expect(field(page, "Верный ответ 2")).toBeChecked();
   await expect(field(page, "Разбор ответа")).toHaveValue(
     "Ватт измеряет мощность.",

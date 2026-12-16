@@ -3,7 +3,7 @@ import { useContext } from "react";
 import { AccountContext } from "../HostTools";
 import { hostConfig } from "../host";
 import { courseHref, fromCourse, testExit } from "./courses";
-import { validId, readDeck, type Version } from "./deck";
+import { validId, readDeck, hasQuestion, type Version } from "./deck";
 import { usePublic } from "./publicData";
 import { Show, roomKey, type LaunchPoll, savedRoom } from "./Show";
 import { TestSession } from "./TestSession";
@@ -84,7 +84,7 @@ export function PublishedDeck({ id }: { id: string }) {
           canPresent &&
           requested &&
           savedRoom(v) &&
-          pages[initial].kind === "question"
+          hasQuestion(pages[initial])
             ? "resume"
             : null
         }

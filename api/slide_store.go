@@ -240,7 +240,7 @@ func (s *slideStore) saveContext(ctx context.Context, id string, c deckChange) (
 	}
 	meta := deckMeta{CourseID: courseID, Mode: c.Mode, ID: id, Kind: c.Deck.Kind, Revision: rev, Published: published, Title: c.Deck.Title, Count: len(c.Deck.Slides), Updated: time.Now().UnixMilli()}
 	for _, p := range c.Deck.Slides {
-		if p.Kind == "question" {
+		if p.hasQuestion() {
 			meta.Questions++
 		}
 	}

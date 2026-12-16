@@ -41,7 +41,7 @@ func (s *slideStore) startLocalPoll(w http.ResponseWriter, r *http.Request) (any
 		return nil, err
 	}
 	for _, page := range in.Slides {
-		if page.Kind != "question" {
+		if !page.hasQuestion() {
 			return nil, apiError{400, "Для голосования нужны только вопросы."}
 		}
 	}
@@ -94,11 +94,12 @@ func (s *slideStore) openPoll(r *http.Request, in pollRequest, id string, revisi
 	digest := sha256.Sum256(raw)
 	p := &slidePoll{id: id, title: d.Title, revision: revision, digest: hex.EncodeToString(digest[:]), questions: map[string]question{}, unused: map[string]bool{}}
 	for _, page := range d.Slides {
-		if page.Kind != "question" {
+		if !page.hasQuestion() {
 			continue
 		}
-		p.order = append(p.order, questionName{page.ID, page.Title})
-		p.questions[page.ID] = question{ID: page.ID, Prompt: page.Title, Text: page.Text, Formula: page.Formula, Extras: page.Extras, Options: page.Options, Correct: *page.Correct, Explanation: page.Explanation, Experiment: page.Experiment, Parameters: page.Parameters}
+		prompt := page.questionPrompt()
+		p.order = append(p.order, questionName{page.ID, prompt})
+		p.questions[page.ID] = question{ID: page.ID, Prompt: prompt, Text: page.Text, Formula: page.Formula, Extras: page.Extras, Options: page.Options, Correct: *page.Correct, Explanation: page.Explanation, Experiment: page.Experiment, Parameters: page.Parameters}
 	}
 	for len(p.codes) < in.Tickets {
 		code := strings.ToUpper(randomHex(6))

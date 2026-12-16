@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"unicode/utf8"
 )
@@ -13,10 +14,11 @@ type blockBox struct {
 	H int `json:"h,omitempty"`
 }
 type slideExtra struct {
-	Alt   string `json:"alt,omitempty"`
-	ID    string `json:"id"`
-	Kind  string `json:"kind"`
-	Value string `json:"value"`
+	Alt        string                     `json:"alt,omitempty"`
+	ID         string                     `json:"id"`
+	Kind       string                     `json:"kind"`
+	Value      string                     `json:"value"`
+	Parameters map[string]json.RawMessage `json:"parameters,omitempty"`
 }
 
 func (p slide) hasExtraContent() bool {
@@ -40,14 +42,21 @@ func (s *slideStore) checkBlocks(p slide, complete bool) string {
 	if len(p.Extras) > 10 {
 		return "На слайде не более десяти дополнительных блоков."
 	}
-	keys := map[string]bool{"title": !p.NoTitle, "text": !p.NoText, "formula": true, "visual": p.Visual != "", "model": p.Experiment != "", "answers": p.Kind == "question"}
+	keys := map[string]bool{"title": !p.NoTitle, "text": !p.NoText, "formula": true, "visual": p.Visual != "", "model": p.Experiment != "", "answers": p.hasQuestion(), "question": p.Question != nil}
 	for _, e := range p.Extras {
 		k := "extra-" + e.ID
-		if !slideID.MatchString(e.ID) || keys[k] || (e.Kind != "text" && e.Kind != "formula" && e.Kind != "image") {
+		if !slideID.MatchString(e.ID) || keys[k] || (e.Kind != "text" && e.Kind != "formula" && e.Kind != "image" && e.Kind != "experiment") {
 			return "Проверьте тип и номер блока."
 		}
 		if e.Kind == "image" && (!imageKey.MatchString(e.Value) || utf8.RuneCountInString(e.Alt) > 300) || e.Kind != "image" && e.Alt != "" {
 			return "Проверьте изображение и его описание."
+		}
+		if e.Kind == "experiment" {
+			if err := s.checkExperiment(e.Value, e.Parameters); err != "" {
+				return err
+			}
+		} else if len(e.Parameters) > 0 {
+			return "Параметры допустимы только в опыте."
 		}
 		if n := utf8.RuneCountInString(e.Value); n > 2000 || e.Kind == "formula" && n > 1000 {
 			return "Слишком длинный блок."
