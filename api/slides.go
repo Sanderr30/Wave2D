@@ -22,24 +22,26 @@ var revisionFile = regexp.MustCompile(`^[0-9]{10}\.json$`)
 var invalidRevision = errors.New("invalid slide revision")
 
 type slide struct {
-	ID          string                     `json:"id"`
-	Kind        string                     `json:"kind"`
-	Title       string                     `json:"title"`
-	Text        string                     `json:"text,omitempty"`
-	Formula     string                     `json:"formula,omitempty"`
-	Experiment  string                     `json:"experiment,omitempty"`
-	Parameters  map[string]json.RawMessage `json:"parameters,omitempty"`
-	Question    *string                    `json:"question,omitempty"`
-	Options     []string                   `json:"options,omitempty"`
-	Correct     *int                       `json:"correct,omitempty"`
-	Explanation string                     `json:"explanation,omitempty"`
-	Visual      string                     `json:"visual,omitempty"`
-	Reveal      bool                       `json:"reveal,omitempty"`
-	NoTitle     bool                       `json:"noTitle,omitempty"`
-	NoText      bool                       `json:"noText,omitempty"`
-	NoArt       bool                       `json:"noArt,omitempty"`
-	Extras      []slideExtra               `json:"extras,omitempty"`
-	Layout      map[string]blockBox        `json:"layout,omitempty"`
+	ID           string                     `json:"id"`
+	Kind         string                     `json:"kind"`
+	Title        string                     `json:"title"`
+	Text         string                     `json:"text,omitempty"`
+	Formula      string                     `json:"formula,omitempty"`
+	Experiment   string                     `json:"experiment,omitempty"`
+	Parameters   map[string]json.RawMessage `json:"parameters,omitempty"`
+	Question     *string                    `json:"question,omitempty"`
+	Options      []string                   `json:"options,omitempty"`
+	Correct      *int                       `json:"correct,omitempty"`
+	Explanation  string                     `json:"explanation,omitempty"`
+	Visual       string                     `json:"visual,omitempty"`
+	LocalCheck   bool                       `json:"localCheck,omitempty"`
+	AllowOverlap bool                       `json:"allowOverlap,omitempty"`
+	Reveal       bool                       `json:"reveal,omitempty"`
+	NoTitle      bool                       `json:"noTitle,omitempty"`
+	NoText       bool                       `json:"noText,omitempty"`
+	NoArt        bool                       `json:"noArt,omitempty"`
+	Extras       []slideExtra               `json:"extras,omitempty"`
+	Layout       map[string]blockBox        `json:"layout,omitempty"`
 }
 
 func (p slide) hasQuestion() bool {

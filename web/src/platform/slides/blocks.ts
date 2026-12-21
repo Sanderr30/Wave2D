@@ -124,6 +124,7 @@ export function removeBlock(slide: Slide, key: string): Partial<Slide> {
         layout: Object.keys(layout).length ? layout : undefined,
         kind: slide.kind === "question" ? "text" : slide.kind,
         question: undefined,
+        localCheck: undefined,
         options: undefined,
         correct: undefined,
         explanation: undefined,

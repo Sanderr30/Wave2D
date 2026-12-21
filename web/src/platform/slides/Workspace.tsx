@@ -18,6 +18,8 @@ export function Workspace({
   total,
   select,
   free,
+  allowOverlap,
+  toggleOverlap,
   reset,
 }: {
   stage: RefObject<HTMLDivElement | null>;
@@ -27,6 +29,8 @@ export function Workspace({
   total: number;
   select: (index: number) => void;
   free: boolean;
+  allowOverlap: boolean;
+  toggleOverlap: () => void;
   reset: () => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
@@ -277,6 +281,16 @@ export function Workspace({
         </ScaledSheet>
       </div>
       <div className="workspace-zoom" role="group" aria-label="Масштаб">
+        <button
+          className="studio-btn overlap-toggle"
+          aria-pressed={allowOverlap}
+          aria-label="Разрешить наложение блоков"
+          title="Разрешить наложение блоков на этом слайде"
+          onClick={toggleOverlap}
+        >
+          <Icon name="overlap" />
+          <span>Наложение</span>
+        </button>
         {free && (
           <button
             className="studio-btn"

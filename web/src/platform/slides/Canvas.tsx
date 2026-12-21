@@ -325,6 +325,11 @@ function QuestionEditor({
           <span>Верный ответ — {String.fromCharCode(65 + s.correct)}</span>
         )}
       </div>
+      {s.localCheck && (
+        <p className="slide-feedback">
+          Самопроверка без комнаты. После публикации вопрос и разбор доступны по ссылке.
+        </p>
+      )}
       <Write
         value={s.explanation ?? ""}
         label="Разбор ответа"

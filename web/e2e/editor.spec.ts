@@ -229,3 +229,49 @@ test("cover waves keep their proportions when the slide grows and on a narrow sc
   await page.setViewportSize({ width: 375, height: 740 });
   await expect.poll(measure).toBeCloseTo(900 / 280, 1);
 });
+
+test("local questions check answers in the slide and can switch back to QR", async ({ page }) => {
+  await create(page);
+  await button(page, "Вопрос без QR").click();
+  await fillQuestion(page);
+  await field(page, "Разбор ответа").fill("Период пропорционален корню из массы.");
+  await page.reload();
+  await expect(button(page, "Вопрос без QR")).toHaveAttribute("aria-pressed", "true");
+  const calls: string[] = [];
+  page.on("request", r => {
+    if (/\/(rooms|check|attempt)(\/|$)/.test(r.url())) calls.push(r.url());
+  });
+  await button(page, "Показ").click();
+  await expect(button(page, "Показать QR")).toHaveCount(0);
+  const check = button(page, "Проверить ответ");
+  await expect(check).toBeDisabled();
+  await page.getByRole("radio").last().check();
+  await check.click();
+  await expect(paper(page)).toContainText("Неверно.");
+  await expect(paper(page)).toContainText("Период пропорционален");
+  await button(page, "Ещё раз").click();
+  await expect(page.locator("input:checked")).toHaveCount(0);
+  await page.getByRole("radio").first().check();
+  await check.click();
+  await expect(paper(page)).toContainText("Верно.");
+  await expect(button(page, "К итогам")).toHaveCount(0);
+  await button(page, "В редактор").click();
+  await button(page, "Вопрос с QR").click();
+  await expect(field(page, "Вариант 2")).toHaveValue("В четыре");
+  await button(page, "Показ").click();
+  await expect(button(page, "Показать QR")).toBeVisible();
+  await expect(check).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
+test("a local question can be removed from a standalone slide", async ({ page }) => {
+  await create(page);
+  await addSlide(page, "Вопрос без QR");
+  await expect(button(page, "Вопрос без QR")).toHaveAttribute("aria-pressed", "true");
+  await fillQuestion(page);
+  await button(page, "Удалить блок · Варианты ответа").click();
+  await page.reload();
+  await expect(slides(page)).toHaveCount(2);
+  await expect(button(page, "Вопрос без QR")).toHaveAttribute("aria-pressed", "false");
+  await expect(field(page, "Заголовок слайда")).toHaveValue("Во сколько раз изменится период?");
+});

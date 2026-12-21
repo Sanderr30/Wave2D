@@ -96,7 +96,7 @@ test("edit visually, validate, present, reload and reopen a downloaded copy with
   await btn(page, "Слайд").click();
   await expect(
     page.getByRole("dialog").locator(".template-picker button"),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Текст и формула" })
@@ -381,6 +381,8 @@ test("important editor controls and the canvas fit small projectors, laptops and
         "Сохранить",
         "Показ",
         "Вопрос с QR",
+        "Вопрос без QR",
+        "Разрешить наложение блоков",
         "Опыт",
         "Слайд",
         "Меню слайда 3",

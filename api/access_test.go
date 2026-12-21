@@ -292,3 +292,33 @@ func TestCoursePublicationWaitsForVisibleCourse(t *testing.T) {
 		verify(step.visible)
 	}
 }
+
+func TestLocalChecksStayOnSlidesAndOutOfRooms(t *testing.T) {
+	s := lectureStore(t, t.TempDir())
+	d := strings.Replace(lessonDeck, `"id":"mass"`, `"id":"mass","localCheck":true,"allowOverlap":true`, 1)
+	d = strings.Replace(d, `"title":"Груз"`, `"title":"Груз","question":"На месте","localCheck":true,"options":["Да","Нет"],"correct":1`, 1)
+	expectStatus(t, lectureCall(s, "PUT", "editor/lec", lectureEdit(0, "publish", d), testAdmin), 200)
+	for _, path := range []string{"public/lec", "present/lec"} {
+		v := lectureCall(s, "GET", path, "", "teacher")
+		expectStatus(t, v, 200)
+		body := v.Body.String()
+		if strings.Count(body, `"localCheck":true`) != 2 || strings.Count(body, `"correct":`) != 2 ||
+			!strings.Contains(body, "Корень из массы") || !strings.Contains(body, `"allowOverlap":true`) ||
+			strings.Contains(body, "Обратная зависимость") || strings.Contains(body, "Жёсткость") != (path == "present/lec") {
+			t.Fatal(body)
+		}
+	}
+	launch := `{"revision":1,"slideId":"mass","requestId":"publish-test-room-request-1"}`
+	expectStatus(t, lectureCall(s, "POST", "present/lec/rooms", launch, "teacher"), 400)
+	room := lectureCall(s, "POST", "present/lec/rooms", strings.Replace(launch, "mass", "spring", 1), "teacher")
+	expectStatus(t, room, 200)
+	if strings.Contains(room.Body.String(), "Масса") || strings.Contains(room.Body.String(), "На месте") {
+		t.Fatal("local exercise in poll")
+	}
+	for _, bad := range []string{
+		strings.Replace(d, `"slides"`, `"kind":"test","slides"`, 1),
+		strings.Replace(lessonDeck, `"kind":"cover"`, `"kind":"cover","localCheck":true`, 1),
+	} {
+		expectStatus(t, lectureCall(s, "PUT", "editor/bad", lectureEdit(0, "publish", bad), testAdmin), 400)
+	}
+}

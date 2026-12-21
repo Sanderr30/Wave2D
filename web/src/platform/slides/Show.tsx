@@ -15,7 +15,7 @@ import { Classroom } from "../Classroom";
 import { saveRoomToken, pendingRoom } from "../classroomClient";
 import { Screen } from "./Fit";
 import { Canvas } from "./Canvas";
-import { type Deck, type Slide, validId, hasQuestion, questionPrompt } from "./deck";
+import { type Deck, type Slide, validId, hasQuestion, isPoll, questionPrompt } from "./deck";
 
 import { Icon, Modal } from "./Visuals";
 
@@ -369,7 +369,7 @@ export function Show({
         </button>
         <strong>{deck.title}</strong>
         {navigation?.header}
-        {launch && !reviewing && !room && hasQuestion(s) && !poll && (
+        {launch && !reviewing && !room && isPoll(s) && !poll && (
           <PollButtons
             open={(mode) => {
               setError("");
@@ -478,7 +478,7 @@ export function Show({
             slide={s}
             audienceScope={source ? roomKey(source) : undefined}
           >
-            {hasQuestion(s) && !launch && deck.kind === "test" ? (
+            {s.localCheck || (hasQuestion(s) && !launch && deck.kind === "test") ? (
               <Question
                 slide={s}
                 attempt={attempt}
@@ -531,7 +531,7 @@ export function Show({
                 ? "К пропущенному вопросу"
                 : "Завершить тест"}
             </button>
-          ) : atEnd && attempt.finished ? (
+          ) : atEnd && deck.kind === "test" && attempt.finished ? (
             <button className="studio-btn" onClick={() => attempt.review(true)}>
               К итогам
             </button>
@@ -571,7 +571,7 @@ export function Show({
             <Classroom
               key={room}
               code={room}
-              preferredQuestion={hasQuestion(s) ? s.id : undefined}
+              preferredQuestion={isPoll(s) ? s.id : undefined}
               lecture
               onReturn={() => toggle(false)}
               onQuestion={(id, open) => {
@@ -586,7 +586,7 @@ export function Show({
                 }
               }}
               onRestart={
-                hasQuestion(s)
+                isPoll(s)
                   ? () => {
                       try {
                         sessionStorage.removeItem(storage.current);
@@ -616,7 +616,7 @@ export function Show({
                 autoStart.current = false;
                 setRoom("");
                 setVoting(undefined);
-                if (!hasQuestion(s)) toggle(false);
+                if (!isPoll(s)) toggle(false);
               }}
             />
           ) : (

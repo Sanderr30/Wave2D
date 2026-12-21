@@ -69,6 +69,18 @@
   color: var(--accent-light);
   background: var(--tint);
 }
+@media (max-width: 500px) {
+  .workspace-zoom .overlap-toggle span {
+    display: none;
+  }
+}
+.studio-mode .studio-insert {
+  flex-wrap: wrap;
+}
+.studio-mode .studio-insert .studio-btn[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--accent-light);
+}
 .workspace .pan-ready,
 .workspace .pan-ready * {
   cursor: grab !important;
@@ -529,9 +541,7 @@
     padding: 4px 7px;
   }
   .studio-mode .studio-insert {
-    gap: 1px;
-    flex-wrap: wrap;
-    justify-content: flex-start;
+    display: contents;
   }
   .studio-mode .studio-tools .studio-btn {
     padding: 4px 6px;

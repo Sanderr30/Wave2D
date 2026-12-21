@@ -323,6 +323,7 @@ export function Question({
 }) {
   const result = a.results[s.id],
     selected = a.choices[s.id];
+  const immediate = s.localCheck || a.feedback === "each";
   const last = s.id === a.questions.at(-1)?.id;
   const unchecked = a.questions.find((q) => !a.results[q.id]);
   return (
@@ -373,22 +374,22 @@ export function Question({
           )}
           <InlineMath text={result.explanation} />
           <div className="attempt-actions">
-            {a.feedback === "each" && !a.remote && (
+            {immediate && !a.remote && (
               <button className="studio-link" onClick={() => a.retry(s)}>
                 Ещё раз
               </button>
             )}
-            {a.feedback === "each" && !a.finished && (
+            {!s.localCheck && a.feedback === "each" && !a.finished && (
               <span role="status">
                 Проверено {a.graded} из {a.total}
               </span>
             )}
-            {a.feedback === "each" && last && unchecked && (
+            {!s.localCheck && a.feedback === "each" && last && unchecked && (
               <button className="studio-btn" onClick={() => go(unchecked)}>
                 К пропущенному вопросу
               </button>
             )}
-            {a.finished && (
+            {!s.localCheck && a.finished && (
               <button className="studio-btn" onClick={() => a.review(true)}>
                 Итоги
               </button>
@@ -397,7 +398,7 @@ export function Question({
         </div>
       ) : (
         <div className="attempt-actions">
-          {a.feedback === "each" ? (
+          {immediate ? (
             <button
               className="studio-btn primary"
               disabled={!Number.isInteger(selected) || a.busy}

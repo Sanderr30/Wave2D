@@ -774,3 +774,37 @@ test("tools stay on the slide and narrow questions reflow on phones without rewr
   await expect.poll(widths).toEqual(saved);
   await checkToolbar();
 });
+
+test("overlap is opt-in per slide and persists in projection", async ({ page }) => {
+  await page.goto("/#author");
+  const toggle = btn(page, "Разрешить наложение блоков");
+  const title = page.locator("[data-block=title]");
+  const text = page.locator("[data-block=text]");
+  const overlap = async () => {
+    const a = (await title.boundingBox())!;
+    const b = (await text.boundingBox())!;
+    return Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  };
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await field(page, "Заголовок слайда").click();
+  const dy = (await text.boundingBox())!.y - (await title.boundingBox())!.y;
+  await drag(page, btn(page, "Переместить · Заголовок слайда"), 0, dy);
+  await expect.poll(overlap).toBeGreaterThan(5);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(overlap).toBeGreaterThan(5);
+  await btn(page, "Показ").click();
+  await expect.poll(overlap).toBeGreaterThan(5);
+  await btn(page, "В редактор").click();
+  await toggle.click();
+  await expect.poll(overlap).toBeLessThanOrEqual(0);
+  await btn(page, "Отменить").click();
+  await expect.poll(overlap).toBeGreaterThan(5);
+  await page.locator(".slide-mini").nth(1).click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await page.locator(".slide-mini").first().click();
+  await btn(page, "Авторасстановка").click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(overlap).toBeLessThanOrEqual(0);
+});

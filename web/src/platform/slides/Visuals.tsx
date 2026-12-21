@@ -16,6 +16,7 @@ const paths = {
   more: "M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0m7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0m7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0",
   minus: "M5 12h14",
   fit: "M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M8 9h8v6H8z",
+  overlap: "M3 3h12v12H3zM9 9h12v12H9z",
   drag: "M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3",
   resize: "M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5",
   qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3v4M21 14v3m-3 4h3",

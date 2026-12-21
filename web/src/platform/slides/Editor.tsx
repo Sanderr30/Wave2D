@@ -15,6 +15,7 @@ import {
   type Picture,
   type Extra,
   hasQuestion,
+  isPoll,
   imageIDs,
   type DeckIssue,
   type Draft,
@@ -212,7 +213,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                   part === "correct"
                     ? 'input[type="radio"]'
                     : part === "explanation"
-                      ? ".slide-feedback"
+                      ? "textarea.slide-feedback"
                       : 'textarea,input,.slide-description[role="button"],.equation-preview,.image-edit',
                 );
       if (!el) return;
@@ -298,7 +299,9 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
         tell("В материале уже 60 слайдов.");
         return;
       }
-      insert({ ...clipboard.slide, id: uniqueId() });
+      const copy = { ...clipboard.slide, id: uniqueId() };
+      if (deck.kind === "test") delete copy.localCheck;
+      insert(copy);
       return;
     }
     const block = clipboard.block;
@@ -375,16 +378,20 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     d.change({ ...deck, slides: list }, index + 1);
     close();
   }
-  function add(kind: Slide["kind"]) {
+  function add(kind: Slide["kind"] | "local") {
     if (kind === "experiment") open("gallery");
+    else if (kind === "local") insert({ ...blankSlide("question"), localCheck: true });
     else insert(blankSlide(kind));
   }
-  function addQuestion() {
+  function addQuestion(local = false) {
     if (deck.kind === "test") {
       add("question");
       return;
     }
-    if (!hasQuestion(slide)) changeSlide({ question: "", options: ["", ""] });
+    if (!hasQuestion(slide))
+      changeSlide({ question: "", options: ["", ""], localCheck: local || undefined });
+    else if (!!slide.localCheck !== local)
+      changeSlide({ localCheck: local || undefined });
     focusBlock(slide.kind === "question" ? "title" : "question");
   }
   function addExperiment(id: string) {
@@ -514,7 +521,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     const storageKey = roomKey(draft);
     // A retry after an autosave must use the same route and immutable
     // question set as the first attempt, even if the draft got a revision.
-    const questions = deck.slides.filter(hasQuestion);
+    const questions = deck.slides.filter(isPoll);
     await syncImages({ ...deck, slides: questions });
     const result = await slidesAPI<Created>("rooms", {
       ...options,
@@ -930,11 +937,23 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
                 className="studio-btn"
                 ref={newQuestion}
                 disabled={deck.kind === "test" && full}
-                onClick={addQuestion}
+                aria-pressed={deck.kind === "test" ? undefined : isPoll(slide)}
+                onClick={() => addQuestion()}
               >
                 <Icon name={deck.kind === "test" ? "plus" : "qr"} />
                 {deck.kind === "test" ? "Вопрос" : "Вопрос с QR"}
               </button>
+              {deck.kind !== "test" && (
+                <button
+                  className="studio-btn"
+                  aria-pressed={!!slide.localCheck}
+                  title="Проверка прямо на слайде. По ссылке студент получает вопрос и разбор."
+                  onClick={() => addQuestion(true)}
+                >
+                  <Icon name="question" />
+                  Вопрос без QR
+                </button>
+              )}
               {clipboard && "block" in clipboard && (
                 <button
                   className="studio-btn"
@@ -1001,7 +1020,9 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
             total={deck.slides.length}
             select={d.select}
             free={!!slide.layout}
-            reset={() => changeSlide({ layout: undefined })}
+            allowOverlap={!!slide.allowOverlap}
+            toggleOverlap={() => changeSlide({ allowOverlap: !slide.allowOverlap || undefined })}
+            reset={() => changeSlide({ layout: undefined, allowOverlap: undefined })}
           >
             <Canvas
               key={slide.id}

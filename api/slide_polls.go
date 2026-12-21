@@ -41,7 +41,7 @@ func (s *slideStore) startLocalPoll(w http.ResponseWriter, r *http.Request) (any
 		return nil, err
 	}
 	for _, page := range in.Slides {
-		if !page.hasQuestion() {
+		if !page.hasQuestion() || page.LocalCheck {
 			return nil, apiError{400, "Для голосования нужны только вопросы."}
 		}
 	}
@@ -94,7 +94,7 @@ func (s *slideStore) openPoll(r *http.Request, in pollRequest, id string, revisi
 	digest := sha256.Sum256(raw)
 	p := &slidePoll{id: id, title: d.Title, revision: revision, digest: hex.EncodeToString(digest[:]), questions: map[string]question{}, unused: map[string]bool{}}
 	for _, page := range d.Slides {
-		if !page.hasQuestion() {
+		if !page.hasQuestion() || page.LocalCheck {
 			continue
 		}
 		prompt := page.questionPrompt()

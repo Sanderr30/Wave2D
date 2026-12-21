@@ -13,10 +13,10 @@ func studentView(v deckVersion) deckVersion {
 	pages := []slide{}
 	if v.Deck.Kind != "test" {
 		for _, p := range v.Deck.Slides {
-			if p.Kind == "question" || strings.Contains(p.Visual, "/audience/") {
+			if (p.Kind == "question" && !p.LocalCheck) || strings.Contains(p.Visual, "/audience/") {
 				continue
 			}
-			if p.Question != nil {
+			if p.Question != nil && !p.LocalCheck {
 				p.Question, p.Options, p.Correct, p.Explanation = nil, nil, nil, ""
 				p.Layout = maps.Clone(p.Layout)
 				delete(p.Layout, "question")
@@ -76,6 +76,10 @@ func (s *slideStore) presenter(w http.ResponseWriter, r *http.Request, parts []s
 	}
 	v.Mutation, v.Digest = "", ""
 	for i := range v.Deck.Slides {
+		// Local exercises are self-contained, including their feedback.
+		if v.Deck.Slides[i].LocalCheck {
+			continue
+		}
 		v.Deck.Slides[i].Correct = nil
 		v.Deck.Slides[i].Explanation = ""
 	}

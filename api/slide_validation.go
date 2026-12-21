@@ -41,6 +41,9 @@ func (s *slideStore) validate(d deck, complete bool) error {
 		if p.Kind == "question" && p.Question != nil {
 			return bad("На слайде может быть один вопрос.")
 		}
+		if p.LocalCheck && (!p.hasQuestion() || d.Kind == "test") {
+			return bad("Локальная проверка доступна только для вопроса в лекции.")
+		}
 		if !p.hasQuestion() && (len(p.Options) > 0 || p.Correct != nil || p.Explanation != "") {
 			return bad("Варианты ответа допустимы только в вопросе.")
 		}

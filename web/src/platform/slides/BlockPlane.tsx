@@ -121,7 +121,7 @@ export function BlockPlane({
         const id = el.dataset.block!;
         return { id, ...layout![id], height: el.offsetHeight / scale };
       });
-      const resolved = arrange(boxes, 6);
+      const resolved = slide.allowOverlap ? boxes : arrange(boxes, 6);
       let bottom = 0;
       for (const b of resolved) {
         const el = placed.find((e) => e.dataset.block === b.id)!;
@@ -134,7 +134,7 @@ export function BlockPlane({
     placed.forEach((el) => observer.observe(el));
     measure();
     return () => observer.disconnect();
-  }, [layout, blocks, manual]);
+  }, [layout, blocks, manual, slide.allowOverlap]);
   // Tool buttons stay at screen size while the slide scales. Clamp them to
   // both the paper and the visible portion of a zoomed or scrolled canvas.
   useLayoutEffect(() => {

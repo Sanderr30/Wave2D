@@ -45,6 +45,8 @@ export type Slide = {
   noArt?: boolean;
   visual?: string;
   reveal?: boolean;
+  localCheck?: boolean;
+  allowOverlap?: boolean;
   extras?: Extra[];
   layout?: Layout;
   id: string;
@@ -61,6 +63,9 @@ export type Slide = {
 };
 export function questionPrompt(slide: Slide) {
   return slide.kind === "question" ? slide.title : slide.question;
+}
+export function isPoll(slide: Slide) {
+  return hasQuestion(slide) && !slide.localCheck;
 }
 export function hasQuestion(slide: Slide) {
   return questionPrompt(slide) !== undefined;
@@ -260,7 +265,9 @@ export function readDeck(input: unknown): Deck {
       p.parameters = modelParameters(raw.experiment ?? "", raw.parameters);
       p.experiment = raw.experiment;
     }
-    for (const key of ["noTitle", "noText", "noArt", "reveal"] as const) {
+    for (const key of [
+      "noTitle", "noText", "noArt", "reveal", "allowOverlap", "localCheck",
+    ] as const) {
       if (raw[key] !== undefined && typeof raw[key] !== "boolean") throw error;
       if (raw[key]) p[key] = true;
     }
@@ -269,6 +276,7 @@ export function readDeck(input: unknown): Deck {
       p.visual = raw.visual;
     }
     if (
+      (p.localCheck && (!hasQuestion(p) || data.kind === "test")) ||
       (p.noTitle && (p.title || p.kind === "question")) ||
       (p.noText && p.text) ||
       (p.noArt && p.kind !== "cover") ||

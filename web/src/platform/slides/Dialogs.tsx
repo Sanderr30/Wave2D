@@ -114,7 +114,7 @@ export function Templates({
   select,
   test,
   close,
-}: Close & { test?: boolean; select: (kind: Slide["kind"]) => void }) {
+}: Close & { test?: boolean; select: (kind: Slide["kind"] | "local") => void }) {
   return (
     <Modal title="Новый слайд" close={close}>
       <div className="template-picker">
@@ -130,6 +130,12 @@ export function Templates({
             </span>
           </button>
         ))}
+        {!test && (
+          <button onClick={() => select("local")}>
+            <Thumb slide={blankSlide("question")} />
+            <span>Вопрос без QR</span>
+          </button>
+        )}
       </div>
     </Modal>
   );

@@ -763,3 +763,38 @@ test("a slide with two authored experiments keeps both after publication", async
     await reader.close();
   }
 });
+
+test("published local checks work for both the presenter and a student without a room", async ({
+  page: host,
+  browser,
+}) => {
+  await create(host, unique());
+  await btn(host, "Вопрос без QR").click();
+  await host.getByLabel("Текст вопроса", { exact: true }).fill("Какая единица частоты?");
+  await host.getByLabel("Вариант 1").fill("Герц");
+  await host.getByLabel("Вариант 2").fill("Метр");
+  await host.getByRole("radio", { name: "Верный ответ 1" }).check();
+  await host.getByLabel("Разбор ответа").fill("Один герц означает одно колебание в секунду.");
+  await btn(host, "Опубликовать").click();
+  await host.getByRole("dialog").getByRole("button", { name: "Опубликовать" }).click();
+  const url = await host.locator("dialog a.publication-url").getAttribute("href");
+  const student = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  try {
+    await student.goto(url!);
+    await btn(host, "Открыть показ").click();
+    for (const p of [student, host]) {
+      await expect(btn(p, "Проверить ответ")).toBeDisabled();
+      await expect(btn(p, "Показать QR")).toHaveCount(0);
+      await expect(p.locator(".slide-result")).toHaveCount(0);
+      await p.context().setOffline(true);
+      await p.getByRole("radio").first().check();
+      await btn(p, "Проверить ответ").click();
+      await expect(p.locator(".slide-result")).toContainText("Верно.");
+      await expect(p.locator(".slide-result")).toContainText("одно колебание");
+      await btn(p, "Ещё раз").click();
+      await expect(p.locator(".slide-result")).toHaveCount(0);
+    }
+  } finally {
+    await student.close();
+  }
+});
