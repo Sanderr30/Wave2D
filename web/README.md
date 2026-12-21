@@ -12,10 +12,10 @@ npm --prefix web run prebuild
 npm --prefix web run dev
 ```
 
-Во втором запустите Go API с отдельным хранилищем для разработки.
+Во втором запустите Go API с отдельным хранилищем для разработки вне папки сайта. Если раньше вы использовали `web/.wave2d`, скопируйте данные в новый пустой каталог при остановленном сервере.
 
 ```sh
-WAVE2D_MOCK_ITMO=1 WAVE2D_SLIDES_DIR="$PWD/web/.wave2d" \
+WAVE2D_MOCK_ITMO=1 WAVE2D_SLIDES_DIR="$HOME/.wave2d/development" \
   CLASSROOM_CATALOG="$PWD/web/private/classroom-catalog.json" go -C api run .
 ```
 
