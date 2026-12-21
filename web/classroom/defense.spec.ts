@@ -222,3 +222,55 @@ for (const mode of ["draft", "published"] as const) {
     }
   });
 }
+
+test("the presenter has one keyboard-controlled seat in an open demonstration round", async ({
+  page: host,
+  browser,
+}) => {
+  await host.goto("./#author");
+  await button(host, "Войти как администратор").click();
+  await button(host, "Аккаунт").click();
+  await host.getByRole("switch", { name: "Демо для аудитории" }).check();
+  await host.keyboard.press("Escape");
+  await button(host, "Материалы").click();
+  await host.locator('.studio-dialog input[type="file"]').setInputFiles(file);
+  await host.locator(".slide-mini").nth(2).click();
+  await button(host, "Показ").click();
+  await button(host, "Показать QR").click();
+  const address = await scan(host);
+  const counts = host.locator(".vote-count");
+  const answers: number[] = [];
+  host.on("request", r => {
+    if (r.url().endsWith("/answer")) answers.push(r.postDataJSON().choice);
+  });
+  const phone = await browser.newPage();
+  try {
+    await phone.goto(address);
+    await button(phone, "Войти как студент").click();
+    await phone.getByRole("radio").first().check();
+    await button(phone, "Отправить ответ").click();
+    await expect(counts).toHaveText(["1", "0", "0", "0"]);
+    await host.keyboard.press("6");
+    await host.keyboard.press("2");
+    await expect(counts).toHaveText(["1", "1", "0", "0"]);
+    await host.reload();
+    await expect(counts).toHaveText(["1", "1", "0", "0"]);
+    await host.keyboard.press("3");
+    await expect(counts).toHaveText(["1", "0", "1", "0"]);
+    await expect(host.getByText("Участников: 2 · Ответов: 2")).toBeVisible();
+    await button(host, reveal).click();
+    await expect(button(host, "Скачать результаты")).toBeVisible();
+    await host.keyboard.press("1");
+    const [download] = await Promise.all([
+      host.waitForEvent("download"),
+      button(host, "Скачать результаты").click(),
+    ]);
+    const csv = (await readFile(await download.path(), "utf8")).trim().split("\r\n");
+    expect(csv).toHaveLength(3);
+    expect(csv[1]).toMatch(/"900001";.*"A";.*"Демо"$/);
+    expect(csv[2]).toMatch(/"900002";.*"C";.*"Демо"$/);
+    expect(answers).toEqual([1, 2]);
+  } finally {
+    await phone.close();
+  }
+});

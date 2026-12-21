@@ -529,15 +529,21 @@ function Round({
       body: { clientId: clientId.current, ticket: ticket.trim() },
     });
     if (signal.aborted) return;
-    onJoin(result.participantToken);
-    onChange(result.room);
+    // A presenter answering in a demo keeps the teacher session on screen.
+    if (!teacher) {
+      onJoin(result.participantToken);
+      onChange(result.room);
+    }
     return result;
   };
 
-  const submit = () =>
+  const presenterVote =
+    teacher && room.demoLogin && !room.identified && !room.ticketRequired;
+  const submit = (answer: number) =>
     perform(async (signal) => {
+      if (teacher && !presenterVote) return;
       let seat = token;
-      if (observer) {
+      if (observer || presenterVote) {
         const joined = await join(signal);
         if (
           !joined ||
@@ -551,12 +557,37 @@ function Round({
         lecture,
         token: seat,
         signal,
-        body: { round: room.round, choice },
+        body: { round: room.round, choice: answer },
       });
       if (signal.aborted) return;
+      if (presenterVote) {
+        // Only the teacher view includes the distribution during a round.
+        const view = await roomRequest<Room>(`/rooms/${code}`, { lecture, token, signal });
+        if (!signal.aborted) onChange(view);
+        return;
+      }
       setDraft(null);
       onChange(next);
     });
+
+  useEffect(() => {
+    if (!presenterVote || !open || !online || busy) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented || event.repeat || event.isComposing ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        !/^[1-6]$/.test(event.key) ||
+        (event.target instanceof Element &&
+          event.target.closest("input,textarea,select,[contenteditable=true]"))
+      ) return;
+      const index = Number(event.key) - 1;
+      if (index >= room.question.options.length) return;
+      event.preventDefault();
+      void submit(index);
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  });
 
   const command = (action: "reveal" | "next") =>
     perform(async (signal) => {
@@ -740,7 +771,7 @@ function Round({
                 void perform(async (signal) => {
                   await join(signal);
                 });
-              else if (editing) void submit();
+              else if (editing && draft !== null) void submit(draft);
             }}
           >
             {observer && room.ticketRequired && (

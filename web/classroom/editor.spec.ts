@@ -726,6 +726,8 @@ test("an open QR room uses the inline prompt and tallies a vote", async ({ page,
   await btn(page, "Показать QR").click();
   const invite = page.getByRole("link", { name: "Ссылка для участников" });
   await expect(invite).toBeVisible();
+  // Regular QR rooms must ignore presentation shortcuts.
+  await page.keyboard.press("2");
   const phone = await browser.newPage({ viewport: { width: 375, height: 740 } });
   try {
     await phone.goto((await invite.getAttribute("href"))!);
