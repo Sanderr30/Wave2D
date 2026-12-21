@@ -104,6 +104,12 @@ export function Platform({ hash }: { hash: string }) {
   const title = pageTitles.get(active) ?? "Курс физики";
   const section =
     active === "lecture" ? new URLSearchParams(query).get("section") : null;
+  // Keep participants on the exact origin in their QR, even on the same
+  // laptop. Only an explicit editor route should go to the local workspace.
+  const presenterLink =
+    access?.localPresenter && mockLoginEnabled() && active !== "classroom"
+      ? "http://127.0.0.1:" + (location.port || "80") + "/#author"
+      : undefined;
   const canEdit = !!session.user && access?.role === "admin";
   const canPresent = canEdit || (!!session.user && access?.role === "teacher");
   // Recheck on entering a lecture or a test, not on every slide change.
@@ -160,6 +166,16 @@ export function Platform({ hash }: { hash: string }) {
         clearOldAccess();
         const grants = await serverAccess().catch(() => undefined);
         if (!alive) return;
+        if (
+          grants?.localPresenter &&
+          mockLoginEnabled() &&
+          /^#(author|manage|teacher)(\?|$)/.test(location.hash)
+        ) {
+          const local = new URL(location.href);
+          local.hostname = "127.0.0.1";
+          location.replace(local);
+          return;
+        }
         setAccess(grants);
         if (remote) {
           const profile = await remote.session();
@@ -343,6 +359,7 @@ export function Platform({ hash }: { hash: string }) {
         canEdit,
         canPresent,
         publicURL: access?.publicURL,
+        presenterLink,
         isu: access?.isu,
         serverEnabled: !!access?.enabled,
         accessUnavailable: !access && mockLoginEnabled(),
@@ -406,6 +423,20 @@ export function Platform({ hash }: { hash: string }) {
                 ? "Редактор доступен администратору"
                 : "Не удалось проверить доступ"}
             </h1>
+            {presenterLink && (
+              <a className="studio-btn primary" href={presenterLink}>
+                Вход для ведущего
+              </a>
+            )}
+            {mockEnabled && (
+              <button
+                type="button"
+                className="studio-btn primary"
+                onClick={() => switchProfile("admin")}
+              >
+                Войти как администратор
+              </button>
+            )}
             {!access && (
               <button className="studio-btn" onClick={() => location.reload()}>
                 Повторить

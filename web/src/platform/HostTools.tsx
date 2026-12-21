@@ -21,6 +21,7 @@ export const AccountContext = createContext<{
   isu?: string;
   canPresent?: boolean;
   publicURL?: string;
+  presenterLink?: string;
   serverEnabled?: boolean;
   legacyArchive?: boolean;
   lessonId?: number;
@@ -34,8 +35,15 @@ function safePath(url?: string) {
   }
 }
 export function AccountButton({ locked = false }: { locked?: boolean }) {
-  const { session, lessonId, onSwitch, canPresent, isu, accessUnavailable } =
-    useContext(AccountContext);
+  const {
+    session,
+    lessonId,
+    onSwitch,
+    canPresent,
+    isu,
+    accessUnavailable,
+    presenterLink,
+  } = useContext(AccountContext);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const config = hostConfig(),
@@ -170,6 +178,9 @@ export function AccountButton({ locked = false }: { locked?: boolean }) {
             </button>
           )}
         </>
+      )}
+      {presenterLink && !locked && (
+        <a href={presenterLink}>Вход для ведущего</a>
       )}
       {!onSwitch && !locked && !user && login && <a href={login}>Войти</a>}
       {!onSwitch && !locked && user && logout && (

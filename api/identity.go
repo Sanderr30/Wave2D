@@ -150,5 +150,13 @@ func (s *classroom) accessStatus(r *http.Request, enabled bool) map[string]any {
 	id := s.identityFor(r)
 	mock := s.localDemo(r)
 
-	return map[string]any{"enabled": enabled, "publicURL": s.publicURL, "legacyArchive": id.admin && os.Getenv("WAVE2D_LEGACY_LESSONS") != "", "mock": mock, "role": id.role(), "isu": id.isu}
+	status := map[string]any{
+		"enabled": enabled, "publicURL": s.publicURL,
+		"legacyArchive": id.admin && os.Getenv("WAVE2D_LEGACY_LESSONS") != "",
+		"mock":          mock, "role": id.role(), "isu": id.isu,
+	}
+	if !mock && s.presenterHint(r) {
+		status["localPresenter"] = true
+	}
+	return status
 }

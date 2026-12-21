@@ -154,6 +154,8 @@ func main() {
 		provider = aiProvider{}
 	}
 	mux.Handle("/api/study/", newStudy(data, handler.peer, provider))
+	host := env("HOST", "127.0.0.1")
+	demo := handler.standaloneDemo(webDir, host)
 	if webDir != "" {
 		root, err := os.OpenRoot(webDir)
 		if err != nil {
@@ -163,10 +165,19 @@ func main() {
 		mux.Handle("/", publicFiles(root))
 	}
 	server := &http.Server{
-		Addr:    net.JoinHostPort(env("HOST", "127.0.0.1"), env("PORT", "4318")),
+		Addr:    net.JoinHostPort(host, env("PORT", "4318")),
 		Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 24 * time.Second,
 		WriteTimeout: 35 * time.Second, IdleTimeout: apiIdleTimeout, MaxHeaderBytes: 16 << 10,
 	}
-	log.Printf("Wave2D API listening on %s", server.Addr)
-	log.Fatal(server.ListenAndServe())
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("Wave2D API listening on %s", listener.Addr())
+	if demo {
+		_, port, _ := net.SplitHostPort(listener.Addr().String())
+		handler.directLAN = host == "0.0.0.0"
+		handler.announceDemo(host, port)
+	}
+	log.Fatal(server.Serve(listener))
 }

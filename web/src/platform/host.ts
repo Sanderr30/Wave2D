@@ -235,6 +235,7 @@ export type AccessStatus = {
   legacyArchive?: boolean;
   isu?: string;
   publicURL?: string;
+  localPresenter?: boolean;
 };
 export async function serverAccess(): Promise<AccessStatus> {
   const response = await fetch("./api/slides/status", {

@@ -89,6 +89,7 @@ type settings struct {
 	publicURL      string
 	admins         map[string]bool
 	mockITMO       bool
+	directLAN      bool
 	origins        map[string]bool
 	trustedProxies []netip.Prefix
 	now            func() time.Time
