@@ -9,6 +9,7 @@ import { copyText } from "./CopyLink";
 import { AssistantPanel } from "./AssistantPanel";
 import { workshopContext } from "./assistantContext";
 import {
+  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -59,6 +60,11 @@ export function WorkshopScene({
   useEffect(() => {
     setLink(undefined);
   }, [p, source, inserted]);
+  const changeParameter = (key: string, value: number) => {
+    setP((old) => ({ ...old, [key]: value }));
+    clock.setTime(0);
+    setInitial(0);
+  };
   const reading = workshopReading(id, p, clock.time, source, inserted, initial);
   const links = useExperimentLinks(presentation ? "" : id, w.lesson);
   const reset = () => {
@@ -232,33 +238,52 @@ export function WorkshopScene({
         <aside className="workshop-settings">
           {!presentation && <h3>Параметры</h3>}
           {w.controls.map((c) => (
-            <label className="parameter" key={c.key}>
-              <span>
-                {c.label}
-                <output>
-                  {p[c.key].toLocaleString("ru-RU", {
-                    maximumFractionDigits: 2,
-                  })}{" "}
-                  {c.unit}
-                </output>
-              </span>
-              <input
-                disabled={
-                  id === "polarizers" && !inserted && c.key === "middle"
-                }
-                aria-label={c.label}
-                type="range"
-                min={c.min}
-                max={c.max}
-                step={c.step}
-                value={p[c.key]}
-                onChange={(e) => {
-                  setP((old) => ({ ...old, [c.key]: Number(e.target.value) }));
-                  clock.setTime(0);
-                  setInitial(0);
-                }}
-              />
-            </label>
+            <Fragment key={c.key}>
+              <label className="parameter">
+                <span>
+                  {c.label}
+                  <output>
+                    {p[c.key].toLocaleString("ru-RU", {
+                      maximumFractionDigits: 2,
+                    })}{" "}
+                    {c.unit}
+                  </output>
+                </span>
+                <input
+                  disabled={
+                    id === "polarizers" && !inserted && c.key === "middle"
+                  }
+                  aria-label={c.label}
+                  type="range"
+                  min={c.min}
+                  max={c.max}
+                  step={c.step}
+                  value={p[c.key]}
+                  onChange={(e) =>
+                    changeParameter(c.key, e.target.valueAsNumber)
+                  }
+                />
+              </label>
+              {id === "polarizers" && c.key === "middle" && (
+                <div
+                  className="polar-angles"
+                  role="group"
+                  aria-label="Угол среднего фильтра"
+                >
+                  {[0, 30, 45, 60, 90].map((angle) => (
+                    <button
+                      type="button"
+                      key={angle}
+                      disabled={!inserted}
+                      aria-pressed={inserted && p.middle === angle}
+                      onClick={() => changeParameter("middle", angle)}
+                    >
+                      {angle}°
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Fragment>
           ))}
           <MathBlock
             value={
@@ -267,7 +292,9 @@ export function WorkshopScene({
                 : w.formula
             }
           />
-          {presentation && <p className="workshop-hint">{w.description}</p>}
+          {presentation && id !== "polarizers" && (
+            <p className="workshop-hint">{w.description}</p>
+          )}
         </aside>
       </div>
       {!presentation && (

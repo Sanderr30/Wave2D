@@ -43,6 +43,14 @@ jobs:
         working-directory: web
       - run: npm --prefix web run test:e2e
       - run: mkdir -p bin && go -C api build -o ../bin/wave2d . && node integration/provider-check.mjs
+      - name: Rehearse the defense on the standalone LAN server
+        run: |
+          HOST=0.0.0.0 PORT=18173 WAVE2D_SLIDES_DIR="$RUNNER_TEMP/defense" ./start-defense.sh &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 5 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18173/api/classroom/status
+          kill -0 "$server"
+          WAVE2D_TEST_LAN=1 WAVE2D_TEST_PORT=18173 npm --prefix web run test:classroom -- defense.spec.ts
       - run: node integration/room-recovery.mjs
       - run: git diff --exit-code -- web/public web/private/classroom-catalog.json web/src/platform/quizIndex.json
   deployment:
@@ -81,13 +89,14 @@ jobs:
           # A restart resets the creation rate limit for the next suite.
           # Active rooms survive on their own volume.
           authors='(editor|studio|feedback|access)\.spec\.ts'
+          live='(audience|defense)\.spec\.ts'
           npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep="$authors"
           docker compose restart classroom
           docker compose up -d --wait --no-build --wait-timeout 60 classroom
-          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep-invert="$authors|audience\.spec\.ts"
+          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep-invert="$authors|$live"
           docker compose restart classroom
           docker compose up -d --wait --no-build --wait-timeout 60 classroom
-          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} audience.spec.ts
+          npm --prefix web run test:classroom -- --browser=${{ matrix.browser }} --grep="$live"
       - uses: actions/setup-go@v5
         if: matrix.browser == 'chromium'
         with:

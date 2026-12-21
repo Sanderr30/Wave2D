@@ -1019,6 +1019,32 @@
 .workshop-settings .parameter {
   margin-bottom: 20px;
 }
+.workshop-settings .parameter:has(+ .polar-angles) {
+  margin-bottom: 6px;
+}
+.workshop-settings .polar-angles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.workshop-settings .polar-angles button {
+  min-height: 36px;
+  padding: 0;
+  color: var(--text);
+  font: 500 14px var(--mono);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.workshop-settings .polar-angles button:enabled:hover,
+.workshop-settings .polar-angles button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.workshop-settings .polar-angles button:disabled {
+  opacity: 0.45;
+}
 .workshop-settings .formula {
   font-size: 16px;
   background: none;

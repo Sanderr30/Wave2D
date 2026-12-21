@@ -48,6 +48,7 @@ test("polarizer removal updates equation and its shared settings restore the act
   assert.match(readings(), /0,125/);
   await click("Убрать средний фильтр");
   assert.match(readings(), /Выход0 I₀/);
+  assert.equal(document.querySelectorAll(".polar-angles :disabled").length, 5);
   assert.equal(document.querySelectorAll(".katex-error").length, 0);
   assert.ok(document.querySelector(".katex"));
   await click("Ссылка на настройки");
@@ -67,6 +68,15 @@ test("polarizer removal updates equation and its shared settings restore the act
   assert.match(readings(), /Выход0 I₀/);
   await click("Вставить средний фильтр");
   assert.match(readings(), /0,125/);
+  for (const angle of [30, 60]) {
+    await click(angle + "°");
+    assert.equal(
+      document.querySelector('.polar-angles [aria-pressed="true"]')
+        ?.textContent,
+      angle + "°",
+    );
+    assert.match(readings(), /Выход0,094 I₀/);
+  }
 });
 test("RL UI preserves current when source switches off and then lets it decay", async () => {
   await act(async () => root.render(<WorkshopScene key="rl" id="rl" />));

@@ -94,6 +94,13 @@ test("a third ideal polarizer restores one eighth of an unpolarized input", () =
   close(polarizerAt(45, 90, false).intensity, 0);
   close(polarizerAt(45, 90, true).intensity, 1 / 8);
   close(polarizerAt(0, 0, true).intensity, 0.5);
+  for (const degrees of [30, 60]) {
+    close(polarizerAt(degrees, 90, true).intensity, 3 / 32);
+  }
+  for (let a = 0; a <= 180; a += 1) {
+    const expected = Math.sin((2 * a * Math.PI) / 180) ** 2 / 8;
+    close(polarizerAt(a, 90, true).intensity, expected);
+  }
 });
 test("box superpositions remain normalized and reproduce their mean position and stationary limits", () => {
   for (const p of [0, 0.2, 0.5, 1])
