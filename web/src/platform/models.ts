@@ -768,7 +768,7 @@ export const experiments: Experiment[] = [
 ];
 export const experimentById = (id: string) =>
   experiments.find((e) => e.id === id);
-export const defaults = (e: Experiment): Parameters =>
+export const defaults = (e: Pick<Experiment, "controls">): Parameters =>
   Object.fromEntries(e.controls.map((c) => [c.key, c.initial]));
 export function readings(
   e: Experiment,
@@ -854,7 +854,7 @@ export function readings(
     ];
   return atomicReadings(e.id, p);
 }
-export function sanitizeParameters(e: Experiment, input: unknown): Parameters {
+export function sanitizeParameters(e: Pick<Experiment, "controls">, input: unknown): Parameters {
   const p = defaults(e);
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new Error("В файле нет параметров эксперимента.");

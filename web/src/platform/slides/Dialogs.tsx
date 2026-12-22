@@ -6,8 +6,8 @@ import { InlineMath } from "../MarkdownWithMath";
 import { useState, useEffect, useRef, useContext } from "react";
 import { Canvas } from "./Canvas";
 import { matchTerms } from "../course";
-import { experiments } from "../models";
-import { Curve, Icon, Modal, Thumb, templateName } from "./Visuals";
+import { slideExperiments } from "./slideExperiments";
+import { ExperimentPreview, Icon, Modal, Thumb, templateName } from "./Visuals";
 import {
   blankSlide,
   hasQuestion,
@@ -39,7 +39,7 @@ export function Library({
   const [query, search] = useState("");
   const [category, group] = useState("");
   const match = matchTerms(query);
-  const list = experiments.filter(
+  const list = slideExperiments.filter(
     (e) =>
       (!category || category === e.category) &&
       match(e.title + " " + e.description + " " + e.category),
@@ -80,7 +80,7 @@ export function Library({
         onChange={(event) => search(event.target.value)}
       />
       <div className="model-filters">
-        {["", ...new Set(experiments.map((e) => e.category))].map((c) => (
+        {["", ...new Set(slideExperiments.map((e) => e.category))].map((c) => (
           <button
             key={c}
             className="studio-btn"
@@ -99,7 +99,7 @@ export function Library({
             disabled={placement?.full && placement.slideFull}
             onClick={() => choose(e.id, separate)}
           >
-            <Curve model={e} />
+            <ExperimentPreview id={e.id} />
             <b>{e.title}</b>
             <span>{e.category}</span>
           </button>

@@ -1,3 +1,4 @@
+import { slideExperimentById } from "./slideExperiments";
 import { usePublic } from "./publicData";
 import { CreateMaterial, type MaterialKind } from "./CreateMaterial";
 import { courseHref } from "./courses";
@@ -29,7 +30,7 @@ import {
   replaceExperiment,
   validId,
 } from "./deck";
-import { defaults, experimentById } from "../models";
+import { defaults } from "../models";
 import { slidesAPI } from "./storage";
 import { useDraft } from "./useDraft";
 import { templates } from "./templates";
@@ -395,7 +396,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     focusBlock(slide.kind === "question" ? "title" : "question");
   }
   function addExperiment(id: string) {
-    const model = experimentById(id)!;
+    const model = slideExperimentById(id)!;
     if (hasExperiment) {
       appendBlock({
         id: uniqueId(),
@@ -420,7 +421,7 @@ function EditorWorkspace({ query, example }: { query: string; example: Deck }) {
     }
     const current = slide.extras?.find((e) => "extra-" + e.id === replacingModel);
     if (current?.kind !== "experiment" || current.value === id) return;
-    const model = experimentById(id)!;
+    const model = slideExperimentById(id)!;
     changeSlide({
       extras: slide.extras?.map((e) =>
         e.id === current.id

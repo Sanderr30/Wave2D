@@ -800,3 +800,29 @@ test("published local checks work for both the presenter and a student without a
     await student.close();
   }
 });
+
+test("the quantum sandbox can be added and used in a public lecture", async ({ page, browser }) => {
+  await create(page, unique());
+  await btn(page, "Опыт").click();
+  const gallery = page.getByRole("dialog");
+  await gallery.getByRole("searchbox", { name: "Поиск опыта" }).fill("Волновой пакет в потенциале");
+  await gallery.locator(".model-card").filter({ hasText: "Волновой пакет в потенциале" }).click();
+  await expect(btn(page, "Запустить")).toBeEnabled();
+  await btn(page, "Опубликовать").click();
+  const publication = page.getByRole("dialog");
+  await publication.getByRole("button", { name: "Опубликовать", exact: true }).click();
+  const link = publication.locator('a[href*="#deck/"]');
+  await expect(link).toBeVisible();
+  const reader = await browser.newPage();
+  try {
+    await reader.goto((await link.getAttribute("href"))!);
+    await expect(reader.getByRole("group", { name: "Волновой пакет в потенциале" })).toBeVisible();
+    await expect(btn(reader, "Запустить")).toBeEnabled();
+    await btn(reader, "Один шаг").click();
+    await expect(reader.locator(".quantum-lab .model-chip")).not.toHaveText("t = 0");
+    await btn(reader, "2D").click();
+    await expect(reader.locator(".surface-canvas")).toBeVisible();
+  } finally {
+    await reader.close();
+  }
+});

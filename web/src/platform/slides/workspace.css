@@ -962,3 +962,63 @@
 .template-deck:nth-child(3n + 3) .template-curve .studio-curve {
   color: var(--action);
 }
+
+/* The quantum sandbox shares its simulation with the slide player. */
+.slide-quantum {
+  container-type: inline-size;
+  min-width: 0;
+}
+.slide-quantum .quantum-embedded {
+  grid-template-columns: minmax(0, 1fr) minmax(175px, 30%);
+  font-size: 13px;
+}
+.slide-quantum .quantum-embedded :is(.experiment-visual, .experiment-settings) {
+  padding: 10px;
+}
+.slide-quantum .quantum-embedded .surface-views {
+  height: clamp(150px, 31cqw, 300px);
+}
+.slide-quantum .quantum-embedded :is(.surface-toolbar, .button-row) {
+  gap: 5px;
+  padding: 5px 0;
+  flex-wrap: wrap;
+}
+.slide-quantum .quantum-embedded :is(.button, .segmented button, .preset) {
+  min-height: 28px;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.slide-quantum .quantum-embedded .parameter {
+  margin: 8px 0;
+}
+.slide-quantum .quantum-embedded .parameter > span:first-child {
+  margin-bottom: 3px;
+}
+.slide-quantum .quantum-embedded .presets {
+  margin: 8px 0;
+  gap: 3px;
+}
+.slide-quantum .quantum-embedded .quantum-readings {
+  margin-top: 8px;
+  gap: 6px;
+}
+.slide-quantum .quantum-embedded .quantum-readings strong {
+  font-size: 13px;
+}
+.slide-quantum .quantum-embedded .plot-explanation {
+  display: none;
+}
+@container (max-width: 540px) {
+  .slide-quantum .quantum-embedded {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.model-card .physics-drawing {
+  width: 100%;
+  height: 74px;
+}
+.studio-thumb .physics-drawing {
+  width: 100%;
+  min-height: 0;
+  height: 62%;
+}

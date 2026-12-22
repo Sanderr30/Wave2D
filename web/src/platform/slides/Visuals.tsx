@@ -229,6 +229,11 @@ export const Curve = memo(function Curve({
     </svg>
   );
 });
+export function ExperimentPreview({ id, parameters }: { id: string; parameters?: Parameters }) {
+  if (id === "quantum") return <PhysicsDrawing kind="tunnel" label="Волновой пакет в потенциале" />;
+  const model = experimentById(id);
+  return model ? <Curve model={model} parameters={parameters} /> : null;
+}
 export const templateName = {
   cover: "Титульный",
   text: "Текст и формула",
@@ -237,7 +242,7 @@ export const templateName = {
 };
 export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
   const extraModel = s.extras?.find((e) => e.kind === "experiment");
-  const model = experimentById(s.experiment ?? extraModel?.value ?? "");
+  const model = s.experiment ?? extraModel?.value;
   const picture = s.extras?.find((e) => e.kind === "image");
   return (
     <span
@@ -251,7 +256,7 @@ export const Thumb = memo(function Thumb({ slide: s }: { slide: Slide }) {
       <b>{s.title || s.question || templateName[s.kind]}</b>
       {picture && <SlideImage picture={picture} thumbnail />}
       {s.kind === "cover" && !model && !s.noArt && !picture && <CoverArt />}
-      {model && !picture && <Curve model={model} parameters={s.experiment ? s.parameters : extraModel?.parameters} />}
+      {model && !picture && <ExperimentPreview id={model} parameters={s.experiment ? s.parameters : extraModel?.parameters} />}
       {s.visual?.includes("/audience/") ? (
         <Icon name="qr" />
       ) : (

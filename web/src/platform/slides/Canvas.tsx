@@ -1,3 +1,5 @@
+import { QuantumLab } from "../QuantumLab";
+import { quantumExperiment } from "./slideExperiments";
 import { SlideImage } from "./SlideImage";
 import {
   useState,
@@ -88,19 +90,32 @@ function Write({
   );
 }
 
-export function Model({
-  slide,
-  change,
-  choose,
-  active = true,
-  labeled = false,
-}: {
+type ModelProps = {
   active?: boolean;
   labeled?: boolean;
   slide: Pick<Slide, "experiment" | "parameters">;
   change?: (patch: { parameters: Parameters }) => void;
   choose?: () => void;
-}) {
+};
+
+export function Model(props: ModelProps) {
+  if (props.slide.experiment === "quantum") return (
+    <div className="slide-quantum" role="group" aria-label={quantumExperiment.title}>
+      {props.labeled && <h3 className="slide-model-title">{quantumExperiment.title}</h3>}
+      {props.choose && <button className="studio-link change-model" onClick={props.choose}><Icon name="experiment" />Сменить опыт</button>}
+      <QuantumLab runId={null} embedded active={props.active} />
+    </div>
+  );
+  return <GraphModel {...props} />;
+}
+
+function GraphModel({
+  slide,
+  change,
+  choose,
+  active = true,
+  labeled = false,
+}: ModelProps) {
   const e = experimentById(slide.experiment!)!;
   const initial = useMemo(
     () => slide.parameters ?? defaults(e),

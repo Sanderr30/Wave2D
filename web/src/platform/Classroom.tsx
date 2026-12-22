@@ -22,7 +22,7 @@ import { MathBlock } from "./MathBlock";
 import { download } from "./storage";
 import { CopyLink, sharedLink } from "./CopyLink";
 import { Model } from "./slides/Canvas";
-import { experimentById } from "./models";
+import { slideExperimentById } from "./slides/slideExperiments";
 
 const lectureRooms = new Map<string, string>();
 
@@ -482,7 +482,7 @@ function Round({
   // when the learner collapses it to answer on a small screen.
   const [showModel, setModel] = useState<boolean>();
   const model =
-    room.question.experiment && experimentById(room.question.experiment);
+    room.question.experiment && slideExperimentById(room.question.experiment);
   const observer = room.role === "observer";
   const demoEntrance = observer && open && room.demoLogin;
   const canVote = !teacher && open && online && !busy;
@@ -687,7 +687,7 @@ function Round({
             <MathBlock key={e.id} value={e.value} />
           ) : e.kind === "experiment" ? (
             <details className="studio-mode poll-experiment" key={room.question.id + "/" + e.id}>
-              <summary>{experimentById(e.value)?.title || "Опыт"}</summary>
+              <summary>{slideExperimentById(e.value)?.title || "Опыт"}</summary>
               <Model slide={{ experiment: e.value, parameters: e.parameters }} />
             </details>
           ) : (

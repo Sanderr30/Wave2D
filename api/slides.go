@@ -118,6 +118,7 @@ func openSlides(dir string, c catalog, rooms *classroom) (*slideStore, error) {
 		s.builtins["practice/"+q.ID] = true
 	}
 	s.builtins["sandbox/quantum"] = true
+	s.graphs["quantum"] = model{controls: map[string]control{}}
 	for _, w := range c.Workshops {
 		s.builtins["sandbox/"+w.ID] = true
 	}

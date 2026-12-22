@@ -22,8 +22,8 @@ import {
 } from "./quantumFiles";
 import { number } from "./Plot";
 
-export function QuantumLab({ runId }: { runId: string | null }) {
-  const links = useExperimentLinks("quantum");
+export function QuantumLab({ runId, embedded = false, active = true }: { runId: string | null; embedded?: boolean; active?: boolean }) {
+  const links = useExperimentLinks(embedded ? "" : "quantum");
   const [restored] = useState(() =>
     runId ? loadWaves().find((r) => r.id === runId) : undefined,
   );
@@ -157,6 +157,13 @@ export function QuantumLab({ runId }: { runId: string | null }) {
     setRunning(false);
     cancelAnimationFrame(animation.current);
   };
+  useEffect(() => {
+    if (!active) {
+      runningRef.current = false;
+      setRunning(false);
+      cancelAnimationFrame(animation.current);
+    }
+  }, [active]);
   const toggle = () => {
     if (runningRef.current) {
       pause();
@@ -242,6 +249,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
     }
   };
   useEffect(() => {
+    if (embedded) return;
     const key = (event: KeyboardEvent) => {
       if (
         event.target instanceof HTMLInputElement ||
@@ -281,6 +289,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
       }
   return (
     <>
+      {!embedded && <>
       <div className="page-eyebrow">
         <a
           href={
@@ -296,7 +305,8 @@ export function QuantumLab({ runId }: { runId: string | null }) {
       <p className="page-description">
         Задайте начальное состояние и нарисуйте препятствие на поле.
       </p>
-      <div className="experiment-panel quantum-lab">
+      </>}
+      <div className={`experiment-panel quantum-lab${embedded ? " quantum-embedded" : ""}`}>
         <div className="experiment-visual">
           <div className="button-row">
             <button
@@ -369,7 +379,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
               P(x &gt; 0,2) <strong>{number(right)}</strong>
             </span>
           </div>
-          <details className="model-details">
+          {!embedded && <details className="model-details">
             <summary>Как читать график</summary>
             <p>
               Высота пропорциональна плотности ρ = |ψ|², яркость растёт как √ρ
@@ -383,7 +393,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
               прохождения. Поглощающий слой на краях уменьшает вероятность в
               области. Расчёт останавливается при t = 1,2.
             </p>
-          </details>
+          </details>}
         </div>
         <aside className="experiment-settings">
           <h3>Начальное состояние</h3>
@@ -487,7 +497,7 @@ export function QuantumLab({ runId }: { runId: string | null }) {
             Кисть работает и пальцем на экране.
           </p>
         </aside>
-        <div className="experiment-actions">
+        {!embedded && <div className="experiment-actions">
           <div className="action-toolbar">
             <button
               className="button primary"
@@ -571,7 +581,8 @@ export function QuantumLab({ runId }: { runId: string | null }) {
               времени и координатам.
             </p>
           </details>
-        </div>
+        </div>}
+        {embedded && <Feedback message={message} kind={/остановлен|не удалось|ошиб/i.test(message) ? "error" : "info"} />}
       </div>
     </>
   );

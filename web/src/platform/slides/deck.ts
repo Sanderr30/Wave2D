@@ -1,6 +1,6 @@
+import { slideExperimentById } from "./slideExperiments";
 import {
   defaults,
-  experimentById,
   sanitizeParameters,
   type Parameters,
 } from "../models";
@@ -119,7 +119,7 @@ export function blankSlide(
 ): Slide {
   const id = uniqueId();
   if (kind === "experiment") {
-    const model = experimentById(experiment)!;
+    const model = slideExperimentById(experiment)!;
     return {
       id,
       kind,
@@ -136,10 +136,10 @@ export function replaceExperiment(
   experiment: string,
 ): Partial<Slide> | undefined {
   if (slide.experiment === experiment) return;
-  const model = experimentById(experiment)!;
+  const model = slideExperimentById(experiment)!;
   const title =
     slide.kind === "experiment" &&
-    slide.title === experimentById(slide.experiment ?? "")?.title
+    slide.title === slideExperimentById(slide.experiment ?? "")?.title
       ? model.title
       : slide.title;
   return { experiment, parameters: defaults(model), title };
@@ -248,7 +248,7 @@ export function readDeck(input: unknown): Deck {
         p.explanation = string(raw.explanation, 2000);
     }
     function modelParameters(id: string, input: unknown) {
-      const model = experimentById(id);
+      const model = slideExperimentById(id);
       if (!model) throw error;
       const parameters = sanitizeParameters(model, input ?? defaults(model));
       for (const c of model.controls) {
